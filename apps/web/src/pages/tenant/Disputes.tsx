@@ -18,11 +18,9 @@ export default function Disputes() {
     if (!user?.id) {
       return () => { active = false; };
     }
-    setLoading(true);
-    setError(false);
     disputesAPI.mine({ ...(statusFilter && { status: statusFilter }) })
       .then((response) => {
-        if (active) setDisputes(response.data);
+        if (active) { setDisputes(response.data); setError(false); }
       })
       .catch(() => {
         if (active) setError(true);

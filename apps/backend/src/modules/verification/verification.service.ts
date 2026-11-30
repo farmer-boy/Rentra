@@ -215,9 +215,12 @@ export class VerificationService {
         });
         await this.auditService.record(transaction, {
           actorId: userId,
-          actorRole: dto.kind === 'HOST'
-            ? user.roles.includes('LANDLORD') ? 'LANDLORD' : 'TENANT'
-            : 'USER',
+          actorRole:
+            dto.kind === 'HOST'
+              ? user.roles.includes('LANDLORD')
+                ? 'LANDLORD'
+                : 'TENANT'
+              : 'USER',
           entityType: 'USER',
           entityId: userId,
           action: `${dto.kind}_VERIFICATION_SUBMITTED`,
@@ -246,7 +249,12 @@ export class VerificationService {
     await this.assertContactVerified(userId);
     const property = await this.prisma.property.findUnique({
       where: { id: propertyId },
-      select: { id: true, ownerId: true, verificationStatus: true, images: { select: { altText: true } } },
+      select: {
+        id: true,
+        ownerId: true,
+        verificationStatus: true,
+        images: { select: { altText: true } },
+      },
     });
     if (!property) throw new NotFoundException('Property not found');
     if (property.ownerId !== userId) {
@@ -256,7 +264,9 @@ export class VerificationService {
       throw new ConflictException('Property is already verified');
     }
     if (property.images.length < 5 || property.images.length > 15) {
-      throw new BadRequestException('Property verification needs 5 to 15 photos.');
+      throw new BadRequestException(
+        'Property verification needs 5 to 15 photos.',
+      );
     }
     const existing = await this.prisma.verificationSubmission.findFirst({
       where: {
@@ -358,10 +368,17 @@ export class VerificationService {
       }),
       this.prisma.property.findMany({
         where: {
-          status: { in: [PropertyStatus.PENDING_VERIFICATION, PropertyStatus.ACTIVE] },
-          verificationStatus: { in: [VerificationStatus.UNVERIFIED, VerificationStatus.PENDING] },
+          status: {
+            in: [PropertyStatus.PENDING_VERIFICATION, PropertyStatus.ACTIVE],
+          },
+          verificationStatus: {
+            in: [VerificationStatus.UNVERIFIED, VerificationStatus.PENDING],
+          },
           verificationSubmissions: {
-            none: { kind: VerificationKind.PROPERTY, status: VerificationStatus.PENDING },
+            none: {
+              kind: VerificationKind.PROPERTY,
+              status: VerificationStatus.PENDING,
+            },
           },
         },
         orderBy: { createdAt: 'asc' },
@@ -384,7 +401,10 @@ export class VerificationService {
         user: property.owner,
         property: { id: property.id, title: property.title },
       })),
-    ].sort((first, second) => first.submittedAt.getTime() - second.submittedAt.getTime());
+    ].sort(
+      (first, second) =>
+        first.submittedAt.getTime() - second.submittedAt.getTime(),
+    );
   }
 
   async getSubmissionForAdmin(id: string) {
@@ -393,22 +413,44 @@ export class VerificationService {
       const property = await this.prisma.property.findUnique({
         where: { id: propertyId },
         include: {
-          owner: { select: { id: true, fullName: true, email: true, phone: true, emailVerifiedAt: true, phoneVerifiedAt: true } },
-          images: { select: { url: true, altText: true, sortOrder: true }, orderBy: { sortOrder: 'asc' } },
+          owner: {
+            select: {
+              id: true,
+              fullName: true,
+              email: true,
+              phone: true,
+              emailVerifiedAt: true,
+              phoneVerifiedAt: true,
+            },
+          },
+          images: {
+            select: { url: true, altText: true, sortOrder: true },
+            orderBy: { sortOrder: 'asc' },
+          },
           amenities: { include: { amenity: { select: { name: true } } } },
           listings: {
             take: 1,
             orderBy: { createdAt: 'desc' },
             include: {
-              images: { select: { url: true, altText: true, sortOrder: true }, orderBy: { sortOrder: 'asc' } },
+              images: {
+                select: { url: true, altText: true, sortOrder: true },
+                orderBy: { sortOrder: 'asc' },
+              },
               amenities: { include: { amenity: { select: { name: true } } } },
               hostelDetails: true,
             },
           },
         },
       });
-      if (!property || (property.status !== PropertyStatus.PENDING_VERIFICATION && property.status !== PropertyStatus.ACTIVE) || property.verificationStatus === VerificationStatus.REJECTED) {
-        throw new NotFoundException('Pending property verification was not found');
+      if (
+        !property ||
+        (property.status !== PropertyStatus.PENDING_VERIFICATION &&
+          property.status !== PropertyStatus.ACTIVE) ||
+        property.verificationStatus === VerificationStatus.REJECTED
+      ) {
+        throw new NotFoundException(
+          'Pending property verification was not found',
+        );
       }
       return {
         id,
@@ -447,14 +489,27 @@ export class VerificationService {
         },
         property: {
           include: {
-            owner: { select: { id: true, fullName: true, isVerified: true, trustScore: true } },
-            images: { select: { url: true, altText: true, sortOrder: true }, orderBy: { sortOrder: 'asc' } },
+            owner: {
+              select: {
+                id: true,
+                fullName: true,
+                isVerified: true,
+                trustScore: true,
+              },
+            },
+            images: {
+              select: { url: true, altText: true, sortOrder: true },
+              orderBy: { sortOrder: 'asc' },
+            },
             amenities: { include: { amenity: { select: { name: true } } } },
             listings: {
               take: 1,
               orderBy: { createdAt: 'desc' },
               include: {
-                images: { select: { url: true, altText: true, sortOrder: true }, orderBy: { sortOrder: 'asc' } },
+                images: {
+                  select: { url: true, altText: true, sortOrder: true },
+                  orderBy: { sortOrder: 'asc' },
+                },
                 amenities: { include: { amenity: { select: { name: true } } } },
                 hostelDetails: true,
               },
@@ -536,16 +591,24 @@ export class VerificationService {
           where: { id: submission.propertyId },
           data: {
             verificationStatus: nextStatus,
-            status: nextStatus === VerificationStatus.APPROVED
-              ? PropertyStatus.ACTIVE
-              : PropertyStatus.REJECTED,
+            status:
+              nextStatus === VerificationStatus.APPROVED
+                ? PropertyStatus.ACTIVE
+                : PropertyStatus.REJECTED,
           },
         });
         await transaction.listing.updateMany({
           where: { propertyId: submission.propertyId },
-          data: nextStatus === VerificationStatus.APPROVED
-            ? { status: ListingStatus.PUBLISHED, publicationStatus: ListingPublicationStatus.PUBLISHED }
-            : { status: ListingStatus.REMOVED, publicationStatus: ListingPublicationStatus.UNPUBLISHED },
+          data:
+            nextStatus === VerificationStatus.APPROVED
+              ? {
+                  status: ListingStatus.PUBLISHED,
+                  publicationStatus: ListingPublicationStatus.PUBLISHED,
+                }
+              : {
+                  status: ListingStatus.REMOVED,
+                  publicationStatus: ListingPublicationStatus.UNPUBLISHED,
+                },
         });
         await this.auditService.record(transaction, {
           actorId: adminId,
@@ -581,7 +644,10 @@ export class VerificationService {
           submission.kind === VerificationKind.HOST ||
           submission.kind === VerificationKind.IDENTITY
         ) {
-          await this.syncLandlordWorkspaceAccess(transaction, submission.userId);
+          await this.syncLandlordWorkspaceAccess(
+            transaction,
+            submission.userId,
+          );
         }
       }
 
@@ -595,11 +661,12 @@ export class VerificationService {
             submissionId: submission.id,
             propertyId: submission.propertyId,
             kind: submission.kind,
-            href: submission.kind === VerificationKind.PROPERTY
-              ? '/dashboard/properties'
-              : submission.kind === VerificationKind.HOST
-                ? '/dashboard/host-verification'
-                : '/dashboard/profile',
+            href:
+              submission.kind === VerificationKind.PROPERTY
+                ? '/dashboard/properties'
+                : submission.kind === VerificationKind.HOST
+                  ? '/dashboard/host-verification'
+                  : '/dashboard/profile',
           },
         },
       });
@@ -715,7 +782,10 @@ export class VerificationService {
           submission.kind === VerificationKind.HOST ||
           submission.kind === VerificationKind.IDENTITY
         ) {
-          await this.syncLandlordWorkspaceAccess(transaction, submission.userId);
+          await this.syncLandlordWorkspaceAccess(
+            transaction,
+            submission.userId,
+          );
         }
       }
     });
@@ -851,14 +921,22 @@ export class VerificationService {
   ) {
     const property = await this.prisma.property.findUnique({
       where: { id: propertyId },
-      select: { id: true, title: true, ownerId: true, status: true, verificationStatus: true },
+      select: {
+        id: true,
+        title: true,
+        ownerId: true,
+        status: true,
+        verificationStatus: true,
+      },
     });
     if (
       !property ||
       property.status !== PropertyStatus.PENDING_VERIFICATION ||
       property.verificationStatus === VerificationStatus.REJECTED
     ) {
-      throw new NotFoundException('Pending property verification was not found');
+      throw new NotFoundException(
+        'Pending property verification was not found',
+      );
     }
     if (dto.decision === VerificationStatus.APPROVED) {
       await this.assertHostAndIdentityApproved(property.ownerId);
@@ -874,19 +952,29 @@ export class VerificationService {
         },
         data: {
           verificationStatus: nextStatus,
-          status: nextStatus === VerificationStatus.APPROVED
-            ? PropertyStatus.ACTIVE
-            : PropertyStatus.REJECTED,
+          status:
+            nextStatus === VerificationStatus.APPROVED
+              ? PropertyStatus.ACTIVE
+              : PropertyStatus.REJECTED,
         },
       });
       if (updated.count !== 1) {
-        throw new ConflictException('Property changed before the review was saved');
+        throw new ConflictException(
+          'Property changed before the review was saved',
+        );
       }
       await transaction.listing.updateMany({
         where: { propertyId: property.id },
-        data: nextStatus === VerificationStatus.APPROVED
-          ? { status: ListingStatus.PUBLISHED, publicationStatus: ListingPublicationStatus.PUBLISHED }
-          : { status: ListingStatus.REMOVED, publicationStatus: ListingPublicationStatus.UNPUBLISHED },
+        data:
+          nextStatus === VerificationStatus.APPROVED
+            ? {
+                status: ListingStatus.PUBLISHED,
+                publicationStatus: ListingPublicationStatus.PUBLISHED,
+              }
+            : {
+                status: ListingStatus.REMOVED,
+                publicationStatus: ListingPublicationStatus.UNPUBLISHED,
+              },
       });
       await this.auditService.record(transaction, {
         actorId: adminId,

@@ -70,7 +70,7 @@ export interface AuthState {
   user: User | null;
   token: string | null;
   isAuthenticated: boolean;
-  login: (user: User, token: string) => void;
+  login: (user: User, token: string, refreshToken?: string) => void;
   logout: () => void;
 }
 
@@ -83,14 +83,15 @@ export interface RegisterRequest {
   username: string;
   email: string;
   phone: string;
-  cnic: string;
+  cnic?: string;
   password: string;
-  role: Exclude<Role, 'ADMIN'>;
+  role?: Exclude<Role, 'ADMIN'>;
 }
 
 export interface AuthResponse {
   user: User;
   accessToken: string;
+  refreshToken: string;
 }
 
 export interface Listing {

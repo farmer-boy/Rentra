@@ -85,11 +85,11 @@ function landlordReviewDto(
     reviewType: ReviewType.LANDLORD,
     agreementId,
     behaviour: 5,
-    communication: 4,
-    propertyCondition: 5,
-    honesty: 4,
+    responsiveness: 4,
     maintenance: 5,
-    responseTime: 5,
+    propertyAccuracy: 4,
+    agreementFairness: 5,
+    privacy: 5,
     wouldRecommend: true,
     ...overrides,
   };
@@ -104,9 +104,9 @@ function tenantReviewDto(
     behaviour: 5,
     rentPayment: 4,
     propertyCare: 4,
-    cleanliness: 5,
-    communication: 3,
-    agreementCompliance: 5,
+    communication: 4,
+    ruleFollowing: 5,
+    moveOut: 4,
     wouldRecommend: false,
     ...overrides,
   };
@@ -114,7 +114,7 @@ function tenantReviewDto(
 
 test('tenant can review landlord after completed agreement with a calculated rating', async () => {
   let created: Record<string, unknown> | undefined;
-  let trustTarget: string | undefined;
+  const trustTargets: string[] = [];
   const service = makeService(
     makePrisma({
       review: {
@@ -123,11 +123,12 @@ test('tenant can review landlord after completed agreement with a calculated rat
           return data;
         },
         findUnique: async () => null,
+        findFirst: async () => ({ id: 'counterparty-review' }),
       },
     }),
     {
       recalculateForUser: async (target: string) => {
-        trustTarget = target;
+        trustTargets.push(target);
         return {};
       },
     },
@@ -142,12 +143,12 @@ test('tenant can review landlord after completed agreement with a calculated rat
   assert.equal(created?.reviewType, ReviewType.LANDLORD);
   assert.equal(created?.rating, 4.67);
   assert.equal(created?.wouldRecommend, true);
-  assert.equal(trustTarget, landlordId);
+  assert.deepEqual(trustTargets, [landlordId, tenantId]);
 });
 
 test('landlord can review tenant after completed agreement and cannot supply the target identity', async () => {
   let created: Record<string, unknown> | undefined;
-  let trustTarget: string | undefined;
+  const trustTargets: string[] = [];
   const service = makeService(
     makePrisma({
       review: {
@@ -156,11 +157,12 @@ test('landlord can review tenant after completed agreement and cannot supply the
           return data;
         },
         findUnique: async () => null,
+        findFirst: async () => ({ id: 'counterparty-review' }),
       },
     }),
     {
       recalculateForUser: async (target: string) => {
-        trustTarget = target;
+        trustTargets.push(target);
         return {};
       },
     },
@@ -173,7 +175,7 @@ test('landlord can review tenant after completed agreement and cannot supply the
   assert.equal(created?.landlordId, undefined);
   assert.equal(created?.rating, 4.33);
   assert.equal(created?.reviewType, ReviewType.TENANT);
-  assert.equal(trustTarget, tenantId);
+  assert.deepEqual(trustTargets, [tenantId, landlordId]);
 });
 
 test('rejects reviews for agreements that have not completed', async () => {
@@ -248,14 +250,14 @@ test('rejects invalid or missing category ratings instead of trusting an overall
   await assert.rejects(
     makeService(makePrisma()).create(
       tenantId,
-      landlordReviewDto({ propertyCondition: 6 }),
+      landlordReviewDto({ propertyAccuracy: 6 }),
     ),
     BadRequestException,
   );
   await assert.rejects(
     makeService(makePrisma()).create(
       tenantId,
-      landlordReviewDto({ responseTime: undefined, rating: 5 }),
+      landlordReviewDto({ responsiveness: undefined, rating: 5 }),
     ),
     BadRequestException,
   );

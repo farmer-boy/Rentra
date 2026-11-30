@@ -177,6 +177,26 @@ enum AvailabilityStatus {
   UNAVAILABLE
 }
 
+enum ViewingAppointmentStatus {
+  REQUESTED
+  CONFIRMED
+  DECLINED
+  CANCELLED
+  COMPLETED
+}
+
+enum DepositLedgerType {
+  DEPOSIT_RECEIVED
+  DEPOSIT_RETURNED
+  DEDUCTION
+}
+
+enum DepositLedgerStatus {
+  PENDING_CONFIRMATION
+  CONFIRMED
+  DISPUTED
+}
+
 enum LocationLevel {
   COUNTRY
   PROVINCE
@@ -411,6 +431,10 @@ model User {
   supportTicketMessages         SupportTicketMessage[]
   maintenanceRequestsAsTenant   MaintenanceRequest[]         @relation("MaintenanceTenant")
   maintenanceRequestsAsLandlord MaintenanceRequest[]         @relation("MaintenanceLandlord")
+  viewingAppointmentsAsTenant   ViewingAppointment[]          @relation("ViewingTenant")
+  viewingAppointmentsAsLandlord ViewingAppointment[]          @relation("ViewingLandlord")
+  depositEntriesAsActor         DepositLedgerEntry[]          @relation("DepositLedgerActor")
+  depositEntriesAsConfirmer     DepositLedgerEntry[]          @relation("DepositLedgerConfirmer")
 }
 
 model UserProfile {
@@ -498,6 +522,8 @@ model Property {
   rentalMode         RentalDuration      @default(MONTHLY)
   price              Int                 @default(0)
   securityDeposit    Int?
+  estimatedUtilities Int?
+  utilitiesIncluded  Boolean?
   bedrooms           Int                 @default(0)
   bathrooms          Int                 @default(0)
   areaSizeSqft       Int?
@@ -631,7 +657,11 @@ model Listing {
   roomCount         Int                      @default(0)
   sqft              Int
   rent              Int
+  estimatedRent     Int?
+  priceBadge        String?
   deposit           Int?
+  estimatedUtilities Int?
+  utilitiesIncluded  Boolean?
   rentalDuration    RentalDuration           @default(MONTHLY)
   listingMode       ListingMode              @default(LONG_TERM)
   availableFrom     DateTime?
@@ -659,6 +689,7 @@ model Listing {
   hostelRooms      HostelRoom[]
   favorites        Favorite[]        @relation("FavoriteListing")
   rentalRequests   RentalRequest[]
+  viewingAppointments ViewingAppointment[]
   agreements       Agreement[]
   reviews          Review[]          @relation("ReviewListing")
   reports          Report[]          @relation("ReportListing")
@@ -890,6 +921,7 @@ model RentalRequest {
   occupants      Int                 @default(1)
   message        String?
   status         RentalRequestStatus @default(PENDING)
+  respondedAt    DateTime?
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
 
@@ -939,10 +971,57 @@ model Agreement {
   terminationRequests AgreementTerminationRequest[]
   presenceRecords     AgreementPresence[]
   terminationReviews  AgreementTerminationReview[]
+  depositLedger       DepositLedgerEntry[]
 
   @@index([tenantId, status])
   @@index([landlordId, status])
   @@index([propertyId, status])
+}
+
+model ViewingAppointment {
+  id           String                   @id @default(cuid())
+  listingId    String
+  tenantId     String
+  landlordId   String
+  scheduledAt  DateTime
+  status       ViewingAppointmentStatus @default(REQUESTED)
+  tenantNote   String?
+  landlordNote String?
+  respondedAt  DateTime?
+  reminder24hSentAt DateTime?
+  reminder1hSentAt  DateTime?
+  createdAt    DateTime                 @default(now())
+  updatedAt    DateTime                 @updatedAt
+
+  listing  Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  tenant   User    @relation("ViewingTenant", fields: [tenantId], references: [id], onDelete: Cascade)
+  landlord User    @relation("ViewingLandlord", fields: [landlordId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, scheduledAt])
+  @@index([landlordId, status, scheduledAt])
+  @@index([listingId, status, scheduledAt])
+}
+
+model DepositLedgerEntry {
+  id            String              @id @default(cuid())
+  agreementId   String
+  actorId       String
+  confirmedById String?
+  type          DepositLedgerType
+  status        DepositLedgerStatus @default(PENDING_CONFIRMATION)
+  amount        Int
+  currency      String              @default("PKR")
+  note          String?
+  confirmedAt   DateTime?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  agreement   Agreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  actor       User      @relation("DepositLedgerActor", fields: [actorId], references: [id], onDelete: Cascade)
+  confirmedBy User?     @relation("DepositLedgerConfirmer", fields: [confirmedById], references: [id], onDelete: SetNull)
+
+  @@index([agreementId, createdAt])
+  @@index([confirmedById, status])
 }
 
 model AgreementAmendment {

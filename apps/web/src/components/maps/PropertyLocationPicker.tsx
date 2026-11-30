@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { CircleMarker, MapContainer, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 
@@ -31,7 +31,7 @@ function ClickToSelect({ onSelect }: { onSelect: (latitude: number, longitude: n
 
 function KeepMapCentered({ position, hasLocation }: { position: [number, number]; hasLocation: boolean }) {
   const map = useMap();
-  useEffect(() => { if (hasLocation) map.setView(position, Math.max(map.getZoom(), 15)); }, [map, position[0], position[1], hasLocation]);
+  useEffect(() => { if (hasLocation) map.setView(position, Math.max(map.getZoom(), 15)); }, [map, position, hasLocation]);
   return null;
 }
 
@@ -44,7 +44,7 @@ export default function PropertyLocationPicker({ latitude, longitude, onChange }
   const lat = Number(latitude);
   const lng = Number(longitude);
   const hasLocation = latitude.trim() !== '' && longitude.trim() !== '' && Number.isFinite(lat) && Number.isFinite(lng);
-  const position: [number, number] = hasLocation ? [lat, lng] : DEFAULT_CENTER;
+  const position = useMemo<[number, number]>(() => hasLocation ? [lat, lng] : DEFAULT_CENTER, [hasLocation, lat, lng]);
 
   useEffect(() => {
     const query = search.trim();

@@ -34,16 +34,29 @@ export class AdminService {
     private readonly audit: AuditService,
   ) {}
 
-  async sendUserNotice(userId: string, actorId: string, dto: SendUserNoticeDto) {
+  async sendUserNotice(
+    userId: string,
+    actorId: string,
+    dto: SendUserNoticeDto,
+  ) {
     const message = dto.message.trim();
     if (!message) throw new BadRequestException('A message is required');
     return this.prisma.$transaction(async (transaction) => {
-      const recipient = await transaction.user.findUnique({ where: { id: userId }, select: { id: true } });
+      const recipient = await transaction.user.findUnique({
+        where: { id: userId },
+        select: { id: true },
+      });
       if (!recipient) throw new NotFoundException('User not found');
 
       const [participant1Id, participant2Id] = [actorId, userId].sort();
       let conversation = await transaction.conversation.findFirst({
-        where: { participant1Id, participant2Id, listingId: null, propertyId: null, bookingId: null },
+        where: {
+          participant1Id,
+          participant2Id,
+          listingId: null,
+          propertyId: null,
+          bookingId: null,
+        },
       });
       if (!conversation) {
         conversation = await transaction.conversation.create({
@@ -51,7 +64,11 @@ export class AdminService {
         });
       }
       const chatMessage = await transaction.message.create({
-        data: { conversationId: conversation.id, senderId: actorId, content: message },
+        data: {
+          conversationId: conversation.id,
+          senderId: actorId,
+          content: message,
+        },
         select: { id: true, content: true, createdAt: true },
       });
       await transaction.conversation.update({
@@ -64,7 +81,11 @@ export class AdminService {
           type: NotificationType.NEW_MESSAGE,
           title: dto.reason,
           message: 'Rentra Support sent you a notice',
-          data: { conversationId: conversation.id, messageId: chatMessage.id, reason: dto.reason },
+          data: {
+            conversationId: conversation.id,
+            messageId: chatMessage.id,
+            reason: dto.reason,
+          },
         },
       });
       await this.audit.record(transaction, {
@@ -773,7 +794,9 @@ export class AdminService {
       ...(query.status && {
         status: this.enumFilter(query.status, Object.values(ListingStatus)),
       }),
-      ...(query.publicationStatus && { publicationStatus: query.publicationStatus }),
+      ...(query.publicationStatus && {
+        publicationStatus: query.publicationStatus,
+      }),
       ...(query.type && {
         type: this.enumFilter(query.type, Object.values(PropertyType)),
       }),
@@ -793,9 +816,18 @@ export class AdminService {
       }),
       ...(query.verificationStatus && {
         property: {
-          verificationStatus: query.verificationStatus === 'UNVERIFIED'
-            ? { in: [VerificationStatus.UNVERIFIED, VerificationStatus.PENDING] }
-            : this.enumFilter(query.verificationStatus, Object.values(VerificationStatus)),
+          verificationStatus:
+            query.verificationStatus === 'UNVERIFIED'
+              ? {
+                  in: [
+                    VerificationStatus.UNVERIFIED,
+                    VerificationStatus.PENDING,
+                  ],
+                }
+              : this.enumFilter(
+                  query.verificationStatus,
+                  Object.values(VerificationStatus),
+                ),
         },
       }),
       ...this.dateRange(query),
@@ -909,11 +941,29 @@ export class AdminService {
       this.prisma.user.count({ where: { isSuspended: true } }),
       this.prisma.listing.count(),
       this.prisma.listing.count({ where: { status: ListingStatus.PUBLISHED } }),
-      this.prisma.listing.count({ where: { publicationStatus: ListingPublicationStatus.PUBLISHED } }),
-      this.prisma.listing.count({ where: { publicationStatus: ListingPublicationStatus.UNPUBLISHED } }),
-      this.prisma.listing.count({ where: { property: { verificationStatus: VerificationStatus.APPROVED } } }),
-      this.prisma.listing.count({ where: { property: { verificationStatus: VerificationStatus.PENDING } } }),
-      this.prisma.listing.count({ where: { property: { verificationStatus: { in: [VerificationStatus.UNVERIFIED, VerificationStatus.PENDING] } } } }),
+      this.prisma.listing.count({
+        where: { publicationStatus: ListingPublicationStatus.PUBLISHED },
+      }),
+      this.prisma.listing.count({
+        where: { publicationStatus: ListingPublicationStatus.UNPUBLISHED },
+      }),
+      this.prisma.listing.count({
+        where: {
+          property: { verificationStatus: VerificationStatus.APPROVED },
+        },
+      }),
+      this.prisma.listing.count({
+        where: { property: { verificationStatus: VerificationStatus.PENDING } },
+      }),
+      this.prisma.listing.count({
+        where: {
+          property: {
+            verificationStatus: {
+              in: [VerificationStatus.UNVERIFIED, VerificationStatus.PENDING],
+            },
+          },
+        },
+      }),
       this.prisma.agreement.count(),
       this.prisma.agreement.count({ where: { status: 'ACTIVE' } }),
       this.prisma.dispute.count(),
@@ -927,10 +977,17 @@ export class AdminService {
       }),
       this.prisma.property.count({
         where: {
-          status: { in: [PropertyStatus.PENDING_VERIFICATION, PropertyStatus.ACTIVE] },
-          verificationStatus: { in: [VerificationStatus.UNVERIFIED, VerificationStatus.PENDING] },
+          status: {
+            in: [PropertyStatus.PENDING_VERIFICATION, PropertyStatus.ACTIVE],
+          },
+          verificationStatus: {
+            in: [VerificationStatus.UNVERIFIED, VerificationStatus.PENDING],
+          },
           verificationSubmissions: {
-            none: { kind: VerificationKind.PROPERTY, status: VerificationStatus.PENDING },
+            none: {
+              kind: VerificationKind.PROPERTY,
+              status: VerificationStatus.PENDING,
+            },
           },
         },
       }),
@@ -979,7 +1036,9 @@ export class AdminService {
       bookings: { total: totalBookings, completed: completedBookings },
       rentalRequests: { total: totalRequests },
       reports: { open: openReports },
-      verifications: { pending: pendingVerifications + unsubmittedPropertyVerifications },
+      verifications: {
+        pending: pendingVerifications + unsubmittedPropertyVerifications,
+      },
       payments: {
         byStatus: paymentTotals,
         note: 'Payment amounts are gross transaction volume, not platform revenue.',

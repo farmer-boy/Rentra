@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ImagePlus, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { listingsAPI } from '../../api/listings';
+import { fairRentEstimateAPI } from '../../api/fairRentEstimate';
 import { propertiesAPI, type PropertyRecord } from '../../api/properties';
 import { toApiError } from '../../api/api-error';
 import { verificationAPI } from '../../api/verification';
@@ -43,6 +44,8 @@ interface PropertyForm {
   rentalMode: string;
   price: string;
   securityDeposit: string;
+  estimatedUtilities: string;
+  utilitiesIncluded: boolean;
   bedrooms: string;
   bathrooms: string;
   areaSize: string;
@@ -78,6 +81,8 @@ interface EditableProperty extends PropertyRecord {
   description?: string | null;
   rentalMode?: string;
   securityDeposit?: number | null;
+  estimatedUtilities?: number | null;
+  utilitiesIncluded?: boolean | null;
   bathrooms?: number;
   areaSizeSqft?: number | null;
   areaSizeMarla?: number | null;
@@ -106,6 +111,8 @@ const emptyForm = (): PropertyForm => ({
   rentalMode: 'MONTHLY',
   price: '',
   securityDeposit: '',
+  estimatedUtilities: '',
+  utilitiesIncluded: false,
   bedrooms: '0',
   bathrooms: '1',
   areaSize: '',
@@ -140,6 +147,8 @@ const toForm = (property: EditableProperty): PropertyForm => ({
   rentalMode: property.rentalMode ?? 'MONTHLY',
   price: String(property.price ?? ''),
   securityDeposit: property.securityDeposit == null ? '' : String(property.securityDeposit),
+  estimatedUtilities: property.estimatedUtilities == null ? '' : String(property.estimatedUtilities),
+  utilitiesIncluded: Boolean(property.utilitiesIncluded),
   bedrooms: String(property.bedrooms ?? 0),
   bathrooms: String(property.bathrooms ?? 1),
   areaSize: property.areaSizeUnit?.startsWith('marla') && property.areaSizeMarla != null ? String(property.areaSizeMarla) : property.areaSizeSqft == null ? '' : String(property.areaSizeSqft),
@@ -185,6 +194,9 @@ export default function LandlordPostProperty() {
   const [draftError, setDraftError] = useState('');
   const [draftReady, setDraftReady] = useState(false);
   const [imageUrls, setImageUrls] = useState<string[]>([]);
+  const [suggestedRent, setSuggestedRent] = useState<number | null>(null);
+  const [rentEstimateLoading, setRentEstimateLoading] = useState(false);
+  const [rentEstimateError, setRentEstimateError] = useState('');
   const submitLock = useRef(false);
 
   const draftKey = `rentra:landlord-property-draft:${user?.id ?? 'unknown'}:${propertyId ?? 'new'}`;
@@ -276,6 +288,69 @@ export default function LandlordPostProperty() {
       setDraftError('This browser could not save the draft. You can continue, but it may not be recoverable after closing the tab.');
     }
   }, [draftKey, draftReady, form, propertyId]);
+
+  useEffect(() => {
+    const size = Number(form.areaSize);
+    const sizeMarla = convertAreaToSquareFeet(size, form.areaSizeUnit) / 272.25;
+    const bedrooms = Number(form.bedrooms);
+    const bathrooms = Number(form.bathrooms);
+    const supportedPeriod = ['MONTHLY', 'LONG_TERM'].includes(form.rentalMode);
+    if (
+      !supportedPeriod ||
+      !form.city.trim() ||
+      !form.area.trim() ||
+      !Number.isFinite(sizeMarla) ||
+      sizeMarla <= 0 ||
+      !Number.isInteger(bedrooms) ||
+      bedrooms < 0 ||
+      !Number.isInteger(bathrooms) ||
+      bathrooms < 0
+    ) {
+      setSuggestedRent(null);
+      setRentEstimateError('');
+      setRentEstimateLoading(false);
+      return;
+    }
+
+    let active = true;
+    const timer = window.setTimeout(() => {
+      setRentEstimateLoading(true);
+      setRentEstimateError('');
+      void fairRentEstimateAPI.estimate({
+        city: form.city.trim(),
+        area: form.area.trim(),
+        bedrooms,
+        bathrooms,
+        sizeMarla,
+        furnished: form.furnishedStatus === 'FURNISHED',
+        ...(Number(form.price) > 0 && { listedRent: Number(form.price) }),
+      }).then((result) => {
+        if (active) setSuggestedRent(result.fair_rent);
+      }).catch(() => {
+        if (active) {
+          setSuggestedRent(null);
+          setRentEstimateError('Rent suggestion is temporarily unavailable.');
+        }
+      }).finally(() => {
+        if (active) setRentEstimateLoading(false);
+      });
+    }, 500);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [
+    form.area,
+    form.areaSize,
+    form.areaSizeUnit,
+    form.bathrooms,
+    form.bedrooms,
+    form.city,
+    form.furnishedStatus,
+    form.price,
+    form.rentalMode,
+  ]);
 
   const previewImages = useMemo(
     () => [...existingImages.map((image) => image.url), ...imageUrls],
@@ -405,6 +480,8 @@ export default function LandlordPostProperty() {
         rentalMode: form.rentalMode,
         price: Number(form.price),
         ...(form.securityDeposit !== '' && { securityDeposit: Number(form.securityDeposit) }),
+        ...(form.estimatedUtilities !== '' && { estimatedUtilities: Number(form.estimatedUtilities) }),
+        utilitiesIncluded: form.utilitiesIncluded,
         bedrooms: Number(form.bedrooms),
         bathrooms: Number(form.bathrooms),
         ...(form.areaSize !== '' && {
@@ -587,9 +664,24 @@ export default function LandlordPostProperty() {
             <label className="block text-sm font-medium">{form.type === 'HOSTEL' ? 'Rent per bed (PKR)' : form.rentalMode === 'NIGHTLY' || form.rentalMode === 'DAILY' ? 'Daily / nightly price (PKR)' : 'Rent (PKR)'}
               <input className={inputClass} type="number" min="0" step="1" value={form.price} onChange={(event) => update('price', event.target.value)} required />
             </label>
+            <div className="text-sm sm:col-span-2" aria-live="polite">
+              {rentEstimateLoading && <p className="text-text-muted">Estimating a fair rent…</p>}
+              {suggestedRent !== null && <>
+                <p className="font-semibold text-emerald-700">Suggested rent: Rs. {suggestedRent.toLocaleString()}</p>
+                <p className="text-xs text-text-muted">Placeholder model trained on synthetic Lahore rents—not a market valuation.</p>
+              </>}
+              {rentEstimateError && <p className="text-red-600">{rentEstimateError}</p>}
+              {!rentEstimateLoading && !suggestedRent && !rentEstimateError && ['MONTHLY', 'LONG_TERM'].includes(form.rentalMode) && (
+                <p className="text-xs text-text-muted">Enter the city, area, bedrooms, bathrooms and property size for a rent suggestion.</p>
+              )}
+            </div>
             <label className="block text-sm font-medium">Security deposit (PKR, optional)
               <input className={inputClass} type="number" min="0" step="1" value={form.securityDeposit} onChange={(event) => update('securityDeposit', event.target.value)} />
             </label>
+            <label className="block text-sm font-medium">Estimated monthly utilities (PKR, optional)
+              <input className={inputClass} type="number" min="0" step="1" value={form.estimatedUtilities} onChange={(event) => update('estimatedUtilities', event.target.value)} placeholder="e.g. 8,000" />
+            </label>
+            <label className="flex items-center gap-2 text-sm font-medium sm:pt-7"><input type="checkbox" checked={form.utilitiesIncluded} onChange={(event) => update('utilitiesIncluded', event.target.checked)} />Utilities included in rent</label>
             <div className="sm:col-span-2">
               <label className="block text-sm font-medium" htmlFor="property-area-size">Property area {['HOUSE', 'APARTMENT', 'FLAT', 'PORTION'].includes(form.type) ? '(sq ft or marla)' : '(optional)'}</label>
               <div className="mt-1 grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">

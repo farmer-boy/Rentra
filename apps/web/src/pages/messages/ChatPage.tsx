@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Archive, ArchiveRestore, ArrowLeft, Ban, Bell, BellOff, Check, CheckCheck, ChevronDown, ChevronUp, Copy, Info, ListChecks, Mail, MailOpen, MoreVertical, Pencil, Pin, Search, Send, Star, Trash2, X } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, Ban, Bell, BellOff, Check, CheckCheck, ChevronDown, ChevronUp, Copy, Info, ListChecks, Mail, MailOpen, MoreVertical, Pencil, Pin, Search, Send, Sparkles, Star, Trash2, X } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuthStore } from "../../store/authStore";
 import { useChat, type Conversation } from "../../hooks/useChat";
 import { toApiError } from "../../api/api-error";
 import { messagesAPI } from "../../api/messages";
+import { aiAPI } from "../../api/ai";
 
 export default function ChatPage() {
   const location = useLocation();
@@ -18,6 +19,8 @@ export default function ChatPage() {
     conversations,
     currentConversation,
     messages,
+    messagesLoading,
+    messagesError,
     fetchConversations,
     fetchMessages,
     sendMessage,
@@ -28,11 +31,12 @@ export default function ChatPage() {
     notifications,
     fetchNotifications,
     fetchUnreadCount,
-    loading: chatLoading,
   } = useChat(incomingConversation);
   const { user: authUser } = useAuthStore();
 
   const [messageInput, setMessageInput] = useState("");
+  const [aiDraftConsent, setAiDraftConsent] = useState(false);
+  const [aiDraftLoading, setAiDraftLoading] = useState(false);
   const [attachmentUrl, setAttachmentUrl] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [conversationFilter, setConversationFilter] = useState<'all' | 'unread' | 'favorites' | 'archived'>('all');
@@ -71,6 +75,17 @@ export default function ChatPage() {
     setActiveMessageMenuId(null);
     if (location.search) navigate(location.pathname, { replace: true });
   }, [location.pathname, location.search, navigate, setCurrentConversation]);
+
+  const draftLocalReply = async () => {
+    if (!currentConversation || !aiDraftConsent) return;
+    setAiDraftLoading(true);
+    try {
+      const response = await aiAPI.draftReply(currentConversation.id, 'reply to the latest message') as { draft?: string };
+      if (response.draft) setMessageInput(response.draft);
+    } catch (error) {
+      setMessageError(toApiError(error).message || 'Local reply draft could not be created.');
+    } finally { setAiDraftLoading(false); }
+  };
 
   useEffect(() => {
     window.addEventListener('rentra:messages-back', returnToConversationList);
@@ -624,15 +639,21 @@ export default function ChatPage() {
               {messageError && <p role="alert" className="text-sm text-red-600">{messageError}</p>}
               {messageNotice && <p role="status" className="text-sm text-emerald-600">{messageNotice}</p>}
               {isSelectingMessages && <p className="sticky top-0 z-10 rounded-lg bg-surface2 px-3 py-2 text-xs font-semibold text-text">{selectedMessageIds.length} message{selectedMessageIds.length === 1 ? '' : 's'} selected</p>}
-              {chatLoading && messages.length === 0 && <p className="text-center text-sm" style={{ color: "var(--text2)" }}>Loading messages...</p>}
-              {messages.length === 0 ? (
+              {messagesLoading && messages.length === 0 && <p className="text-center text-sm" style={{ color: "var(--text2)" }}>Loading messages...</p>}
+              {!messagesLoading && messagesError && messages.length === 0 && (
+                <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
+                  <p role="alert" className="text-sm text-red-600">{messagesError}</p>
+                  <button type="button" onClick={() => { if (currentConversation) void fetchMessages(currentConversation.id); }} className="text-sm font-semibold text-primary">Retry</button>
+                </div>
+              )}
+              {!messagesLoading && !messagesError && messages.length === 0 ? (
                 <div
                   className="flex items-center justify-center h-full"
                   style={{ color: "var(--text2)" }}
                 >
                   <p>No messages yet. Start the conversation!</p>
                 </div>
-              ) : (
+              ) : messages.length > 0 ? (
                 messages.map((message) => {
                   const isOwn = message.senderId === authUser?.id;
                   return (
@@ -724,7 +745,7 @@ export default function ChatPage() {
                     </div>
                   );
                 })
-              )}
+              ) : null}
               <div ref={messagesEndRef} />
             </div>
 
@@ -738,7 +759,7 @@ export default function ChatPage() {
             </div>}
 
             {/* Message Input */}
-            {officialNoticeChat ? <div className="border-t p-4 text-center text-sm" style={{ borderColor: "var(--border)", color: "var(--text2)" }}>Official notices from Rentra Support. Replies are disabled.</div> : <form
+            {officialNoticeChat ? <div className="border-t p-4 text-center text-sm" style={{ borderColor: "var(--border)", color: "var(--text2)" }}>Official notices from Rentra Support. Replies are disabled.</div> : <><div className="flex items-center justify-end gap-2 border-t px-4 pt-2 text-xs" style={{ borderColor: "var(--border)", color: "var(--text2)" }}><label className="flex items-center gap-1.5"><input type="checkbox" checked={aiDraftConsent} onChange={(event) => setAiDraftConsent(event.target.checked)} />Use private local assistant for a reply draft</label><button type="button" onClick={() => void draftLocalReply()} disabled={!aiDraftConsent || aiDraftLoading || !currentConversation} className="rounded-lg border px-2.5 py-1.5 font-semibold disabled:opacity-50"><Sparkles size={14} className="mr-1 inline" />{aiDraftLoading ? 'Drafting…' : 'Draft reply'}</button></div><form
               onSubmit={handleSendMessage}
               className="p-4 border-t flex gap-2"
               style={{ borderColor: "var(--border)" }}
@@ -780,7 +801,7 @@ export default function ChatPage() {
               >
                 <Send size={18} />
               </button>
-            </form>}
+            </form></>}
           </>
         ) : (
           <div

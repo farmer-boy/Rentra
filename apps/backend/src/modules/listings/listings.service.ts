@@ -31,6 +31,7 @@ import { UpdateHostelBedStatusDto } from './dto/update-hostel-bed-status.dto';
 import { RentEstimateDto } from './dto/rent-estimate.dto';
 import { LocationsService } from '../locations/locations.service';
 import { AuditService } from '../audit/audit.service';
+import { RentEstimateService } from '../rent-estimate/rent-estimate.service';
 
 const ACTIVE_HOSTEL_BOOKING_STATUSES = [
   'PENDING',
@@ -45,6 +46,7 @@ export class ListingsService {
     private prisma: PrismaService,
     private locationsService: LocationsService,
     private readonly auditService: AuditService,
+    private readonly rentEstimateService: RentEstimateService,
   ) {}
 
   async create(landlordId: string, dto: CreateListingDto) {
@@ -57,6 +59,24 @@ export class ListingsService {
       area: dto.area,
       blockSector: dto.blockSector,
     });
+    const rentalDuration = dto.rentalDuration ?? RentalDuration.MONTHLY;
+    const sizeMarla = dto.sqft / 272.25;
+    const rentEstimate =
+      sizeMarla > 0 &&
+      (rentalDuration === RentalDuration.MONTHLY ||
+        rentalDuration === RentalDuration.LONG_TERM)
+        ? await this.rentEstimateService.estimateForListing({
+            city: dto.city,
+            area: dto.area,
+            bedrooms: dto.bedrooms,
+            bathrooms: dto.bathrooms,
+            sizeMarla,
+            furnished:
+              (dto.furnishedStatus ?? FurnishedStatus.UNFURNISHED) ===
+              FurnishedStatus.FURNISHED,
+            listedRent: dto.rent,
+          })
+        : null;
 
     const listing = await this.prisma.listing.create({
       data: {
@@ -67,7 +87,11 @@ export class ListingsService {
         city: dto.city,
         area: dto.area,
         rent: dto.rent,
+        estimatedRent: rentEstimate?.estimatedRent ?? null,
+        priceBadge: rentEstimate?.priceBadge ?? null,
         deposit: dto.deposit,
+        estimatedUtilities: dto.estimatedUtilities,
+        utilitiesIncluded: dto.utilitiesIncluded,
         rentalDuration: dto.rentalDuration ?? RentalDuration.MONTHLY,
         availableFrom: dto.availableFrom ? new Date(dto.availableFrom) : null,
         latitude: dto.latitude,
@@ -200,7 +224,10 @@ export class ListingsService {
       });
       where.locationId = { in: locationIds };
     }
-    if (query.propertyType === PropertyType.FLAT || query.propertyType === PropertyType.APARTMENT) {
+    if (
+      query.propertyType === PropertyType.FLAT ||
+      query.propertyType === PropertyType.APARTMENT
+    ) {
       where.type = { in: [PropertyType.FLAT, PropertyType.APARTMENT] };
     } else if (query.propertyType) {
       where.type = query.propertyType;
@@ -244,8 +271,14 @@ export class ListingsService {
     // on public browse. They should not hide otherwise relevant area matches.
     if (query.minRent !== undefined || query.maxRent !== undefined) {
       where.rent = {
-        gte: query.minRent === undefined ? undefined : Math.floor(query.minRent * 0.9),
-        lte: query.maxRent === undefined ? undefined : Math.ceil(query.maxRent * 1.1),
+        gte:
+          query.minRent === undefined
+            ? undefined
+            : Math.floor(query.minRent * 0.9),
+        lte:
+          query.maxRent === undefined
+            ? undefined
+            : Math.ceil(query.maxRent * 1.1),
       };
     }
 
@@ -296,6 +329,8 @@ export class ListingsService {
         area: true,
         city: true,
         rent: true,
+        estimatedRent: true,
+        priceBadge: true,
         bedrooms: true,
         rentalDuration: true,
         images: {
@@ -310,7 +345,9 @@ export class ListingsService {
   async estimateRent(query: RentEstimateDto) {
     const city = query.city.trim();
     if (city.length < 2) {
-      throw new BadRequestException('Enter a city with at least two characters');
+      throw new BadRequestException(
+        'Enter a city with at least two characters',
+      );
     }
 
     const candidates = await this.prisma.listing.findMany({
@@ -343,7 +380,11 @@ export class ListingsService {
 
     let comparables = candidates;
     const matchedFilters: string[] = [];
-    const narrow = <T>(items: T[], predicate: (item: T) => boolean, name: string) => {
+    const narrow = <T>(
+      items: T[],
+      predicate: (item: T) => boolean,
+      name: string,
+    ) => {
       const matches = items.filter(predicate);
       if (matches.length < 3) return items;
       matchedFilters.push(name);
@@ -352,13 +393,18 @@ export class ListingsService {
 
     if (query.area?.trim()) {
       const normalizedArea = query.area.trim().toLocaleLowerCase();
-      comparables = narrow(comparables, (item) =>
-        item.area.toLocaleLowerCase().includes(normalizedArea),
+      comparables = narrow(
+        comparables,
+        (item) => item.area.toLocaleLowerCase().includes(normalizedArea),
         'area',
       );
     }
     if (query.propertyType) {
-      comparables = narrow(comparables, (item) => item.type === query.propertyType, 'property type');
+      comparables = narrow(
+        comparables,
+        (item) => item.type === query.propertyType,
+        'property type',
+      );
     }
     if (query.bedrooms !== undefined) {
       comparables = narrow(
@@ -370,7 +416,8 @@ export class ListingsService {
     if (query.sqft !== undefined) {
       comparables = narrow(
         comparables,
-        (item) => item.sqft >= query.sqft! * 0.6 && item.sqft <= query.sqft! * 1.4,
+        (item) =>
+          item.sqft >= query.sqft! * 0.6 && item.sqft <= query.sqft! * 1.4,
         'size',
       );
     }
@@ -386,7 +433,8 @@ export class ListingsService {
         lowerRange: null,
         upperRange: null,
         comparables: [],
-        notice: 'No published, available Rentra listings matched this city and rental period.',
+        notice:
+          'No published, available Rentra listings matched this city and rental period.',
       };
     }
 
@@ -394,13 +442,16 @@ export class ListingsService {
     const percentile = (fraction: number) =>
       rents[Math.floor((rents.length - 1) * fraction)];
     const middle = Math.floor(rents.length / 2);
-    const medianRent = rents.length % 2
-      ? rents[middle]
-      : Math.round((rents[middle - 1] + rents[middle]) / 2);
+    const medianRent =
+      rents.length % 2
+        ? rents[middle]
+        : Math.round((rents[middle - 1] + rents[middle]) / 2);
 
     return {
       city,
-      area: matchedFilters.includes('area') ? query.area?.trim() ?? null : null,
+      area: matchedFilters.includes('area')
+        ? (query.area?.trim() ?? null)
+        : null,
       rentalDuration: query.rentalDuration ?? RentalDuration.MONTHLY,
       matchedFilters,
       sampleSize: comparables.length,
@@ -413,6 +464,87 @@ export class ListingsService {
     };
   }
 
+  async areaInsights(city: string, area?: string) {
+    const normalizedCity = city.trim();
+    if (normalizedCity.length < 2)
+      throw new BadRequestException(
+        'Enter a city with at least two characters',
+      );
+    const listings = await this.prisma.listing.findMany({
+      where: {
+        publicationStatus: ListingPublicationStatus.PUBLISHED,
+        availability: ListingAvailability.AVAILABLE,
+        city: { contains: normalizedCity, mode: 'insensitive' },
+        ...(area?.trim()
+          ? { area: { contains: area.trim(), mode: 'insensitive' } }
+          : {}),
+        agreements: {
+          none: {
+            status: AgreementStatus.ACTIVE,
+            OR: [{ endDate: null }, { endDate: { gt: new Date() } }],
+          },
+        },
+      },
+      take: 500,
+      select: {
+        id: true,
+        area: true,
+        rent: true,
+        estimatedUtilities: true,
+        utilitiesIncluded: true,
+        type: true,
+        amenities: { select: { amenity: { select: { name: true } } } },
+      },
+    });
+    const groups = new Map<string, typeof listings>();
+    for (const listing of listings)
+      groups.set(listing.area || 'Area not specified', [
+        ...(groups.get(listing.area || 'Area not specified') ?? []),
+        listing,
+      ]);
+    const summarize = (rows: typeof listings) => {
+      const rents = rows.map((row) => row.rent).sort((a, b) => a - b);
+      const utilities = rows
+        .filter((row) => row.estimatedUtilities != null)
+        .map((row) => row.estimatedUtilities as number)
+        .sort((a, b) => a - b);
+      const median = (values: number[]) =>
+        values.length
+          ? values.length % 2
+            ? values[(values.length - 1) / 2]
+            : Math.round(
+                (values[values.length / 2 - 1] + values[values.length / 2]) / 2,
+              )
+          : null;
+      const counts = new Map<string, number>();
+      rows.forEach((row) =>
+        row.amenities.forEach(({ amenity }) =>
+          counts.set(amenity.name, (counts.get(amenity.name) ?? 0) + 1),
+        ),
+      );
+      return {
+        listingCount: rows.length,
+        rentMedian: median(rents),
+        rentMin: rents[0] ?? null,
+        rentMax: rents.at(-1) ?? null,
+        utilitiesMedian: median(utilities),
+        commonAmenities: [...counts]
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 6)
+          .map(([name, count]) => ({ name, count })),
+      };
+    };
+    return {
+      source: 'Published Rentra listings only',
+      city: normalizedCity,
+      listingCount: listings.length,
+      overall: summarize(listings),
+      areas: [...groups]
+        .map(([name, rows]) => ({ name, ...summarize(rows) }))
+        .sort((a, b) => b.listingCount - a.listingCount),
+    };
+  }
+
   async findById(id: string) {
     const listing = await this.prisma.listing.findUnique({
       where: { id },
@@ -422,7 +554,11 @@ export class ListingsService {
     return this.withRentraVerified(listing);
   }
 
-  async findPublicById(id: string, viewerId?: string, viewerRoles: string[] = []) {
+  async findPublicById(
+    id: string,
+    viewerId?: string,
+    viewerRoles: string[] = [],
+  ) {
     const listing = await this.prisma.listing.findUnique({
       where: { id },
       include: this.listingInclude(),
@@ -432,19 +568,52 @@ export class ListingsService {
       (listing.publicationStatus !== ListingPublicationStatus.PUBLISHED &&
         listing.landlordId !== viewerId &&
         !viewerRoles.includes('ADMIN')) ||
-      (listing && listing.landlordId !== viewerId && !viewerRoles.includes('ADMIN') &&
-        await this.prisma.agreement.findFirst({
+      (listing &&
+        listing.landlordId !== viewerId &&
+        !viewerRoles.includes('ADMIN') &&
+        (await this.prisma.agreement.findFirst({
           where: {
             listingId: id,
             status: AgreementStatus.ACTIVE,
             OR: [{ endDate: null }, { endDate: { gt: new Date() } }],
           },
           select: { id: true },
-        }))
+        })))
     ) {
       throw new NotFoundException('Listing not found');
     }
-    return this.withRentraVerified(listing);
+    const withVerification = this.withRentraVerified(listing);
+    const recentRequests = await this.prisma.rentalRequest.findMany({
+      where: {
+        landlordId: listing.landlordId,
+        createdAt: { gte: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000) },
+      },
+      select: { createdAt: true, respondedAt: true },
+      take: 200,
+      orderBy: { createdAt: 'desc' },
+    });
+    const responded = recentRequests.filter((request) => request.respondedAt);
+    const averageResponseHours = responded.length
+      ? Math.round(
+          (responded.reduce(
+            (sum, request) =>
+              sum +
+              (request.respondedAt!.getTime() - request.createdAt.getTime()) /
+                3_600_000,
+            0,
+          ) /
+            responded.length) *
+            10,
+        ) / 10
+      : null;
+    return {
+      ...withVerification,
+      landlordResponseRate: recentRequests.length
+        ? Math.round((responded.length / recentRequests.length) * 100)
+        : null,
+      landlordAverageResponseHours: averageResponseHours,
+      landlordResponseSampleSize: recentRequests.length,
+    };
   }
 
   async recordView(listingId: string, sessionId?: string) {
@@ -470,6 +639,35 @@ export class ListingsService {
 
   async update(id: string, landlordId: string, dto: UpdateListingDto) {
     const current = await this.assertOwner(id, landlordId);
+    const rentInputsChanged = [
+      dto.city,
+      dto.area,
+      dto.rent,
+      dto.sqft,
+      dto.bedrooms,
+      dto.bathrooms,
+      dto.furnishedStatus,
+      dto.rentalDuration,
+    ].some((value) => value !== undefined);
+    const nextDuration = dto.rentalDuration ?? current.rentalDuration;
+    const nextSizeMarla = (dto.sqft ?? current.sqft) / 272.25;
+    const rentEstimate =
+      rentInputsChanged &&
+      nextSizeMarla > 0 &&
+      (nextDuration === RentalDuration.MONTHLY ||
+        nextDuration === RentalDuration.LONG_TERM)
+        ? await this.rentEstimateService.estimateForListing({
+            city: dto.city ?? current.city,
+            area: dto.area ?? current.area,
+            bedrooms: dto.bedrooms ?? current.bedrooms,
+            bathrooms: dto.bathrooms ?? current.bathrooms,
+            sizeMarla: nextSizeMarla,
+            furnished:
+              (dto.furnishedStatus ?? current.furnishedStatus) ===
+              FurnishedStatus.FURNISHED,
+            listedRent: dto.rent ?? current.rent,
+          })
+        : null;
     const materialDetailsChanged = [
       dto.title,
       dto.description,
@@ -489,6 +687,10 @@ export class ListingsService {
       ...(dto.city !== undefined && { city: dto.city }),
       ...(dto.area !== undefined && { area: dto.area }),
       ...(dto.rent !== undefined && { rent: dto.rent }),
+      ...(rentInputsChanged && {
+        estimatedRent: rentEstimate?.estimatedRent ?? null,
+        priceBadge: rentEstimate?.priceBadge ?? null,
+      }),
       ...(dto.deposit !== undefined && { deposit: dto.deposit }),
       ...(dto.rentalDuration !== undefined && {
         rentalDuration: dto.rentalDuration,
@@ -751,7 +953,9 @@ export class ListingsService {
       select: { roles: true },
     });
     if (user?.roles.includes(Role.ADMIN)) {
-      throw new ForbiddenException('Administrator accounts cannot create listings');
+      throw new ForbiddenException(
+        'Administrator accounts cannot create listings',
+      );
     }
     const profile = await this.prisma.landlordProfile.findUnique({
       where: { userId },
@@ -781,7 +985,19 @@ export class ListingsService {
         },
       },
       property: {
-        select: { id: true, status: true, verificationStatus: true },
+        select: {
+          id: true,
+          status: true,
+          verificationStatus: true,
+          estimatedUtilities: true,
+          utilitiesIncluded: true,
+          verificationSubmissions: {
+            where: { status: VerificationStatus.APPROVED },
+            orderBy: { reviewedAt: 'desc' as const },
+            take: 1,
+            select: { reviewedAt: true },
+          },
+        },
       },
       images: { orderBy: { sortOrder: 'asc' as const } },
       amenities: { include: { amenity: true } },
@@ -806,12 +1022,19 @@ export class ListingsService {
   }
 
   private withRentraVerified<
-    T extends { property: { verificationStatus: VerificationStatus } | null },
+    T extends {
+      property?: {
+        verificationStatus: VerificationStatus;
+        verificationSubmissions?: Array<{ reviewedAt: Date | null }>;
+      } | null;
+    },
   >(listing: T) {
     return {
       ...listing,
       isRentraVerified:
         listing.property?.verificationStatus === VerificationStatus.APPROVED,
+      lastVerifiedAt:
+        listing.property?.verificationSubmissions?.[0]?.reviewedAt ?? null,
     };
   }
 

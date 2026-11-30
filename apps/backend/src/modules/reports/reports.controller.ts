@@ -14,7 +14,11 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import type { JwtPayload } from '../../common/types/jwt-payload';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { AssignReportDto, ModerateReportDto, ResolveReportDto } from './dto/moderate-report.dto';
+import {
+  AssignReportDto,
+  ModerateReportDto,
+  ResolveReportDto,
+} from './dto/moderate-report.dto';
 import { ModerationActionDto } from './dto/moderation-action.dto';
 import { CreateReportDto } from './dto/create-report.dto';
 import { ReportQueryDto } from './dto/report-query.dto';
@@ -29,20 +33,14 @@ export class ReportsController {
   @Post()
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
-  create(
-    @CurrentUser() user: JwtPayload,
-    @Body() dto: CreateReportDto,
-  ) {
+  create(@CurrentUser() user: JwtPayload, @Body() dto: CreateReportDto) {
     return this.reports.create(user.sub, dto);
   }
 
   @Get('my')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
-  getMine(
-    @CurrentUser() user: JwtPayload,
-    @Query() query: ReportQueryDto,
-  ) {
+  getMine(@CurrentUser() user: JwtPayload, @Query() query: ReportQueryDto) {
     return this.reports.getMine(user.sub, query);
   }
 
@@ -50,11 +48,7 @@ export class ReportsController {
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   getById(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
-    return this.reports.getById(
-      id,
-      user.sub,
-      user.roles.includes('ADMIN'),
-    );
+    return this.reports.getById(id, user.sub, user.roles.includes('ADMIN'));
   }
 }
 
@@ -109,12 +103,7 @@ export class AdminReportsController {
     @CurrentUser() user: JwtPayload,
     @Body() dto: InvestigationNoteDto,
   ) {
-    return this.reports.recordInvestigationNote(
-      id,
-      user.sub,
-      dto.note,
-      true,
-    );
+    return this.reports.recordInvestigationNote(id, user.sub, dto.note, true);
   }
 
   @Post(':id/suspend-user')

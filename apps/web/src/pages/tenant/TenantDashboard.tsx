@@ -9,6 +9,7 @@ import { usersAPI } from '../../api/users';
 import { agreementsAPI } from '../../api/agreements';
 import { disputesAPI } from '../../api/disputes';
 import { reportsAPI } from '../../api/reports';
+import { useTimeGreeting } from '../../utils/useTimeGreeting';
 
 interface Profile {
   trustScore: number | null;
@@ -28,6 +29,7 @@ interface DashboardAgreement {
 
 export default function TenantDashboard() {
   const { user } = useAuthStore();
+  const greeting = useTimeGreeting();
   const navigate = useNavigate();
   const [tenantAgreements, setTenantAgreements] = useState<DashboardAgreement[]>([]);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -80,10 +82,6 @@ export default function TenantDashboard() {
         .then((reports) => { if (active) setFakeReportCount(reports.length); })
         .catch(() => { if (active) setFakeReportsError(true); })
         .finally(() => { if (active) setFakeReportsLoading(false); });
-    } else {
-      setAgreementsLoading(false);
-      setDisputesLoading(false);
-      setFakeReportsLoading(false);
     }
     return () => { active = false; window.clearInterval(profileTimer); };
   }, [user?.id]);
@@ -110,7 +108,7 @@ export default function TenantDashboard() {
     <div>
       <div className="mb-3">
         <h1 className={`text-lg font-bold tracking-tight text-text`}>
-          Welcome back{user?.fullName ? `, ${user.fullName.split(' ')[0]}` : ''} 👋
+          {greeting}{user?.fullName ? `, ${user.fullName.split(' ')[0]}` : ''} 👋
         </h1>
         <p className={`text-xs text-text-muted mt-0.5`}>Pakistan's rental platform</p>
       </div>

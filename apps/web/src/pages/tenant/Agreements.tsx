@@ -13,6 +13,7 @@ import AgreementTerminationDisputeButton from '../../components/agreements/Agree
 import AgreementDisputeEligibilityStatus from '../../components/agreements/AgreementDisputeEligibilityStatus';
 import AgreementReviewCard from '../../components/agreements/AgreementReviewCard';
 import type { AgreementAmendment } from '../../api/types';
+import DepositLedgerPanel from '../../components/agreements/DepositLedgerPanel';
 
 interface Agreement {
   id: string;
@@ -150,6 +151,7 @@ export default function Agreements() {
                   <div><p className="text-gray-500">Security deposit</p><p className="font-medium text-gray-900">PKR {Number(agreement.securityDeposit ?? 0).toLocaleString()}</p></div>
                 </div>
                 <AgreementAmendmentsPanel tenantView agreementId={agreement.id} amendments={agreement.amendments} onUpdated={(updated) => setAgreements((current) => current.map((item) => item.id === updated.id ? { ...item, monthlyRent: updated.monthlyRent, securityDeposit: updated.securityDeposit, amendments: updated.amendments } : item))} />
+                <DepositLedgerPanel agreementId={agreement.id} />
                 <AgreementDisputeEligibilityStatus counts={agreement.disputeEligibility} />
                 {agreement.disputeEligibility?.eligible && <AgreementTerminationDisputeButton agreementId={agreement.id} />}
                 {agreement.terminationReason && (

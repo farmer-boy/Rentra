@@ -1,7 +1,7 @@
 import {
   Bell, Bookmark, CalendarDays, ClipboardList, CreditCard, Eye, FileText,
   Heart, Home, LayoutDashboard, LifeBuoy, MessageCircle, Plus, Scale, Settings,
-  ShieldCheck, Star, TrendingUp, User, Users, Zap,
+  ShieldCheck, Sparkles, Star, TrendingUp, User, Users, Zap,
 } from 'lucide-react';
 import type { NavSection } from './Sidebar';
 
@@ -14,7 +14,10 @@ export function getUnifiedNavSections(
   const sections: NavSection[] = [
     {
       title: 'DASHBOARD',
-      items: [{ icon: <LayoutDashboard size={16} />, label: 'Dashboard', path: tenantWorkspace ? '/dashboard' : '/dashboard/landlord' }],
+      items: [
+        { icon: <LayoutDashboard size={16} />, label: 'Dashboard', path: tenantWorkspace ? '/dashboard' : '/dashboard/landlord' },
+        { icon: <Sparkles size={16} />, label: 'Rentra AI', path: '/dashboard/ai' },
+      ],
     },
   ];
 
@@ -27,6 +30,8 @@ export function getUnifiedNavSections(
         { icon: <Bookmark size={16} />, label: 'Saved searches', path: '/dashboard/saved-searches' },
         { icon: <ClipboardList size={16} />, label: 'Requests I sent', path: '/dashboard/my-requests' },
         { icon: <CalendarDays size={16} />, label: 'My bookings', path: '/dashboard/my-bookings' },
+        { icon: <CalendarDays size={16} />, label: 'Viewings', path: '/dashboard/viewings' },
+        { icon: <TrendingUp size={16} />, label: 'Area insights', path: '/dashboard/areas' },
         { icon: <FileText size={16} />, label: 'My agreements', path: '/dashboard/my-agreements' },
         { icon: <CreditCard size={16} />, label: 'My payments', path: '/dashboard/my-payments' },
         { icon: <Home size={16} />, label: 'Rental history', path: '/dashboard/rental-history' },
@@ -49,6 +54,7 @@ export function getUnifiedNavSections(
         { icon: <Zap size={16} />, label: 'Rentra Boost', path: '/dashboard/boost' },
         { icon: <ClipboardList size={16} />, label: 'Requests received', path: '/dashboard/received-requests' },
         { icon: <CalendarDays size={16} />, label: 'Bookings', path: '/dashboard/property-bookings' },
+        { icon: <CalendarDays size={16} />, label: 'Viewings', path: '/dashboard/viewings' },
         { icon: <CalendarDays size={16} />, label: 'Availability', path: '/dashboard/availability' },
         { icon: <Users size={16} />, label: 'My tenants', path: '/dashboard/tenants' },
         { icon: <FileText size={16} />, label: 'Agreements', path: '/dashboard/property-agreements' },

@@ -26,6 +26,9 @@ import { RecommendationsModule } from './modules/recommendations/recommendations
 import { BoostModule } from './modules/boost/boost.module';
 import { SupportModule } from './modules/support/support.module';
 import { MaintenanceModule } from './modules/maintenance/maintenance.module';
+import { ViewingsModule } from './modules/viewings/viewings.module';
+import { DepositLedgerModule } from './modules/deposit-ledger/deposit-ledger.module';
+import { RentEstimateModule } from './modules/rent-estimate/rent-estimate.module';
 
 @Module({
   imports: [
@@ -67,6 +70,9 @@ import { MaintenanceModule } from './modules/maintenance/maintenance.module';
     BoostModule,
     SupportModule,
     MaintenanceModule,
+    ViewingsModule,
+    DepositLedgerModule,
+    RentEstimateModule,
   ],
 })
 export class AppModule {}

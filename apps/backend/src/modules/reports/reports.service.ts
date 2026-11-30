@@ -141,11 +141,7 @@ export class ReportsService {
     if (!isAdmin && report.reporterId !== userId) {
       throw new ForbiddenException('You cannot access this report');
     }
-    const auditHistory = await this.audit.listForEntity(
-      'REPORT',
-      id,
-      isAdmin,
-    );
+    const auditHistory = await this.audit.listForEntity('REPORT', id, isAdmin);
     if (!isAdmin) return { ...report, auditHistory };
     return {
       ...report,
@@ -231,7 +227,9 @@ export class ReportsService {
         actorRole: 'ADMIN',
         entityType: 'REPORT',
         entityId: id,
-        action: current.assignedAdminId ? 'REPORT_REASSIGNED' : 'REPORT_ASSIGNED',
+        action: current.assignedAdminId
+          ? 'REPORT_REASSIGNED'
+          : 'REPORT_ASSIGNED',
         metadata: {
           previousAdminId: current.assignedAdminId,
           assignedAdminId: adminId,
@@ -268,11 +266,7 @@ export class ReportsService {
     };
   }
 
-  resolve(
-    id: string,
-    actorId: string,
-    dto: ResolveReportDto,
-  ) {
+  resolve(id: string, actorId: string, dto: ResolveReportDto) {
     return this.moderate(id, actorId, {
       status: ReportStatus.RESOLVED,
       resolutionNote: dto.resolutionNote,
@@ -280,11 +274,7 @@ export class ReportsService {
     });
   }
 
-  async suspendReportedUser(
-    reportId: string,
-    actorId: string,
-    reason: string,
-  ) {
+  async suspendReportedUser(reportId: string, actorId: string, reason: string) {
     return this.prisma.$transaction(async (transaction) => {
       const report = await transaction.report.findUnique({
         where: { id: reportId },
@@ -361,7 +351,9 @@ export class ReportsService {
         select: { id: true, status: true, publicationStatus: true },
       });
       if (listings.length === 0) {
-        throw new NotFoundException('No active listing was found for this report');
+        throw new NotFoundException(
+          'No active listing was found for this report',
+        );
       }
       for (const listing of listings) {
         if (
@@ -415,8 +407,8 @@ export class ReportsService {
       });
       if (!report) throw new NotFoundException('Report not found');
       if (
-        (report.targetType !== ReportTargetType.LISTING &&
-          report.targetType !== ReportTargetType.PROPERTY)
+        report.targetType !== ReportTargetType.LISTING &&
+        report.targetType !== ReportTargetType.PROPERTY
       ) {
         throw new BadRequestException(
           'This report does not concern a listing or property',
@@ -453,7 +445,9 @@ export class ReportsService {
         const previousPublicationStatus = metadata.previousPublicationStatus;
         if (
           typeof previousStatus !== 'string' ||
-          !Object.values(ListingStatus).includes(previousStatus as ListingStatus) ||
+          !Object.values(ListingStatus).includes(
+            previousStatus as ListingStatus,
+          ) ||
           typeof previousPublicationStatus !== 'string' ||
           !Object.values(ListingPublicationStatus).includes(
             previousPublicationStatus as ListingPublicationStatus,
@@ -562,8 +556,7 @@ export class ReportsService {
       return {
         userId: user.id,
         shouldRecalculate:
-          report.violationConfirmed ||
-          previousStatus === ReportStatus.RESOLVED,
+          report.violationConfirmed || previousStatus === ReportStatus.RESOLVED,
       };
     });
     if (result.shouldRecalculate) {
@@ -608,9 +601,10 @@ export class ReportsService {
       if (current.status === dto.status) {
         throw new ConflictException('Report already has this status');
       }
-      const nextViolation = dto.status === ReportStatus.RESOLVED
-        ? (dto.violationConfirmed ?? false)
-        : false;
+      const nextViolation =
+        dto.status === ReportStatus.RESOLVED
+          ? (dto.violationConfirmed ?? false)
+          : false;
       const changed = await transaction.report.updateMany({
         where: { id, status: current.status, updatedAt: current.updatedAt },
         data: {

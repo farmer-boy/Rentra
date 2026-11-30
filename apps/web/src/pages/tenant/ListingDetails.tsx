@@ -12,8 +12,10 @@ import { messagesAPI } from '../../api/messages';
 import { availabilityAPI } from '../../api/availability';
 import { bookingsAPI } from '../../api/bookings';
 import { rentalRequestsAPI } from '../../api/rentalRequests';
+import { viewingAPI } from '../../api/rentalExtras';
 import { ApiError, toApiError } from '../../api/api-error';
 import { useAuthStore } from '../../store/authStore';
+import PriceBadge from '../../components/ui/PriceBadge';
 import {
   rentraQueryKeys,
   useFavoriteStatus,
@@ -24,7 +26,8 @@ import {
 
 type Listing = {
   id: string; title: string; description: string; city: string; area: string; address: string; type: string; rent: number; deposit: number;
-  propertyId?: string; isRentraVerified?: boolean; latitude?: number | null; longitude?: number | null;
+  estimatedRent?: number | null; priceBadge?: 'Fair' | 'Overpriced' | 'Good deal' | null;
+  propertyId?: string; isRentraVerified?: boolean; lastVerifiedAt?: string | null; estimatedUtilities?: number | null; utilitiesIncluded?: boolean | null; landlordResponseRate?: number | null; landlordAverageResponseHours?: number | null; landlordResponseSampleSize?: number; latitude?: number | null; longitude?: number | null;
   bedrooms: number; bathrooms: number; sqft: number; furnishedStatus: string; rentalDuration: string; availableFrom?: string; photos?: string[];
   images?: Array<{ url: string; altText?: string }>; amenities?: Array<{ amenity: { name: string } }>;
   hostelDetails?: { buildingName: string; availableBeds: number; bedCapacity: number; genderPolicy: string; messIncluded: boolean; wifiIncluded: boolean; laundryIncluded: boolean; electricityIncluded: boolean; securityIncluded: boolean };
@@ -59,6 +62,7 @@ export default function ListingDetails() {
   const [moveInDate, setMoveInDate] = useState('');
   const [duration, setDuration] = useState(12);
   const [requestMessage, setRequestMessage] = useState('');
+  const [viewingAt, setViewingAt] = useState('');
   const [actionPending, setActionPending] = useState(false);
   const listingQuery = useListingDetails<Listing>(id ?? '');
   const listing = listingQuery.data;
@@ -158,6 +162,14 @@ export default function ListingDetails() {
     } finally {
       setActionPending(false);
     }
+  };
+  const requestViewing = async () => {
+    if (!user || !viewingAt) { toast.error('Choose a date and time first.'); return; }
+    try {
+      await viewingAPI.request({ listingId: listing.id, scheduledAt: new Date(viewingAt).toISOString() });
+      toast.success('Viewing request sent. Track it in Viewings.');
+      setViewingAt('');
+    } catch (cause) { toast.error(toApiError(cause).message || 'Could not request a viewing.'); }
   };
   const submitBooking = async () => {
     if (!listing.propertyId) return;
@@ -265,6 +277,13 @@ export default function ListingDetails() {
           <p className="text-3xl font-extrabold text-primary">
             Rs. {listing.rent.toLocaleString()} <span className="text-sm font-medium text-text-muted">/ {listing.rentalDuration.toLowerCase().replaceAll('_', ' ')}</span>
           </p>
+          <PriceBadge badge={listing.priceBadge} />
+          {listing.estimatedRent != null && <p className="text-xs text-text-muted">Model estimate: Rs. {listing.estimatedRent.toLocaleString()} · synthetic sample estimate, not a valuation</p>}
+          <div className="rounded-xl border border-border bg-surface2 p-3 text-sm">
+            <p><strong>Rentra verification:</strong> {listing.isRentraVerified ? `Verified${listing.lastVerifiedAt ? ` on ${new Date(listing.lastVerifiedAt).toLocaleDateString()}` : ''}` : 'Not verified'}</p>
+            <p className="mt-1"><strong>{['MONTHLY', 'LONG_TERM'].includes(listing.rentalDuration) ? 'Estimated monthly total' : 'Rent plus estimated monthly utilities'}:</strong> PKR {(listing.rent + (listing.utilitiesIncluded ? 0 : listing.estimatedUtilities ?? 0)).toLocaleString()}{listing.utilitiesIncluded ? ' (utilities included)' : listing.estimatedUtilities == null ? ' (utilities not estimated)' : ' including estimated utilities'}</p>
+            {listing.estimatedUtilities != null && !listing.utilitiesIncluded && <p className="text-xs text-text-muted">Utility cost is a landlord estimate and may vary by usage.</p>}
+          </div>
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="rounded-xl border border-border bg-surface2/50 p-3"><BedDouble className="mx-auto mb-1 text-primary" size={19} /><strong>{listing.bedrooms}</strong><p className="text-xs text-text-muted">Bedrooms</p></div>
             <div className="rounded-xl border border-border bg-surface2/50 p-3"><Bath className="mx-auto mb-1 text-primary" size={19} /><strong>{listing.bathrooms}</strong><p className="text-xs text-text-muted">Bathrooms</p></div>
@@ -344,13 +363,17 @@ export default function ListingDetails() {
           <div className="space-y-2 rounded-xl border border-border bg-surface2/50 p-3 text-sm">
             {listing.landlord.isVerified && <p className="font-medium text-primary"><ShieldCheck size={15} className="mr-1 inline" />Identity verified</p>}
             <p className="flex items-center gap-1"><Star size={15} className="text-amber-500" /> Trust Score: <strong>{listing.landlord.trustScore ?? 'Not available'}{listing.landlord.trustScore != null ? '/100' : ''}</strong></p>
+            <p>Response rate: <strong>{listing.landlordResponseRate == null ? 'New' : `${listing.landlordResponseRate}%`}</strong>{listing.landlordResponseSampleSize ? <span className="text-xs text-text-muted"> · {listing.landlordResponseSampleSize} recent requests</span> : null}</p>
+            <p>Typical reply: <strong>{listing.landlordAverageResponseHours == null ? 'Not enough data' : listing.landlordAverageResponseHours < 1 ? 'under 1 hour' : `${listing.landlordAverageResponseHours} hours`}</strong></p>
           </div>
           <div className="grid grid-cols-2 gap-2">
             <button onClick={() => void toggleSaved()} className="inline-flex items-center justify-center gap-1 rounded-lg border border-border px-3 py-2 text-sm font-semibold transition hover:bg-surface2"><Heart size={16} fill={saved ? 'currentColor' : 'none'} /> {saved ? 'Saved' : 'Save'}</button>
             <button onClick={() => void startChat()} className="inline-flex items-center justify-center gap-1 rounded-lg border border-border px-3 py-2 text-sm font-semibold transition hover:bg-surface2"><MessageCircle size={16} /> Chat</button>
           </div>
+          <button onClick={() => { const ids = JSON.parse(localStorage.getItem('rentra:compare-listings') || '[]') as string[]; if (!ids.includes(listing.id) && ids.length >= 3) { toast.error('Compare up to three properties. Remove one first.'); return; } localStorage.setItem('rentra:compare-listings', JSON.stringify([...new Set([...ids, listing.id])])); navigate('/compare'); }} className="w-full rounded-lg border border-border px-3 py-2 text-sm font-semibold hover:bg-surface2">Add to property comparison</button>
           {listing.propertyId && canRent ? (
             <div className="space-y-3 border-t border-border pt-4">
+              <div className="space-y-2 rounded-xl border border-border p-3"><h3 className="font-semibold">Schedule a viewing</h3><label className="block text-xs">Preferred date and time<input type="datetime-local" min={new Date(Date.now() + 60_000).toISOString().slice(0, 16)} value={viewingAt} onChange={event => setViewingAt(event.target.value)} className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm" /></label><button onClick={() => void requestViewing()} className="w-full rounded-lg border border-primary px-3 py-2 text-sm font-semibold text-primary">Request viewing</button><p className="text-xs text-text-muted">The landlord must confirm the appointment. Manage it under Viewings.</p></div>
               {isShortTerm ? <>
                 <h3 className="font-semibold">Book a stay</h3>
                 <label className="block text-xs">Check-in<input type="date" min={new Date().toISOString().slice(0, 10)} value={checkIn} onChange={(event) => setCheckIn(event.target.value)} className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15" /></label>

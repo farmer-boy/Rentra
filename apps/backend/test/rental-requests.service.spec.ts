@@ -61,7 +61,12 @@ test('accepting a pending rental request creates an agreement and notifies both 
         return { count: data.length };
       },
     },
-    moderationAuditEvent: { create: async ({ data }: { data: Record<string, unknown> }) => { auditEvents.push(data); return data; } },
+    moderationAuditEvent: {
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        auditEvents.push(data);
+        return data;
+      },
+    },
   };
   const service = makeService({
     rentalRequest: {
@@ -113,20 +118,56 @@ test('accepting a pending rental request creates an agreement and notifies both 
 
 test('only the current property owner can review a tenant profile and sensitive identity fields are excluded', async () => {
   const service = makeService({
-    rentalRequest: { findFirst: async () => ({
-      id: 'request-1', tenantId: 'tenant-1', status: 'PENDING', createdAt: new Date(),
-      moveInDate: null, durationMonths: 12, occupants: 2, message: 'Moving for work',
-      property: { ownerId: 'host-1', id: 'property-1', title: 'Flat', city: 'Lahore', area: 'Gulberg', price: 50000, images: [] },
-    }) },
-    user: { findUnique: async () => ({
-      id: 'tenant-1', fullName: 'Tenant One', email: 'tenant@example.test',
-      emailVerifiedAt: new Date(), phoneVerifiedAt: null, createdAt: new Date(), trustScore: 72,
-      cnic: '3520212345671', password: 'must-not-leak', profile: { bio: 'Student', city: 'Lahore' },
-      verificationSubmissions: [{ kind: 'IDENTITY', status: 'PENDING', details: { cnic: '3520212345671' }, evidenceUrls: ['private-url'], submittedAt: new Date(), reviewedAt: null }],
-    }) },
+    rentalRequest: {
+      findFirst: async () => ({
+        id: 'request-1',
+        tenantId: 'tenant-1',
+        status: 'PENDING',
+        createdAt: new Date(),
+        moveInDate: null,
+        durationMonths: 12,
+        occupants: 2,
+        message: 'Moving for work',
+        property: {
+          ownerId: 'host-1',
+          id: 'property-1',
+          title: 'Flat',
+          city: 'Lahore',
+          area: 'Gulberg',
+          price: 50000,
+          images: [],
+        },
+      }),
+    },
+    user: {
+      findUnique: async () => ({
+        id: 'tenant-1',
+        fullName: 'Tenant One',
+        email: 'tenant@example.test',
+        emailVerifiedAt: new Date(),
+        phoneVerifiedAt: null,
+        createdAt: new Date(),
+        trustScore: 72,
+        cnic: '3520212345671',
+        password: 'must-not-leak',
+        profile: { bio: 'Student', city: 'Lahore' },
+        verificationSubmissions: [
+          {
+            kind: 'IDENTITY',
+            status: 'PENDING',
+            details: { cnic: '3520212345671' },
+            evidenceUrls: ['private-url'],
+            submittedAt: new Date(),
+            reviewedAt: null,
+          },
+        ],
+      }),
+    },
     agreement: { count: async () => 2, findMany: async () => [] },
     booking: { count: async () => 1, findMany: async () => [] },
-    review: { aggregate: async () => ({ _count: { _all: 2 }, _avg: { rating: 4.5 } }) },
+    review: {
+      aggregate: async () => ({ _count: { _all: 2 }, _avg: { rating: 4.5 } }),
+    },
   });
 
   const result = await service.getTenantReviewProfile('request-1', 'host-1');
@@ -141,29 +182,59 @@ test('only the current property owner can review a tenant profile and sensitive 
 });
 
 test('an unrelated landlord and a tenant cannot retrieve another tenant review profile', async () => {
-  const service = makeService({ rentalRequest: { findFirst: async () => null } });
-  await assert.rejects(service.getTenantReviewProfile('request-1', 'other-user'), NotFoundException);
-  await assert.rejects(service.getTenantReviewProfile('request-1', 'tenant-1'), NotFoundException);
+  const service = makeService({
+    rentalRequest: { findFirst: async () => null },
+  });
+  await assert.rejects(
+    service.getTenantReviewProfile('request-1', 'other-user'),
+    NotFoundException,
+  );
+  await assert.rejects(
+    service.getTenantReviewProfile('request-1', 'tenant-1'),
+    NotFoundException,
+  );
 });
 
 test('rejecting a pending request records reason, transition audit, and tenant notification', async () => {
   let notification: Record<string, unknown> | undefined;
   let auditEvent: Record<string, unknown> | undefined;
-  const request = { id: 'request-1', tenantId: 'tenant-1', landlordId: 'host-1', propertyId: 'property-1', status: 'PENDING' };
+  const request = {
+    id: 'request-1',
+    tenantId: 'tenant-1',
+    landlordId: 'host-1',
+    propertyId: 'property-1',
+    status: 'PENDING',
+  };
   const tx = {
     rentalRequest: {
       updateMany: async () => ({ count: 1 }),
       findUniqueOrThrow: async () => ({ ...request, status: 'REJECTED' }),
     },
-    notification: { create: async ({ data }: { data: Record<string, unknown> }) => { notification = data; return data; } },
-    moderationAuditEvent: { create: async ({ data }: { data: Record<string, unknown> }) => { auditEvent = data; return data; } },
+    notification: {
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        notification = data;
+        return data;
+      },
+    },
+    moderationAuditEvent: {
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        auditEvent = data;
+        return data;
+      },
+    },
   };
   const service = makeService({
     rentalRequest: { findFirst: async () => request },
     property: { findUnique: async () => ({ ownerId: 'host-1' }) },
-    $transaction: async (callback: (transaction: typeof tx) => Promise<unknown>) => callback(tx),
+    $transaction: async (
+      callback: (transaction: typeof tx) => Promise<unknown>,
+    ) => callback(tx),
   });
-  const result = await service.reject('request-1', 'host-1', 'Move-in date does not fit');
+  const result = await service.reject(
+    'request-1',
+    'host-1',
+    'Move-in date does not fit',
+  );
   assert.equal((result as { status: string }).status, 'REJECTED');
   assert.match(String(notification?.message), /Move-in date does not fit/);
   assert.equal(auditEvent?.actorId, 'host-1');
@@ -174,15 +245,36 @@ test('rejecting a pending request records reason, transition audit, and tenant n
 test('a request decision is rejected if another action already changed its status', async () => {
   const tx = {
     rentalRequest: { updateMany: async () => ({ count: 0 }) },
-    notification: { create: async () => { throw new Error('must not notify'); } },
-    moderationAuditEvent: { create: async () => { throw new Error('must not audit'); } },
+    notification: {
+      create: async () => {
+        throw new Error('must not notify');
+      },
+    },
+    moderationAuditEvent: {
+      create: async () => {
+        throw new Error('must not audit');
+      },
+    },
   };
   const service = makeService({
-    rentalRequest: { findFirst: async () => ({ id: 'request-1', tenantId: 'tenant-1', landlordId: 'host-1', propertyId: 'property-1', status: 'PENDING' }) },
+    rentalRequest: {
+      findFirst: async () => ({
+        id: 'request-1',
+        tenantId: 'tenant-1',
+        landlordId: 'host-1',
+        propertyId: 'property-1',
+        status: 'PENDING',
+      }),
+    },
     property: { findUnique: async () => ({ ownerId: 'host-1' }) },
-    $transaction: async (callback: (transaction: typeof tx) => Promise<unknown>) => callback(tx),
+    $transaction: async (
+      callback: (transaction: typeof tx) => Promise<unknown>,
+    ) => callback(tx),
   });
-  await assert.rejects(service.reject('request-1', 'host-1'), /Only pending requests can be rejected/);
+  await assert.rejects(
+    service.reject('request-1', 'host-1'),
+    /Only pending requests can be rejected/,
+  );
 });
 
 test('requesting more information notifies tenant and logs the pending-to-pending action', async () => {
@@ -190,20 +282,45 @@ test('requesting more information notifies tenant and logs the pending-to-pendin
   let auditEvent: Record<string, unknown> | undefined;
   const tx = {
     $executeRaw: async () => 1,
-    notification: { create: async ({ data }: { data: Record<string, unknown> }) => { notification = data; return data; } },
+    notification: {
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        notification = data;
+        return data;
+      },
+    },
     moderationAuditEvent: {
       count: async () => 0,
-      create: async ({ data }: { data: Record<string, unknown> }) => { auditEvent = data; return data; },
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        auditEvent = data;
+        return data;
+      },
     },
   };
   const service = makeService({
-    rentalRequest: { findFirst: async () => ({ id: 'request-1', tenantId: 'tenant-1', landlordId: 'host-1', propertyId: 'property-1', status: 'PENDING' }) },
+    rentalRequest: {
+      findFirst: async () => ({
+        id: 'request-1',
+        tenantId: 'tenant-1',
+        landlordId: 'host-1',
+        propertyId: 'property-1',
+        status: 'PENDING',
+      }),
+    },
     property: { findUnique: async () => ({ ownerId: 'host-1' }) },
-    $transaction: async (callback: (transaction: typeof tx) => Promise<unknown>) => callback(tx),
+    $transaction: async (
+      callback: (transaction: typeof tx) => Promise<unknown>,
+    ) => callback(tx),
   });
-  await service.requestInformation('request-1', 'host-1', 'Please confirm the number of occupants.');
+  await service.requestInformation(
+    'request-1',
+    'host-1',
+    'Please confirm the number of occupants.',
+  );
   assert.equal(notification?.userId, 'tenant-1');
-  assert.equal(notification?.message, 'Please confirm the number of occupants.');
+  assert.equal(
+    notification?.message,
+    'Please confirm the number of occupants.',
+  );
   assert.equal(auditEvent?.action, 'RENTAL_REQUEST_INFORMATION_REQUESTED');
   assert.equal(auditEvent?.previousStatus, 'PENDING');
   assert.equal(auditEvent?.newStatus, 'PENDING');
@@ -214,18 +331,39 @@ test('tenant can reply to requested information and the landlord is notified', a
   let auditEvent: Record<string, unknown> | undefined;
   const tx = {
     $executeRaw: async () => 1,
-    rentalRequest: { findFirst: async () => ({ id: 'request-1', tenantId: 'tenant-1', landlordId: 'host-1', status: 'PENDING' }) },
+    rentalRequest: {
+      findFirst: async () => ({
+        id: 'request-1',
+        tenantId: 'tenant-1',
+        landlordId: 'host-1',
+        status: 'PENDING',
+      }),
+    },
     moderationAuditEvent: {
       count: async () => 1,
-      create: async ({ data }: { data: Record<string, unknown> }) => { auditEvent = data; return data; },
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        auditEvent = data;
+        return data;
+      },
     },
-    notification: { create: async ({ data }: { data: Record<string, unknown> }) => { notification = data; return data; } },
+    notification: {
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        notification = data;
+        return data;
+      },
+    },
   };
   const service = makeService({
-    $transaction: async (callback: (transaction: typeof tx) => Promise<unknown>) => callback(tx),
+    $transaction: async (
+      callback: (transaction: typeof tx) => Promise<unknown>,
+    ) => callback(tx),
   });
 
-  await service.respondToInformation('request-1', 'tenant-1', 'There will be two occupants.');
+  await service.respondToInformation(
+    'request-1',
+    'tenant-1',
+    'There will be two occupants.',
+  );
 
   assert.equal(notification?.userId, 'host-1');
   assert.equal(notification?.message, 'There will be two occupants.');

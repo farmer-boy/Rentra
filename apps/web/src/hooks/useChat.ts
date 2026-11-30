@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { messagesAPI } from '../api/messages';
 
 interface Message {
@@ -52,6 +52,9 @@ export const useChat = (initialConversation?: Conversation) => {
   const [currentConversation, setCurrentConversation] =
     useState<Conversation | null>(initialConversation ?? null);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [messagesLoading, setMessagesLoading] = useState(Boolean(initialConversation));
+  const [messagesError, setMessagesError] = useState('');
+  const messagesRequestId = useRef(0);
   const [loading, setLoading] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -69,14 +72,33 @@ export const useChat = (initialConversation?: Conversation) => {
 
   const fetchMessages = useCallback(
     async (conversationId: string, limit = 50, offset = 0) => {
+      const requestId = ++messagesRequestId.current;
+      setMessagesLoading(true);
+      setMessagesError('');
       try {
-        setMessages(await messagesAPI.messages(conversationId, limit, offset));
+        const result = await messagesAPI.messages(conversationId, limit, offset) as Message[];
+        if (requestId === messagesRequestId.current) setMessages(result);
+        return result;
       } catch (error) {
         console.error('Failed to fetch messages:', error);
+        if (requestId === messagesRequestId.current) {
+          setMessagesError('Messages could not be loaded. Please retry.');
+        }
+        return [];
+      } finally {
+        if (requestId === messagesRequestId.current) setMessagesLoading(false);
       }
     },
     [],
   );
+
+  const selectConversation = useCallback((conversation: Conversation | null) => {
+    messagesRequestId.current += 1;
+    setCurrentConversation(conversation);
+    setMessages([]);
+    setMessagesError('');
+    setMessagesLoading(Boolean(conversation));
+  }, []);
 
   const startConversation = useCallback(
     async (otherUserId: string, listingId?: string) => {
@@ -93,7 +115,7 @@ export const useChat = (initialConversation?: Conversation) => {
               ? conversationRecord.participant1
               : conversationRecord.participant2,
         };
-        setCurrentConversation(conversation);
+        selectConversation(conversation);
         await fetchMessages(conversation.id);
         return conversation;
       } catch (error) {
@@ -102,7 +124,7 @@ export const useChat = (initialConversation?: Conversation) => {
         setLoading(false);
       }
     },
-    [fetchMessages],
+    [fetchMessages, selectConversation],
   );
 
   const sendMessage = useCallback(
@@ -167,6 +189,8 @@ export const useChat = (initialConversation?: Conversation) => {
     conversations,
     currentConversation,
     messages,
+    messagesLoading,
+    messagesError,
     loading,
     unreadCount,
     fetchConversations,
@@ -179,6 +203,6 @@ export const useChat = (initialConversation?: Conversation) => {
     notifications,
     fetchNotifications,
     markAsRead,
-    setCurrentConversation,
+    setCurrentConversation: selectConversation,
   };
 };

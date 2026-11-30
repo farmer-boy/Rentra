@@ -46,7 +46,10 @@ export class RentEstimateDto {
   @Max(100000)
   sqft?: number;
 
-  @ApiPropertyOptional({ enum: RentalDuration, default: RentalDuration.MONTHLY })
+  @ApiPropertyOptional({
+    enum: RentalDuration,
+    default: RentalDuration.MONTHLY,
+  })
   @IsOptional()
   @IsEnum(RentalDuration)
   rentalDuration?: RentalDuration;

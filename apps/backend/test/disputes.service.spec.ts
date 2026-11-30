@@ -55,8 +55,9 @@ test('creates an agreement dispute for a verified participant and records audit 
         status: AgreementStatus.ACTIVE,
       }),
     },
-    $transaction: async (callback: (tx: typeof transaction) => Promise<unknown>) =>
-      callback(transaction),
+    $transaction: async (
+      callback: (tx: typeof transaction) => Promise<unknown>,
+    ) => callback(transaction),
   };
   const service = makeService(prisma, {
     record: async () => {

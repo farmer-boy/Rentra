@@ -7,9 +7,16 @@ import { LocationsModule } from '../locations/locations.module';
 import { AuditModule } from '../audit/audit.module';
 import { AuthModule } from '../auth/auth.module';
 import { OptionalJwtAuthGuard } from '../properties/guards/optional-jwt-auth.guard';
+import { RentEstimateModule } from '../rent-estimate/rent-estimate.module';
 
 @Module({
-  imports: [PrismaModule, LocationsModule, AuditModule, AuthModule],
+  imports: [
+    PrismaModule,
+    LocationsModule,
+    AuditModule,
+    AuthModule,
+    RentEstimateModule,
+  ],
   controllers: [ListingsController],
   providers: [ListingsService, UploadService, OptionalJwtAuthGuard],
   exports: [ListingsService, UploadService],

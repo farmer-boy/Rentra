@@ -21,6 +21,6 @@
     "strictBindCallApply": false,
     "noFallthroughCasesInSwitch": false
   },
-  "include": ["src/**/*"],
-  "exclude": ["node_modules", "dist", "**/*spec.ts", "../web", "../mobile"]
+  "include": ["src/**/*", "test/**/*"],
+  "exclude": ["node_modules", "dist", "../web", "../mobile"]
 }

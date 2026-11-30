@@ -1,5 +1,13 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { AgreementStatus, MaintenanceRequestStatus, Prisma } from '@prisma/client';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  AgreementStatus,
+  MaintenanceRequestStatus,
+  Prisma,
+} from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { CreateMaintenanceRequestDto } from './dto/create-maintenance-request.dto';
 
@@ -76,14 +84,17 @@ export class MaintenanceService {
     });
     if (!request) throw new NotFoundException('Maintenance request not found');
     if (request.status === MaintenanceRequestStatus.RESOLVED) {
-      throw new BadRequestException('A resolved maintenance request cannot be reopened');
+      throw new BadRequestException(
+        'A resolved maintenance request cannot be reopened',
+      );
     }
 
     await this.prisma.maintenanceRequest.update({
       where: { id },
       data: {
         status,
-        resolvedAt: status === MaintenanceRequestStatus.RESOLVED ? new Date() : null,
+        resolvedAt:
+          status === MaintenanceRequestStatus.RESOLVED ? new Date() : null,
       },
     });
     return this.prisma.maintenanceRequest.findUniqueOrThrow({

@@ -1,5 +1,5 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
-import { ContactMessageStatus } from '@prisma/client';
+import { ContactMessageStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { CreateContactMessageDto } from './dto/create-contact.dto';
 import * as nodemailer from 'nodemailer';
@@ -11,9 +11,13 @@ export class ContactService {
   constructor(private prisma: PrismaService) {
     const user = process.env.GMAIL_USER?.trim();
     const password = process.env.GMAIL_PASSWORD?.replace(/\s/g, '');
-    this.transporter = user && password
-      ? nodemailer.createTransport({ service: 'gmail', auth: { user, pass: password } })
-      : null;
+    this.transporter =
+      user && password
+        ? nodemailer.createTransport({
+            service: 'gmail',
+            auth: { user, pass: password },
+          })
+        : null;
   }
 
   async createMessage(dto: CreateContactMessageDto) {
@@ -58,16 +62,21 @@ export class ContactService {
         message: 'Message received! We will get back to you soon.',
         data: message,
       };
-    } catch (error) {
+    } catch (error: unknown) {
       console.error('Contact form error:', error);
       throw new BadRequestException(
-        error.message || 'Failed to process contact message'
+        error instanceof Error
+          ? error.message
+          : 'Failed to process contact message',
       );
     }
   }
 
-  private async sendEmailToAdmin(message: any) {
-    const adminEmail = process.env.ADMIN_EMAIL?.trim() || process.env.GMAIL_USER?.trim();
+  private async sendEmailToAdmin(
+    message: Prisma.ContactMessageGetPayload<object>,
+  ) {
+    const adminEmail =
+      process.env.ADMIN_EMAIL?.trim() || process.env.GMAIL_USER?.trim();
     if (!this.transporter || !adminEmail) return;
 
     const mailOptions = {
@@ -92,15 +101,18 @@ export class ContactService {
 
             <div style="border-top: 1px solid #ddd; padding-top: 15px; color: #999; font-size: 12px;">
               <p>Message ID: ${message.id}</p>
-              <p>Received at: ${new Date(message.createdAt).toLocaleString('en-US', {
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit',
-                second: '2-digit',
-                timeZone: 'Asia/Karachi',
-              })}</p>
+              <p>Received at: ${new Date(message.createdAt).toLocaleString(
+                'en-US',
+                {
+                  year: 'numeric',
+                  month: 'long',
+                  day: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  second: '2-digit',
+                  timeZone: 'Asia/Karachi',
+                },
+              )}</p>
               <p><strong>Action:</strong> <a href="http://localhost:3000/admin/messages" style="color: #22c55e; text-decoration: none;">View all messages</a></p>
             </div>
           </div>
@@ -119,7 +131,10 @@ export class ContactService {
       '"': '&quot;',
       "'": '&#39;',
     };
-    return value.replace(/[&<>"']/g, (character) => replacements[character] ?? character);
+    return value.replace(
+      /[&<>"']/g,
+      (character) => replacements[character] ?? character,
+    );
   }
 
   async getAllMessages(filters?: { status?: string; read?: boolean }) {

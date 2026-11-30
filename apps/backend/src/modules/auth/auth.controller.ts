@@ -69,7 +69,9 @@ export class AuthController {
 
   @Post('google/login')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Sign in to an existing Rentra account with Google' })
+  @ApiOperation({
+    summary: 'Sign in to an existing Rentra account with Google',
+  })
   async loginWithGoogle(@Body() dto: GoogleLoginDto) {
     return this.authService.loginWithGoogle(dto);
   }

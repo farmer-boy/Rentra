@@ -5,12 +5,18 @@ import { ReportTargetType } from '@prisma/client';
 import { PrismaService } from '../src/common/prisma/prisma.service';
 import { AuditService } from '../src/modules/audit/audit.service';
 import { TrustScoreService } from '../src/modules/trust-score/trust-score.service';
-import { CreateReportDto, ReportReason } from '../src/modules/reports/dto/create-report.dto';
+import {
+  CreateReportDto,
+  ReportReason,
+} from '../src/modules/reports/dto/create-report.dto';
 import { ReportsService } from '../src/modules/reports/reports.service';
 
 const reporterId = 'reporter-1';
 
-function makeService(prisma: Record<string, any>, overrides: Record<string, any> = {}) {
+function makeService(
+  prisma: Record<string, any>,
+  overrides: Record<string, any> = {},
+) {
   const audit = {
     record: async () => ({}),
     listForEntity: async () => [],
@@ -25,9 +31,7 @@ function makeService(prisma: Record<string, any>, overrides: Record<string, any>
   );
 }
 
-function reportDto(
-  overrides: Partial<CreateReportDto> = {},
-): CreateReportDto {
+function reportDto(overrides: Partial<CreateReportDto> = {}): CreateReportDto {
   return {
     targetType: ReportTargetType.USER,
     targetId: 'reported-user-1',
@@ -53,8 +57,9 @@ test('creates a user report with the authenticated reporter and an audit event',
   };
   const prisma = {
     user: { findUnique: async () => ({ id: 'reported-user-1' }) },
-    $transaction: async (callback: (tx: typeof transaction) => Promise<unknown>) =>
-      callback(transaction),
+    $transaction: async (
+      callback: (tx: typeof transaction) => Promise<unknown>,
+    ) => callback(transaction),
   };
   const service = makeService(prisma, {
     audit: {
@@ -86,8 +91,9 @@ test('rejects a duplicate active report before inserting a second case', async (
   };
   const prisma = {
     user: { findUnique: async () => ({ id: 'reported-user-1' }) },
-    $transaction: async (callback: (tx: typeof transaction) => Promise<unknown>) =>
-      callback(transaction),
+    $transaction: async (
+      callback: (tx: typeof transaction) => Promise<unknown>,
+    ) => callback(transaction),
   };
 
   await assert.rejects(

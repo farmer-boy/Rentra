@@ -23,6 +23,7 @@ import { ApiError } from '../../api/api-error';
 import { useFavorites, useListingSearch, useToggleFavorite } from '../../hooks/useRentraQueries';
 import { useAuthStore } from '../../store/authStore';
 import { AREA_UNITS, convertAreaToSquareFeet, formatAreaFromSquareFeet, getAreaUnit } from '../../utils/areaUnits';
+import PriceBadge from '../../components/ui/PriceBadge';
 
 const propertyTypes = ['HOSTEL', 'HOTEL', 'GUEST_HOUSE', 'HOUSE', 'APARTMENT', 'FLAT', 'ROOM', 'PORTION', 'STUDIO', 'FARMHOUSE', 'PG', 'SHARED_ROOM'];
 const furnishing = ['FURNISHED', 'SEMI_FURNISHED', 'UNFURNISHED'];
@@ -39,6 +40,7 @@ type Listing = {
   area: string;
   type: string;
   rent: number;
+  priceBadge?: 'Fair' | 'Overpriced' | 'Good deal' | null;
   bedrooms: number;
   bathrooms: number;
   sqft: number;
@@ -436,6 +438,7 @@ export default function BrowseListings() {
                 <div className="mt-4 flex items-baseline gap-1.5 border-t border-border pt-3">
                   <span className="text-xl font-extrabold tracking-tight text-primary">Rs. {listing.rent.toLocaleString()}</span>
                   <span className="text-xs capitalize text-text-muted">/ {listing.rentalDuration.toLowerCase().replaceAll('_', ' ')}</span>
+                  <PriceBadge badge={listing.priceBadge} />
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-text-muted">
                   <span className="inline-flex items-center gap-1.5"><BedDouble size={14} className="text-[var(--text3)]" />{listing.bedrooms} beds</span>

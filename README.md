@@ -1,112 +1,124 @@
 # Rentra
 
-Rentra is a rental marketplace monorepo built with pnpm + Turborepo.
+Rentra is a Pakistan-focused rental marketplace implemented as a pnpm and Turborepo monorepo. A unified account can hold tenant, landlord and other role capabilities; the web and mobile clients present features according to the account's roles and backend authorization.
 
-## Stack
+## Implemented features
 
-- Web app: React + Vite
-- Backend: NestJS + Prisma + PostgreSQL
-- Mobile app: Expo / React Native
-- Shared packages: database, shared utilities, UI, AI service
+- Public listing discovery, filtering and listing details
+- Unified authentication, refresh tokens, email verification and password recovery
+- Tenant capabilities: favorites, saved searches, viewings, rental requests and bookings
+- Landlord capabilities: property/listing management, availability, incoming requests, bookings and received payments
+- Agreements, amendments, termination workflows and deposit-ledger records
+- Messaging, conversations, notifications, reviews and trust scores
+- Maintenance requests, support tickets, reports and disputes
+- Verification submissions and administrator moderation
+- Administrator dashboards, users, listings, reports, disputes and audit views
+- Local deterministic AI assistance and a separate fair-rent ML estimator
 
-## Repository structure
+The checked-in ML training data is synthetic placeholder data. Its estimates must not be presented as verified market valuations.
+
+## Technology stack
+
+| Area | Technology |
+|---|---|
+| Web | React 19, Vite, React Router, TanStack Query, Zustand, Tailwind CSS, Leaflet |
+| Mobile | Expo, React Native, React Navigation, TanStack Query, Zustand, Secure Store |
+| Backend | NestJS 10, TypeScript, Passport/JWT, Swagger |
+| Database | PostgreSQL 16, Prisma 5 |
+| Local AI | Python, FastAPI, deterministic local rules |
+| Fair-rent ML | Python, FastAPI, pandas, scikit-learn, joblib |
+| Monorepo | pnpm 9, Turborepo |
+
+## Repository layout
 
 ```text
-Rentra/
-├── apps/
-│   ├── backend/
-│   ├── web/
-│   └── mobile/
-├── packages/
-│   ├── database/
-│   ├── ai-service/
-│   ├── shared/
-│   └── ui/
-├── docker/
-├── .env.example
-├── PROJECT_GUIDE.md
-├── package.json
-├── pnpm-workspace.yaml
-├── turbo.json
-└── README.md
+apps/
+  backend/        NestJS REST API
+  web/            React web application
+  mobile/         Expo/React Native application
+  ml-service/     Fair-rent FastAPI service
+packages/
+  database/       Prisma schema, seed and migrations
+  ai-service/     Deterministic FastAPI assistance service
+  shared/         Shared workspace package
+docker/           PostgreSQL Compose configuration
+docs/             Project documentation
+wireframe/        Existing design asset
 ```
 
 ## Prerequisites
 
-- Node.js LTS
+- Node.js 20 or later
 - pnpm 9
 - PostgreSQL 16 or Docker Desktop
-- Python (only for AI service work)
+- Python 3 for optional AI and ML services
 
-## Quick setup
-
-From the repo root:
+## Installation
 
 ```powershell
-pnpm install
+corepack enable
+corepack prepare pnpm@9.0.0 --activate
+pnpm install --frozen-lockfile
 Copy-Item .env.example .env
-```
-
-Then review and adjust `.env` for your local database and service URLs.
-
-## Start the database
-
-With Docker:
-
-```powershell
 docker compose -f docker/docker-compose.yml up -d
 ```
 
-Check it:
+Configure PostgreSQL and secrets in `.env`. Do not reuse example credentials or commit real values.
 
-```powershell
-docker compose -f docker/docker-compose.yml ps
-```
-
-## Prisma and backend
-
-Generate Prisma client:
+## Prisma setup
 
 ```powershell
 pnpm --filter @rentra/backend exec prisma generate --schema ..\..\packages\database\prisma\schema.prisma
-```
-
-Run migrations:
-
-```powershell
 pnpm --filter @rentra/backend exec prisma migrate dev --schema ..\..\packages\database\prisma\schema.prisma
 ```
 
-Start backend:
+For a deployed database, review and use `prisma migrate deploy` rather than resetting existing data.
+
+## Run locally
 
 ```powershell
+# Terminal 1
 pnpm --filter @rentra/backend start:dev
-```
 
-The API runs on `http://localhost:3000/api` and Swagger is at `http://localhost:3000/api/docs`.
-
-## Start the web app
-
-```powershell
+# Terminal 2
 pnpm --filter web dev
-```
 
-The app usually runs on `http://localhost:5173`.
-
-## Start mobile app
-
-```powershell
+# Optional mobile client
 pnpm --filter mobile start
+
+# Optional fair-rent service
+pnpm ml:train
+pnpm ml:dev
 ```
 
-## Build verification
+Default addresses:
 
-The monorepo should build cleanly with:
+- Web: `http://localhost:5173`
+- API: `http://localhost:3000/api`
+- Swagger: `http://localhost:3000/api/docs`
+- ML service: `http://127.0.0.1:8001`
 
-```powershell
-pnpm build
-```
+## Verification status
 
-## Additional docs
+- Backend test suite: 62 passed, 0 failed
+- Backend build: passed
+- Web production build: passed
+- Mobile TypeScript check: passed
+- No dedicated application screenshot gallery was identified
 
-For repository-level architecture details, modules, auth usage, and request flow, see [PROJECT_GUIDE.md](./PROJECT_GUIDE.md).
+## Documentation
+
+- [Project guide](PROJECT_GUIDE.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Database reference](docs/DATABASE.md)
+- [Entity relationship diagram](docs/ERD.md)
+- [API documentation](docs/API_DOCUMENTATION.md)
+- [Setup guide](docs/SETUP_GUIDE.md)
+- [Environment variables](docs/ENVIRONMENT.md)
+- [Testing](docs/TESTING.md)
+- [Deployment](docs/DEPLOYMENT.md)
+- [Software requirements specification](docs/SRS.md)
+- [Use cases](docs/USE_CASES.md)
+- [Sequence diagrams](docs/SEQUENCE_DIAGRAMS.md)
+- [User manual](docs/USER_MANUAL.md)
+- [Administrator guide](docs/ADMIN_GUIDE.md)

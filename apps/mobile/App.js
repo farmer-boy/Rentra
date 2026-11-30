@@ -1,19 +1,20 @@
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.default = App;
-const expo_status_bar_1 = require("expo-status-bar");
-const react_native_1 = require("react-native");
-function App() {
-    return (<react_native_1.View style={styles.container}>
-      <react_native_1.Text>Open up App.tsx to start working on your app!</react_native_1.Text>
-      <expo_status_bar_1.StatusBar style="auto"/>
-    </react_native_1.View>);
-}
-const styles = react_native_1.StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: '#fff',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
+const React = require('react');
+const { QueryClient, QueryClientProvider } = require('@tanstack/react-query');
+const { RootNavigator } = require('./src/navigation/RootNavigator');
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { retry: 1, staleTime: 30000, refetchOnWindowFocus: false },
+  },
 });
+
+function App() {
+  return React.createElement(
+    QueryClientProvider,
+    { client: queryClient },
+    React.createElement(RootNavigator),
+  );
+}
+
+module.exports = App;
+module.exports.default = App;

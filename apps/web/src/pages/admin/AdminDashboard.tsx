@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { adminAPI } from '../../api/admin';
 import { useAuthStore } from '../../store/authStore';
+import { useTimeGreeting } from '../../utils/useTimeGreeting';
 
 interface DashboardStats {
   users?: { total?: number };
@@ -128,8 +129,7 @@ export default function AdminDashboard() {
       return result;
     }, {});
   const paidLabel = Object.entries(grossPaidByCurrency).map(([currency, amount]) => `${currency} ${amount.toLocaleString()}`).join(' · ') || '—';
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const greeting = useTimeGreeting();
   const metrics = [
     { label: 'Total users', value: stats?.users?.total, icon: Users, detail: 'Registered accounts', path: '/admin/users', tone: 'blue' },
     { label: 'Properties', value: stats?.listings?.total, icon: Building2, detail: 'All platform listings', path: '/admin/listings', tone: 'violet' },

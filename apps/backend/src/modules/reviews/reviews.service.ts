@@ -157,19 +157,19 @@ export class ReviewsService {
     const requiredRatings = isTenantReview
       ? [
           dto.behaviour,
-          dto.responsiveness,
-          dto.maintenance,
-          dto.propertyAccuracy,
-          dto.agreementFairness,
-          dto.privacy,
-        ]
-      : [
-          dto.behaviour,
           dto.rentPayment,
           dto.propertyCare,
           dto.communication,
           dto.ruleFollowing,
           dto.moveOut,
+        ]
+      : [
+          dto.behaviour,
+          dto.responsiveness,
+          dto.maintenance,
+          dto.propertyAccuracy,
+          dto.agreementFairness,
+          dto.privacy,
         ];
     if (
       !requiredRatings.every(
@@ -197,7 +197,9 @@ export class ReviewsService {
       ) / 100;
     const quickTags = [...new Set(dto.quickTags ?? [])].slice(0, 5);
     if (quickTags.some((tag) => tag.length > 32)) {
-      throw new BadRequestException('Review tags must be 32 characters or fewer');
+      throw new BadRequestException(
+        'Review tags must be 32 characters or fewer',
+      );
     }
     const reviewData = {
       userId,
@@ -216,11 +218,19 @@ export class ReviewsService {
       behaviour: dto.behaviour,
       communication: dto.communication,
       ...(isTenantReview
-        ? { responsiveness: dto.responsiveness, maintenance: dto.maintenance,
-            propertyAccuracy: dto.propertyAccuracy, agreementFairness: dto.agreementFairness,
-            privacy: dto.privacy }
-        : { rentPayment: dto.rentPayment, propertyCare: dto.propertyCare,
-            ruleFollowing: dto.ruleFollowing, moveOut: dto.moveOut }),
+        ? {
+            rentPayment: dto.rentPayment,
+            propertyCare: dto.propertyCare,
+            ruleFollowing: dto.ruleFollowing,
+            moveOut: dto.moveOut,
+          }
+        : {
+            responsiveness: dto.responsiveness,
+            maintenance: dto.maintenance,
+            propertyAccuracy: dto.propertyAccuracy,
+            agreementFairness: dto.agreementFairness,
+            privacy: dto.privacy,
+          }),
       wouldRecommend: dto.wouldRecommend,
     } satisfies Prisma.ReviewUncheckedCreateInput;
 
@@ -247,8 +257,16 @@ export class ReviewsService {
       select: { id: true },
     });
     if (otherSide) {
-      await this.trustScoreService.recalculateForUser(targetUserId, TrustSource.REVIEW, 'Received a verified rental review');
-      await this.trustScoreService.recalculateForUser(userId, TrustSource.REVIEW, 'Submitted a verified rental review');
+      await this.trustScoreService.recalculateForUser(
+        targetUserId,
+        TrustSource.REVIEW,
+        'Received a verified rental review',
+      );
+      await this.trustScoreService.recalculateForUser(
+        userId,
+        TrustSource.REVIEW,
+        'Submitted a verified rental review',
+      );
     }
     return { ...review, verifiedRental: true };
   }
@@ -433,9 +451,12 @@ export class ReviewsService {
     status: AgreementStatus;
     endDate: Date | null;
   }) {
-    return agreement.status === AgreementStatus.TERMINATED || (
-      (agreement.status === AgreementStatus.ENDED || agreement.status === AgreementStatus.EXPIRED) &&
-      agreement.endDate !== null && agreement.endDate <= new Date()
+    return (
+      agreement.status === AgreementStatus.TERMINATED ||
+      ((agreement.status === AgreementStatus.ENDED ||
+        agreement.status === AgreementStatus.EXPIRED) &&
+        agreement.endDate !== null &&
+        agreement.endDate <= new Date())
     );
   }
 
@@ -520,11 +541,11 @@ export class ReviewsService {
         _avg: {
           rating: true,
           behaviour: true,
-          communication: true,
-          propertyCondition: true,
-          honesty: true,
+          responsiveness: true,
           maintenance: true,
-          responseTime: true,
+          propertyAccuracy: true,
+          agreementFairness: true,
+          privacy: true,
         },
       }),
       this.prisma.review.aggregate({
@@ -540,8 +561,8 @@ export class ReviewsService {
           communication: true,
           rentPayment: true,
           propertyCare: true,
-          cleanliness: true,
-          agreementCompliance: true,
+          ruleFollowing: true,
+          moveOut: true,
         },
       }),
       this.prisma.agreementTerminationReview.findMany({
@@ -561,14 +582,34 @@ export class ReviewsService {
         _avg: { rating: true },
       }),
     ]);
-    const pageAgreementIds = [...new Set(reviews.map((review) => review.agreementId).filter((id): id is string => Boolean(id)))];
-    const pairedReviews = pageAgreementIds.length ? await this.prisma.review.findMany({
-      where: { agreementId: { in: pageAgreementIds } }, select: { agreementId: true, reviewType: true },
-    }) : [];
+    const pageAgreementIds = [
+      ...new Set(
+        reviews
+          .map((review) => review.agreementId)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    ];
+    const pairedReviews = pageAgreementIds.length
+      ? await this.prisma.review.findMany({
+          where: { agreementId: { in: pageAgreementIds } },
+          select: { agreementId: true, reviewType: true },
+        })
+      : [];
     const submittedSides = new Map<string, Set<ReviewType>>();
-    for (const paired of pairedReviews) { if (!paired.agreementId) continue; const sides = submittedSides.get(paired.agreementId) ?? new Set<ReviewType>(); sides.add(paired.reviewType); submittedSides.set(paired.agreementId, sides); }
-    const visibleReviews = reviews.filter((review) => !review.agreementId ||
-      ((submittedSides.get(review.agreementId)?.has(ReviewType.LANDLORD) && submittedSides.get(review.agreementId)?.has(ReviewType.TENANT)) || Date.now() >= review.createdAt.getTime() + 14 * 86400000));
+    for (const paired of pairedReviews) {
+      if (!paired.agreementId) continue;
+      const sides =
+        submittedSides.get(paired.agreementId) ?? new Set<ReviewType>();
+      sides.add(paired.reviewType);
+      submittedSides.set(paired.agreementId, sides);
+    }
+    const visibleReviews = reviews.filter(
+      (review) =>
+        !review.agreementId ||
+        (submittedSides.get(review.agreementId)?.has(ReviewType.LANDLORD) &&
+          submittedSides.get(review.agreementId)?.has(ReviewType.TENANT)) ||
+        Date.now() >= review.createdAt.getTime() + 14 * 86400000,
+    );
     const data = [
       ...visibleReviews.map((review) => ({
         ...review,
@@ -596,7 +637,6 @@ export class ReviewsService {
     ]
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
       .slice(skip, skip + query.limit);
-    const regularCount = landlordStats._count._all + tenantStats._count._all;
     const terminationCount = terminationStats._count._all;
     const totalCount = visibleReviews.length;
     const ratingTotal =
@@ -626,19 +666,19 @@ export class ReviewsService {
       categoryAverages: {
         landlord: {
           behaviour: landlordStats._avg.behaviour,
-          communication: landlordStats._avg.communication,
-          propertyCondition: landlordStats._avg.propertyCondition,
-          honesty: landlordStats._avg.honesty,
+          responsiveness: landlordStats._avg.responsiveness,
           maintenance: landlordStats._avg.maintenance,
-          responseTime: landlordStats._avg.responseTime,
+          propertyAccuracy: landlordStats._avg.propertyAccuracy,
+          agreementFairness: landlordStats._avg.agreementFairness,
+          privacy: landlordStats._avg.privacy,
         },
         tenant: {
           behaviour: tenantStats._avg.behaviour,
           rentPayment: tenantStats._avg.rentPayment,
           propertyCare: tenantStats._avg.propertyCare,
-          cleanliness: tenantStats._avg.cleanliness,
           communication: tenantStats._avg.communication,
-          agreementCompliance: tenantStats._avg.agreementCompliance,
+          ruleFollowing: tenantStats._avg.ruleFollowing,
+          moveOut: tenantStats._avg.moveOut,
         },
       },
       pagination: {

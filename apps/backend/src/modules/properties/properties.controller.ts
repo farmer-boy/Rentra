@@ -259,7 +259,10 @@ export class PropertiesController {
   @Post(':id/repost')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Create a new listing from a verified property after its agreement ends' })
+  @ApiOperation({
+    summary:
+      'Create a new listing from a verified property after its agreement ends',
+  })
   repost(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
     return this.propertiesService.repost(id, user.sub);
   }
@@ -279,7 +282,10 @@ export class PropertiesController {
       properties: {
         files: { type: 'array', items: { type: 'string', format: 'binary' } },
         altText: { type: 'string' },
-        photoCategories: { type: 'string', description: 'JSON array of category values, one for each file.' },
+        photoCategories: {
+          type: 'string',
+          description: 'JSON array of category values, one for each file.',
+        },
       },
       required: ['files'],
     },
@@ -296,13 +302,23 @@ export class PropertiesController {
     if (photoCategoriesJson) {
       try {
         const parsed: unknown = JSON.parse(photoCategoriesJson);
-        if (!Array.isArray(parsed) || !parsed.every((value) => typeof value === 'string')) throw new Error('invalid');
+        if (
+          !Array.isArray(parsed) ||
+          !parsed.every((value) => typeof value === 'string')
+        )
+          throw new Error('invalid');
         photoCategories = parsed;
       } catch {
         throw new BadRequestException('Photo categories must be a JSON array.');
       }
     }
-    return this.propertiesService.addImages(id, user.sub, files ?? [], altText, photoCategories);
+    return this.propertiesService.addImages(
+      id,
+      user.sub,
+      files ?? [],
+      altText,
+      photoCategories,
+    );
   }
 
   @Patch(':id/images/:imageId')

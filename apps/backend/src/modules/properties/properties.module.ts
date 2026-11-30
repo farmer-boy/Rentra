@@ -10,9 +10,16 @@ import { OptionalJwtAuthGuard } from './guards/optional-jwt-auth.guard';
 import { AvailabilityService } from './availability.service';
 import { RoomTypesService } from './room-types.service';
 import { RoomTypesController } from './room-types.controller';
+import { RentEstimateModule } from '../rent-estimate/rent-estimate.module';
 
 @Module({
-  imports: [PrismaModule, LocationsModule, ListingsModule, AuditModule],
+  imports: [
+    PrismaModule,
+    LocationsModule,
+    ListingsModule,
+    AuditModule,
+    RentEstimateModule,
+  ],
   controllers: [PropertiesController, AmenitiesController, RoomTypesController],
   providers: [
     PropertiesService,

@@ -17,7 +17,7 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
-import { AssignDisputeDto, ModerateDisputeDto } from './dto/moderate-dispute.dto';
+import { ModerateDisputeDto } from './dto/moderate-dispute.dto';
 import { CreateDisputeDto } from './dto/create-dispute.dto';
 import { DisputeQueryDto } from './dto/dispute-query.dto';
 
@@ -107,18 +107,60 @@ export class DisputesService {
       );
     }
     if (dto.type === DisputeType.AGREEMENT_TERMINATION) {
-      if (!agreement) throw new BadRequestException('A termination agreement is required for this dispute type');
+      if (!agreement)
+        throw new BadRequestException(
+          'A termination agreement is required for this dispute type',
+        );
       const agreementScope: Prisma.AgreementWhereInput = agreement.propertyId
-        ? { OR: [{ propertyId: agreement.propertyId }, { listing: { propertyId: agreement.propertyId } }] }
+        ? {
+            OR: [
+              { propertyId: agreement.propertyId },
+              { listing: { propertyId: agreement.propertyId } },
+            ],
+          }
         : { listingId: agreement.listingId };
-      const [tenantAmendments, landlordAmendments, tenantCancellations, landlordCancellations] = await Promise.all([
-        this.prisma.agreementAmendment.count({ where: { status: 'REJECTED', decidedById: agreement.tenantId, agreement: agreementScope } }),
-        this.prisma.agreementAmendment.count({ where: { status: 'REJECTED', decidedById: agreement.landlordId, agreement: agreementScope } }),
-        this.prisma.agreementTerminationResponse.count({ where: { decision: 'REJECTED', responderId: agreement.tenantId, terminationRequest: { agreement: agreementScope } } }),
-        this.prisma.agreementTerminationResponse.count({ where: { decision: 'REJECTED', responderId: agreement.landlordId, terminationRequest: { agreement: agreementScope } } }),
+      const [
+        tenantAmendments,
+        landlordAmendments,
+        tenantCancellations,
+        landlordCancellations,
+      ] = await Promise.all([
+        this.prisma.agreementAmendment.count({
+          where: {
+            status: 'REJECTED',
+            decidedById: agreement.tenantId,
+            agreement: agreementScope,
+          },
+        }),
+        this.prisma.agreementAmendment.count({
+          where: {
+            status: 'REJECTED',
+            decidedById: agreement.landlordId,
+            agreement: agreementScope,
+          },
+        }),
+        this.prisma.agreementTerminationResponse.count({
+          where: {
+            decision: 'REJECTED',
+            responderId: agreement.tenantId,
+            terminationRequest: { agreement: agreementScope },
+          },
+        }),
+        this.prisma.agreementTerminationResponse.count({
+          where: {
+            decision: 'REJECTED',
+            responderId: agreement.landlordId,
+            terminationRequest: { agreement: agreementScope },
+          },
+        }),
       ]);
-      if (tenantAmendments + tenantCancellations < 3 || landlordAmendments + landlordCancellations < 3) {
-        throw new ForbiddenException('Both the tenant and landlord must have rejected at least three agreement requests before opening this dispute');
+      if (
+        tenantAmendments + tenantCancellations < 3 ||
+        landlordAmendments + landlordCancellations < 3
+      ) {
+        throw new ForbiddenException(
+          'Both the tenant and landlord must have rejected at least three agreement requests before opening this dispute',
+        );
       }
     }
     if (booking && agreement && !this.rentalContextsMatch(booking, agreement)) {
@@ -136,7 +178,12 @@ export class DisputesService {
         'The payment is not associated with the supplied agreement',
       );
     }
-    if (payment && booking && payment.bookingId && payment.bookingId !== dto.bookingId) {
+    if (
+      payment &&
+      booking &&
+      payment.bookingId &&
+      payment.bookingId !== dto.bookingId
+    ) {
       throw new BadRequestException('The payment and booking do not match');
     }
     if (
@@ -160,7 +207,9 @@ export class DisputesService {
           dto.paymentId && `payment:${dto.paymentId}`,
           dto.agreementId && `agreement:${dto.agreementId}`,
           `dispute-rate:${userId}`,
-        ].filter((ref): ref is string => Boolean(ref)).sort();
+        ]
+          .filter((ref): ref is string => Boolean(ref))
+          .sort();
         for (const ref of refs) {
           await transaction.$queryRaw(
             Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${ref}))`,
@@ -224,14 +273,25 @@ export class DisputesService {
           },
         });
         if (dto.type === DisputeType.AGREEMENT_TERMINATION && agreement) {
-          const admins = await transaction.user.findMany({ where: { roles: { has: Role.ADMIN } }, select: { id: true } });
+          const admins = await transaction.user.findMany({
+            where: { roles: { has: Role.ADMIN } },
+            select: { id: true },
+          });
           await transaction.notification.createMany({
             data: admins.map(({ id }) => ({
               userId: id,
               type: NotificationType.SYSTEM,
               title: 'Agreement rejection dispute opened',
               message: `A participant opened a dispute after both sides rejected at least three agreement requests. Property: ${agreement.propertyTitle}. Tenant ID: ${agreement.tenantId}. Landlord ID: ${agreement.landlordId}. Open the dispute to review and resolve it.`,
-              data: { disputeId: dispute.id, agreementId: agreement.agreementId, propertyId: agreement.propertyId, listingId: agreement.listingId, tenantId: agreement.tenantId, landlordId: agreement.landlordId, href: '/admin/disputes' },
+              data: {
+                disputeId: dispute.id,
+                agreementId: agreement.agreementId,
+                propertyId: agreement.propertyId,
+                listingId: agreement.listingId,
+                tenantId: agreement.tenantId,
+                landlordId: agreement.landlordId,
+                href: '/admin/disputes',
+              },
             })),
           });
         }
@@ -304,7 +364,9 @@ export class DisputesService {
       const current = await transaction.dispute.findUnique({ where: { id } });
       if (!current) throw new NotFoundException('Dispute not found');
       if (current.assignedAdminId === adminId) {
-        throw new ConflictException('Dispute is already assigned to this admin');
+        throw new ConflictException(
+          'Dispute is already assigned to this admin',
+        );
       }
       const changed = await transaction.dispute.updateMany({
         where: { id, updatedAt: current.updatedAt },
@@ -414,8 +476,7 @@ export class DisputesService {
         },
         data: {
           status: dto.status,
-          resolutionNote:
-            dto.resolutionNote?.trim() ?? current.resolutionNote,
+          resolutionNote: dto.resolutionNote?.trim() ?? current.resolutionNote,
           resolution: dto.resolutionNote?.trim() ?? current.resolution,
           resolvedAt: finalDisputeStatuses.includes(dto.status)
             ? new Date()
@@ -467,11 +528,9 @@ export class DisputesService {
   }
 
   private validateTypeReferences(dto: CreateDisputeDto) {
-    const references = [
-      dto.bookingId,
-      dto.paymentId,
-      dto.agreementId,
-    ].filter(Boolean).length;
+    const references = [dto.bookingId, dto.paymentId, dto.agreementId].filter(
+      Boolean,
+    ).length;
     if (references === 0) {
       throw new BadRequestException(
         'A booking, payment, or agreement reference is required',
@@ -483,7 +542,11 @@ export class DisputesService {
     if (dto.type === DisputeType.PAYMENT && !dto.paymentId) {
       throw new BadRequestException('PAYMENT disputes require paymentId');
     }
-    if ((dto.type === DisputeType.AGREEMENT || dto.type === DisputeType.AGREEMENT_TERMINATION) && !dto.agreementId) {
+    if (
+      (dto.type === DisputeType.AGREEMENT ||
+        dto.type === DisputeType.AGREEMENT_TERMINATION) &&
+      !dto.agreementId
+    ) {
       throw new BadRequestException('Agreement disputes require agreementId');
     }
   }
@@ -540,7 +603,10 @@ export class DisputesService {
       participants: new Set([agreement.tenantId, agreement.landlordId]),
       tenantId: agreement.tenantId,
       landlordId: agreement.landlordId,
-      propertyTitle: agreement.property?.title ?? agreement.listing?.title ?? 'Rental property',
+      propertyTitle:
+        agreement.property?.title ??
+        agreement.listing?.title ??
+        'Rental property',
     };
   }
 
@@ -562,10 +628,20 @@ export class DisputesService {
           },
         },
         agreement: {
-          select: { tenantId: true, landlordId: true, listingId: true, propertyId: true },
+          select: {
+            tenantId: true,
+            landlordId: true,
+            listingId: true,
+            propertyId: true,
+          },
         },
         rentalRequest: {
-          select: { tenantId: true, landlordId: true, listingId: true, propertyId: true },
+          select: {
+            tenantId: true,
+            landlordId: true,
+            listingId: true,
+            propertyId: true,
+          },
         },
       },
     });

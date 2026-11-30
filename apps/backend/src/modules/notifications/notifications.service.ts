@@ -23,7 +23,9 @@ export class NotificationsService {
   }
 
   unreadCount(userId: string) {
-    return this.prisma.notification.count({ where: { userId, isRead: false } }).then((unreadCount) => ({ unreadCount }));
+    return this.prisma.notification
+      .count({ where: { userId, isRead: false } })
+      .then((unreadCount) => ({ unreadCount }));
   }
 
   async create(input: CreateNotificationInput) {
@@ -47,7 +49,9 @@ export class NotificationsService {
   }
 
   async clearAll(userId: string) {
-    const result = await this.prisma.notification.deleteMany({ where: { userId } });
+    const result = await this.prisma.notification.deleteMany({
+      where: { userId },
+    });
     return { deleted: result.count };
   }
 }

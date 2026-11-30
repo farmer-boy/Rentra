@@ -2,7 +2,9 @@ import { ApiProperty } from '@nestjs/swagger';
 import { IsInt, IsOptional, IsString, IsUrl, Min } from 'class-validator';
 
 export class PropertyImageDto {
-  @ApiProperty({ example: 'https://res.cloudinary.com/rentra/image/upload/property.jpg' })
+  @ApiProperty({
+    example: 'https://res.cloudinary.com/rentra/image/upload/property.jpg',
+  })
   @IsUrl()
   url: string;
 

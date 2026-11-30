@@ -83,7 +83,9 @@ export class RecommendationsService {
       }),
     ]);
 
-    const userSignals = userId ? await this.getUserHistorySignals(userId) : this.emptySignals();
+    const userSignals = userId
+      ? await this.getUserHistorySignals(userId)
+      : this.emptySignals();
 
     const scoredProperties = candidates
       .map((property) => {
@@ -114,14 +116,17 @@ export class RecommendationsService {
           addSignal(WEIGHTS.area, 'Matches your preferred area');
         }
 
-        if (query.propertyType && property.propertyType === query.propertyType) {
-          addSignal(WEIGHTS.propertyType, 'Matches your selected property type');
+        if (
+          query.propertyType &&
+          property.propertyType === query.propertyType
+        ) {
+          addSignal(
+            WEIGHTS.propertyType,
+            'Matches your selected property type',
+          );
         }
 
-        if (
-          query.minPrice !== undefined ||
-          query.maxPrice !== undefined
-        ) {
+        if (query.minPrice !== undefined || query.maxPrice !== undefined) {
           const withinBudget =
             property.price >= (query.minPrice ?? property.price) &&
             property.price <= (query.maxPrice ?? property.price);
@@ -130,21 +135,32 @@ export class RecommendationsService {
           }
         }
 
-        if (query.bedrooms !== undefined && property.bedrooms === query.bedrooms) {
+        if (
+          query.bedrooms !== undefined &&
+          property.bedrooms === query.bedrooms
+        ) {
           addSignal(WEIGHTS.bedrooms, 'Matches your bedroom preference');
         }
 
         const cityWeight = userSignals.city.get(normalizedCity);
         if (cityWeight) {
-          addSignal(Math.round(WEIGHTS.city * cityWeight), 'Matches a city you recently searched');
+          addSignal(
+            Math.round(WEIGHTS.city * cityWeight),
+            'Matches a city you recently searched',
+          );
         }
 
         const areaWeight = userSignals.area.get(normalizedArea);
         if (areaWeight) {
-          addSignal(Math.round(WEIGHTS.area * areaWeight), 'Matches an area you recently explored');
+          addSignal(
+            Math.round(WEIGHTS.area * areaWeight),
+            'Matches an area you recently explored',
+          );
         }
 
-        const propertyTypeWeight = userSignals.propertyType.get(property.propertyType);
+        const propertyTypeWeight = userSignals.propertyType.get(
+          property.propertyType,
+        );
         if (propertyTypeWeight) {
           addSignal(
             Math.round(WEIGHTS.propertyType * propertyTypeWeight),
@@ -152,28 +168,58 @@ export class RecommendationsService {
           );
         }
 
-        if (typeof query.bedrooms === 'number' && property.bedrooms === query.bedrooms) {
-          addSignal(WEIGHTS.bedrooms, 'Matches a bedroom count you selected before');
+        if (
+          typeof query.bedrooms === 'number' &&
+          property.bedrooms === query.bedrooms
+        ) {
+          addSignal(
+            WEIGHTS.bedrooms,
+            'Matches a bedroom count you selected before',
+          );
         }
 
         const bedroomWeight = userSignals.bedrooms.get(property.bedrooms);
         if (bedroomWeight) {
-          addSignal(Math.round(WEIGHTS.bedrooms * bedroomWeight), 'Matches a bedroom preference from your activity');
+          addSignal(
+            Math.round(WEIGHTS.bedrooms * bedroomWeight),
+            'Matches a bedroom preference from your activity',
+          );
         }
 
-        const favoriteScore = this.getSimilarityScore(property, userSignals, 'favorite');
+        const favoriteScore = this.getSimilarityScore(
+          property,
+          userSignals,
+          'favorite',
+        );
         if (favoriteScore > 0) {
-          addSignal(Math.round(WEIGHTS.favorite * favoriteScore), 'Similar to a property you already favorited');
+          addSignal(
+            Math.round(WEIGHTS.favorite * favoriteScore),
+            'Similar to a property you already favorited',
+          );
         }
 
-        const viewScore = this.getSimilarityScore(property, userSignals, 'view');
+        const viewScore = this.getSimilarityScore(
+          property,
+          userSignals,
+          'view',
+        );
         if (viewScore > 0) {
-          addSignal(Math.round(WEIGHTS.view * viewScore), 'Similar to a property you viewed recently');
+          addSignal(
+            Math.round(WEIGHTS.view * viewScore),
+            'Similar to a property you viewed recently',
+          );
         }
 
-        const bookingScore = this.getSimilarityScore(property, userSignals, 'booking');
+        const bookingScore = this.getSimilarityScore(
+          property,
+          userSignals,
+          'booking',
+        );
         if (bookingScore > 0) {
-          addSignal(Math.round(WEIGHTS.booking * bookingScore), 'Similar to a property from your booking history');
+          addSignal(
+            Math.round(WEIGHTS.booking * bookingScore),
+            'Similar to a property from your booking history',
+          );
         }
 
         if (reasons.length === 0) {
@@ -193,7 +239,8 @@ export class RecommendationsService {
             price: property.price,
             bedrooms: property.bedrooms,
             verificationStatus: property.verificationStatus,
-            isRentraVerified: property.verificationStatus === VerificationStatus.APPROVED,
+            isRentraVerified:
+              property.verificationStatus === VerificationStatus.APPROVED,
           },
           score: normalizedScore,
           reasons: reasons.slice(0, 3),
@@ -211,7 +258,10 @@ export class RecommendationsService {
       });
 
     const startIndex = (sanitizedPage - 1) * sanitizedLimit;
-    const paginatedItems = scoredProperties.slice(startIndex, startIndex + sanitizedLimit);
+    const paginatedItems = scoredProperties.slice(
+      startIndex,
+      startIndex + sanitizedLimit,
+    );
 
     return {
       items: paginatedItems.map(({ property, score, reasons }) => ({
@@ -311,7 +361,14 @@ export class RecommendationsService {
     const bedrooms = new Map<number, number>();
 
     for (const favorite of favorites) {
-      this.applyPropertyActivity(city, area, propertyType, bedrooms, favorite.property, favorite.createdAt);
+      this.applyPropertyActivity(
+        city,
+        area,
+        propertyType,
+        bedrooms,
+        favorite.property,
+        favorite.createdAt,
+      );
     }
 
     for (const view of views) {
@@ -320,10 +377,8 @@ export class RecommendationsService {
           ? {
               city: view.property?.city ?? view.listing?.city,
               area: view.property?.area ?? view.listing?.area,
-              propertyType:
-                view.property?.propertyType ?? view.listing?.type,
-              bedrooms:
-                view.property?.bedrooms ?? view.listing?.bedrooms,
+              propertyType: view.property?.propertyType ?? view.listing?.type,
+              bedrooms: view.property?.bedrooms ?? view.listing?.bedrooms,
             }
           : null;
       if (viewedProperty) {
@@ -346,8 +401,7 @@ export class RecommendationsService {
               area: booking.property?.area ?? booking.listing?.area,
               propertyType:
                 booking.property?.propertyType ?? booking.listing?.type,
-              bedrooms:
-                booking.property?.bedrooms ?? booking.listing?.bedrooms,
+              bedrooms: booking.property?.bedrooms ?? booking.listing?.bedrooms,
             }
           : null;
       if (bookedProperty) {
@@ -363,22 +417,43 @@ export class RecommendationsService {
     }
 
     for (const savedSearch of savedSearches) {
-      const filters = (savedSearch.filtersJson ?? {}) as Record<string, unknown>;
+      const filters = (savedSearch.filtersJson ?? {}) as Record<
+        string,
+        unknown
+      >;
       const cityPreference = this.normalize(filters.city as string | undefined);
       const areaPreference = this.normalize(filters.area as string | undefined);
       const typePreference = filters.propertyType as PropertyType | undefined;
-      const bedroomPreference = typeof filters.bedrooms === 'number' ? Number(filters.bedrooms) : undefined;
+      const bedroomPreference =
+        typeof filters.bedrooms === 'number'
+          ? Number(filters.bedrooms)
+          : undefined;
 
       if (cityPreference) {
-        this.addWeightedSignal(city, cityPreference, this.recencyWeight(savedSearch.createdAt));
+        this.addWeightedSignal(
+          city,
+          cityPreference,
+          this.recencyWeight(savedSearch.createdAt),
+        );
       }
 
       if (areaPreference) {
-        this.addWeightedSignal(area, areaPreference, this.recencyWeight(savedSearch.createdAt));
+        this.addWeightedSignal(
+          area,
+          areaPreference,
+          this.recencyWeight(savedSearch.createdAt),
+        );
       }
 
-      if (typePreference && Object.values(PropertyType).includes(typePreference)) {
-        this.addWeightedSignal(propertyType, typePreference, this.recencyWeight(savedSearch.createdAt));
+      if (
+        typePreference &&
+        Object.values(PropertyType).includes(typePreference)
+      ) {
+        this.addWeightedSignal(
+          propertyType,
+          typePreference,
+          this.recencyWeight(savedSearch.createdAt),
+        );
       }
 
       if (typeof bedroomPreference === 'number' && bedroomPreference >= 0) {
@@ -483,7 +558,10 @@ export class RecommendationsService {
       total += signals.propertyType.get(property.propertyType)!;
     }
 
-    if (typeof property.bedrooms === 'number' && signals.bedrooms.get(property.bedrooms)) {
+    if (
+      typeof property.bedrooms === 'number' &&
+      signals.bedrooms.get(property.bedrooms)
+    ) {
       total += signals.bedrooms.get(property.bedrooms)!;
     }
 

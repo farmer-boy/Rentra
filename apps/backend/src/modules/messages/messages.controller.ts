@@ -108,7 +108,12 @@ export class MessagesController {
     @Body('isStarred') isStarred: boolean,
     @CurrentUser() user: JwtPayload,
   ) {
-    return this.messagesService.setMessageStarred(conversationId, messageId, user.sub, Boolean(isStarred));
+    return this.messagesService.setMessageStarred(
+      conversationId,
+      messageId,
+      user.sub,
+      Boolean(isStarred),
+    );
   }
 
   // Get unread message count
@@ -147,7 +152,10 @@ export class MessagesController {
     @Param('conversationId') conversationId: string,
     @CurrentUser() user: JwtPayload,
   ) {
-    return this.messagesService.markConversationAsUnread(conversationId, user.sub);
+    return this.messagesService.markConversationAsUnread(
+      conversationId,
+      user.sub,
+    );
   }
 
   @Post('conversation/:conversationId/archive')
@@ -163,7 +171,11 @@ export class MessagesController {
     @Param('conversationId') conversationId: string,
     @CurrentUser() user: JwtPayload,
   ) {
-    return this.messagesService.archiveConversation(conversationId, user.sub, false);
+    return this.messagesService.archiveConversation(
+      conversationId,
+      user.sub,
+      false,
+    );
   }
 
   @Post('conversation/:conversationId/mute')
@@ -172,8 +184,13 @@ export class MessagesController {
     @Body('duration') duration: number | 'always',
     @CurrentUser() user: JwtPayload,
   ) {
-    const normalizedDuration = duration === 'always' ? duration : Number(duration);
-    return this.messagesService.muteConversation(conversationId, user.sub, normalizedDuration);
+    const normalizedDuration =
+      duration === 'always' ? duration : Number(duration);
+    return this.messagesService.muteConversation(
+      conversationId,
+      user.sub,
+      normalizedDuration,
+    );
   }
 
   @Post('conversation/:conversationId/unmute')
@@ -190,17 +207,37 @@ export class MessagesController {
     @Body('isFavorite') isFavorite: boolean,
     @CurrentUser() user: JwtPayload,
   ) {
-    return this.messagesService.setConversationFavorite(conversationId, user.sub, Boolean(isFavorite));
+    return this.messagesService.setConversationFavorite(
+      conversationId,
+      user.sub,
+      Boolean(isFavorite),
+    );
   }
 
   @Post('conversation/:conversationId/pin')
-  async setConversationPinned(@Param('conversationId') conversationId: string, @Body('isPinned') isPinned: boolean, @CurrentUser() user: JwtPayload) {
-    return this.messagesService.setConversationPinned(conversationId, user.sub, Boolean(isPinned));
+  async setConversationPinned(
+    @Param('conversationId') conversationId: string,
+    @Body('isPinned') isPinned: boolean,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.messagesService.setConversationPinned(
+      conversationId,
+      user.sub,
+      Boolean(isPinned),
+    );
   }
 
   @Post('conversation/:conversationId/block')
-  async setConversationBlocked(@Param('conversationId') conversationId: string, @Body('isBlocked') isBlocked: boolean, @CurrentUser() user: JwtPayload) {
-    return this.messagesService.setConversationBlocked(conversationId, user.sub, Boolean(isBlocked));
+  async setConversationBlocked(
+    @Param('conversationId') conversationId: string,
+    @Body('isBlocked') isBlocked: boolean,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.messagesService.setConversationBlocked(
+      conversationId,
+      user.sub,
+      Boolean(isBlocked),
+    );
   }
 
   @Delete('conversation/:conversationId')
@@ -208,11 +245,20 @@ export class MessagesController {
     @Param('conversationId') conversationId: string,
     @CurrentUser() user: JwtPayload,
   ) {
-    return this.messagesService.deleteConversationForUser(conversationId, user.sub);
+    return this.messagesService.deleteConversationForUser(
+      conversationId,
+      user.sub,
+    );
   }
 
   @Post('conversation/:conversationId/clear')
-  async clearConversation(@Param('conversationId') conversationId: string, @CurrentUser() user: JwtPayload) {
-    return this.messagesService.clearConversationForUser(conversationId, user.sub);
+  async clearConversation(
+    @Param('conversationId') conversationId: string,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.messagesService.clearConversationForUser(
+      conversationId,
+      user.sub,
+    );
   }
 }

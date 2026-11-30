@@ -35,7 +35,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException('Access denied');
     }
 
-    const roles = user.roles && user.roles.length > 0 ? user.roles : payload.role ? [payload.role] : [];
+    const roles =
+      user.roles && user.roles.length > 0
+        ? user.roles
+        : payload.role
+          ? [payload.role]
+          : [];
 
     return {
       sub: user.id,

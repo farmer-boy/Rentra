@@ -5,6 +5,7 @@ import Card from '../../components/ui/Card';
 import { agreementsAPI } from '../../api/agreements';
 import { maintenanceAPI, type MaintenanceCategory, type MaintenanceRequest } from '../../api/maintenance';
 import { useAuthStore } from '../../store/authStore';
+import { aiAPI } from '../../api/ai';
 
 interface ActiveAgreement {
   id: string;
@@ -27,6 +28,22 @@ export default function MaintenanceRequests() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [aiConsent, setAiConsent] = useState(false);
+  const [aiSuggestion, setAiSuggestion] = useState<Record<string, unknown> | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+
+  const suggestIssue = async () => {
+    if (!aiConsent) { toast.error('Confirm local processing first.'); return; }
+    setAiLoading(true);
+    try {
+      const result = await aiAPI.triageMaintenance(subject, description) as Record<string, unknown>;
+      setAiSuggestion(result);
+      if (categories.includes(result.category as MaintenanceCategory)) setCategory(result.category as MaintenanceCategory);
+      if (result.priority === 'NORMAL' || result.priority === 'URGENT') setPriority(result.priority);
+    } catch (cause) {
+      toast.error((cause as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'Local suggestion is unavailable.');
+    } finally { setAiLoading(false); }
+  };
 
   const load = useCallback(async () => {
     if (!user?.id) return;
@@ -81,6 +98,7 @@ export default function MaintenanceRequests() {
             <label className="text-xs font-semibold">Priority<select value={priority} onChange={(event) => setPriority(event.target.value as 'NORMAL' | 'URGENT')} className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm"><option value="NORMAL">Normal</option><option value="URGENT">Urgent</option></select></label>
             <label className="text-xs font-semibold">Subject<input required minLength={4} maxLength={120} value={subject} onChange={(event) => setSubject(event.target.value)} className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm" /></label>
             <label className="text-xs font-semibold sm:col-span-2">Description<textarea required minLength={10} maxLength={2000} rows={4} value={description} onChange={(event) => setDescription(event.target.value)} className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm" /></label>
+            <div className="space-y-2 sm:col-span-2"><label className="flex gap-2 text-xs text-text-muted"><input type="checkbox" checked={aiConsent} onChange={(event) => setAiConsent(event.target.checked)} />Process this issue description using Rentra’s private local assistant.</label><button type="button" onClick={() => void suggestIssue()} disabled={aiLoading || subject.length < 4 || description.length < 10} className="rounded-lg border border-border px-3 py-2 text-sm font-semibold disabled:opacity-50">{aiLoading ? 'Checking…' : 'Suggest category and priority'}</button>{aiSuggestion && <p className="text-xs text-text-muted">{String(aiSuggestion.rationale ?? '')} {Array.isArray(aiSuggestion.safeNextSteps) ? (aiSuggestion.safeNextSteps as string[]).join(' ') : ''} Suggestions are not a safety diagnosis; review before submitting.</p>}</div>
             <div className="sm:col-span-2"><button disabled={saving} className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-contrast disabled:opacity-60">{saving ? 'Sending…' : 'Send request'}</button></div>
           </form>
         )}

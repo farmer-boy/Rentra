@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Card from '../../components/ui/Card';
 import { Users, UserCheck, Ban, Shield, Mail, Phone } from 'lucide-react';
 import { adminAPI } from '../../api/admin';
@@ -14,12 +14,6 @@ const AdminAllUsers = () => {
   const role = location.pathname.endsWith('/tenants') ? 'TENANT' : location.pathname.endsWith('/landlords') ? 'LANDLORD' : '';
   const routeStatus = location.pathname.endsWith('/banned') ? 'SUSPENDED' : '';
   const verificationStatus = location.pathname.endsWith('/verified') ? 'APPROVED' : '';
-
-  useEffect(() => {
-    setPage(1);
-    setQuery('');
-    setSearch('');
-  }, [location.pathname]);
 
   const filters = {
       page,

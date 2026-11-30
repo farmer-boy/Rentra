@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 
@@ -30,7 +30,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ navSections, onNavigate, isExp
   const location = useLocation();
   const [openItems, setOpenItems] = useState<Record<string, boolean>>({});
 
-  useEffect(() => {
+  const activeParents = useMemo(() => {
     const activeParents: Record<string, boolean> = {};
     const collectActiveParents = (items: NavItem[], ancestors: string[] = []) => {
       for (const item of items) {
@@ -47,7 +47,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ navSections, onNavigate, isExp
     };
 
     navSections.forEach((section) => collectActiveParents(section.items));
-    setOpenItems(activeParents);
+    return activeParents;
   }, [location.pathname, navSections]);
 
   const isPathActive = (path?: string) => Boolean(path && (
@@ -60,7 +60,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ navSections, onNavigate, isExp
   const renderItems = (items: NavItem[], depth = 0, visible = true): React.ReactNode => items.map((item) => {
     const key = item.path || item.label;
     const hasChildren = Boolean(item.children?.length);
-    const expanded = Boolean(openItems[key]);
+    const expanded = openItems[key] ?? Boolean(activeParents[key]);
     const active = isPathActive(item.path);
     const activeWithin = active || itemHasActiveChild(item);
     const indent = depth > 0 ? { paddingLeft: `${8 + depth * 14}px` } : undefined;
@@ -79,7 +79,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ navSections, onNavigate, isExp
                 items.forEach((sibling) => {
                   if (sibling.children?.length) next[sibling.path || sibling.label] = false;
                 });
-                next[key] = !current[key];
+                next[key] = !(current[key] ?? Boolean(activeParents[key]));
                 return next;
               });
             }}

@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -18,28 +26,39 @@ export class MaintenanceController {
 
   @Post()
   @Roles('TENANT')
-  @ApiOperation({ summary: 'Create a maintenance request for an active agreement' })
-  create(@CurrentUser() user: JwtPayload, @Body() dto: CreateMaintenanceRequestDto) {
+  @ApiOperation({
+    summary: 'Create a maintenance request for an active agreement',
+  })
+  create(
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: CreateMaintenanceRequestDto,
+  ) {
     return this.maintenanceService.create(user.sub, dto);
   }
 
   @Get('my')
   @Roles('TENANT')
-  @ApiOperation({ summary: 'List maintenance requests created by the current tenant' })
+  @ApiOperation({
+    summary: 'List maintenance requests created by the current tenant',
+  })
   mine(@CurrentUser() user: JwtPayload) {
     return this.maintenanceService.mine(user.sub);
   }
 
   @Get('received')
   @Roles('LANDLORD')
-  @ApiOperation({ summary: 'List maintenance requests for the current landlord' })
+  @ApiOperation({
+    summary: 'List maintenance requests for the current landlord',
+  })
   received(@CurrentUser() user: JwtPayload) {
     return this.maintenanceService.received(user.sub);
   }
 
   @Patch(':id/status')
   @Roles('LANDLORD')
-  @ApiOperation({ summary: 'Update a maintenance request status as its landlord' })
+  @ApiOperation({
+    summary: 'Update a maintenance request status as its landlord',
+  })
   updateStatus(
     @Param('id') id: string,
     @CurrentUser() user: JwtPayload,

@@ -52,7 +52,8 @@ export class CreateUserDto {
     enum: Role,
     default: [Role.TENANT],
     required: false,
-    description: 'One user account can start as tenant and gain landlord access later.',
+    description:
+      'One user account can start as tenant and gain landlord access later.',
   })
   @IsOptional()
   @IsArray()
@@ -63,10 +64,10 @@ export class CreateUserDto {
   @ApiProperty({
     enum: Role,
     required: false,
-    description: 'Legacy alias kept for compatibility while the app uses roles[].',
+    description:
+      'Legacy alias kept for compatibility while the app uses roles[].',
   })
   @IsOptional()
   @IsEnum(Role)
   role?: Role;
-
 }

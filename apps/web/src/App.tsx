@@ -71,6 +71,10 @@ import VerificationQueue from './pages/admin/VerificationQueue';
 import NotificationsPage from './pages/notifications/NotificationsPage';
 import SupportPage from './pages/support/SupportPage';
 import SupportTickets from './pages/admin/SupportTickets';
+import Viewings from './pages/dashboard/Viewings';
+import AreaInsights from './pages/dashboard/AreaInsights';
+import CompareListings from './pages/tenant/CompareListings';
+import RentraAI from './pages/dashboard/RentraAI';
 import { useAuthStore } from './store/authStore';
 
 function NotFoundPage() {
@@ -169,6 +173,7 @@ function AppContent() {
         <Route element={<PublicListingsLayout />}>
           <Route path="/listings" element={<BrowseListings />} />
           <Route path="/listings/:id" element={<ListingDetails />} />
+          <Route path="/compare" element={<CompareListings />} />
         </Route>
         <Route element={<PublicListingsLayout />}>
           <Route path="/favorites" element={<ProtectedRoute allowedRoles={['TENANT', 'LANDLORD']}><SavedListings /></ProtectedRoute>} />
@@ -208,6 +213,9 @@ function AppContent() {
           <Route path="landlord" element={<LandlordCapabilityRoute><LandlordDashboard /></LandlordCapabilityRoute>} />
           <Route path="listings" element={<BrowseListings />} />
           <Route path="listings/:id" element={<ListingDetails />} />
+          <Route path="viewings" element={<Viewings />} />
+          <Route path="areas" element={<AreaInsights />} />
+          <Route path="ai" element={<RentraAI />} />
           <Route path="saved" element={<SavedListings />} />
           <Route path="saved-searches" element={<SavedSearches />} />
           <Route path="enable-hosting" element={<NonAdminLandlordRoute><PostProperty /></NonAdminLandlordRoute>} />
@@ -262,12 +270,12 @@ function AppContent() {
           <Route path="user-verification" element={<VerificationQueue kind="USER" />} />
           <Route path="property-verification" element={<VerificationQueue kind="PROPERTY" />} />
           <Route path="reported" element={<AdminResourcePage />} />
-          <Route path="users" element={<AdminAllUsers />} />
+          <Route path="users" element={<AdminAllUsers key="users" />} />
           <Route path="users/:id" element={<AdminUserDetails />} />
-          <Route path="users/tenants" element={<AdminAllUsers />} />
-          <Route path="users/landlords" element={<AdminAllUsers />} />
-          <Route path="users/verified" element={<AdminAllUsers />} />
-          <Route path="users/banned" element={<AdminAllUsers />} />
+          <Route path="users/tenants" element={<AdminAllUsers key="tenants" />} />
+          <Route path="users/landlords" element={<AdminAllUsers key="landlords" />} />
+          <Route path="users/verified" element={<AdminAllUsers key="verified" />} />
+          <Route path="users/banned" element={<AdminAllUsers key="banned" />} />
           <Route path="messages" element={<AdminMessages />} />
           <Route path="support" element={<SupportTickets />} />
           <Route path="notifications" element={<NotificationsPage />} />
@@ -298,6 +306,7 @@ function AppContent() {
           <Route path="disputes/open" element={<AdminAllDisputes />} />
           <Route path="disputes/resolved" element={<AdminAllDisputes />} />
           <Route path="analytics" element={<AdminPlatformAnalytics />} />
+          <Route path="ai" element={<RentraAI admin />} />
           <Route path="profile" element={<AdminProfile />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />

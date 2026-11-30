@@ -19,7 +19,10 @@ export class TrustScoreController {
   @Post('trust-score/recalculate')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
-  @ApiOperation({ summary: 'Recalculate the authenticated user trust score from actual activity records.' })
+  @ApiOperation({
+    summary:
+      'Recalculate the authenticated user trust score from actual activity records.',
+  })
   async recalculateMyTrustScore(@CurrentUser() user: JwtPayload) {
     return this.trustScoreService.recalculateForUser(user.sub);
   }

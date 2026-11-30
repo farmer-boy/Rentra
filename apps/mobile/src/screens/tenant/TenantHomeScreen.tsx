@@ -85,11 +85,11 @@ export const TenantHomeScreen: React.FC<TenantHomeScreenProps> = ({
       <View style={styles.actionsCard}>
         <Text style={styles.cardTitle}>Quick Actions</Text>
         
-        <TouchableOpacity style={styles.actionItem}>
+        <TouchableOpacity style={styles.actionItem} onPress={() => navigation.navigate('BrowseListings')}>
           <Text style={styles.actionText}>🏠 Browse Listings</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.actionItem}>
+        <TouchableOpacity style={styles.actionItem} onPress={() => navigation.navigate('TenantRequests')}>
           <Text style={styles.actionText}>📋 My Agreements</Text>
         </TouchableOpacity>
 

@@ -1,4 +1,11 @@
-import { Controller, Delete, Get, Param, Patch, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/types/jwt-payload';
@@ -19,7 +26,9 @@ export class NotificationsController {
   }
 
   @Get('unread-count')
-  @ApiOperation({ summary: 'Get unread notification count for the authenticated user' })
+  @ApiOperation({
+    summary: 'Get unread notification count for the authenticated user',
+  })
   unreadCount(@CurrentUser() user: JwtPayload) {
     return this.notificationsService.unreadCount(user.sub);
   }
@@ -31,7 +40,9 @@ export class NotificationsController {
   }
 
   @Delete()
-  @ApiOperation({ summary: 'Clear all notifications for the authenticated user' })
+  @ApiOperation({
+    summary: 'Clear all notifications for the authenticated user',
+  })
   clearAll(@CurrentUser() user: JwtPayload) {
     return this.notificationsService.clearAll(user.sub);
   }

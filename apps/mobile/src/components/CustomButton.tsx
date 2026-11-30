@@ -1,5 +1,6 @@
 import React from 'react';
 import { TouchableOpacity, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { rentraTheme as theme } from '../theme';
 
 interface CustomButtonProps {
   onPress: () => void;
@@ -32,7 +33,7 @@ export const CustomButton: React.FC<CustomButtonProps> = ({
     >
       {loading ? (
         <ActivityIndicator
-          color={variant === 'primary' ? '#fff' : '#667eea'}
+          color={variant === 'primary' ? theme.colors.white : theme.colors.primary}
           size="small"
         />
       ) : (
@@ -59,12 +60,12 @@ const styles = StyleSheet.create({
     minHeight: 48,
   },
   primaryButton: {
-    backgroundColor: '#667eea',
+    backgroundColor: theme.colors.primary,
   },
   secondaryButton: {
-    backgroundColor: '#f3f4f6',
+    backgroundColor: theme.colors.surface,
     borderWidth: 1,
-    borderColor: '#d1d5db',
+    borderColor: theme.colors.border,
   },
   text: {
     fontSize: 16,
@@ -74,7 +75,7 @@ const styles = StyleSheet.create({
     color: '#fff',
   },
   secondaryText: {
-    color: '#667eea',
+    color: theme.colors.primary,
   },
   disabledButton: {
     opacity: 0.6,

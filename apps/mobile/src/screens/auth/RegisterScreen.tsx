@@ -13,8 +13,7 @@ import {
 import { CustomTextInput } from '../../components/CustomTextInput';
 import { CustomButton } from '../../components/CustomButton';
 import { authAPI } from '../../api/auth';
-import { useAuthStore } from '../../store/authStore';
-import type { Role } from '../../types';
+import { rentraTheme as theme } from '../../theme';
 
 interface RegisterScreenProps {
   navigation: any;
@@ -28,17 +27,15 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ navigation }) =>
     cnic: '',
     password: '',
     confirmPassword: '',
-    role: 'TENANT' as Exclude<Role, 'ADMIN'>,
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
-  const { login } = useAuthStore();
 
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
 
-    if (!form.username) {
-      newErrors.username = 'Username is required';
+    if (form.username.trim().length < 2) {
+      newErrors.username = 'Enter your full name';
     }
 
     if (!form.email) {
@@ -49,13 +46,11 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ navigation }) =>
 
     if (!form.phone) {
       newErrors.phone = 'Phone number is required';
-    } else if (!/^\d{10,}$/.test(form.phone.replace(/\D/g, ''))) {
-      newErrors.phone = 'Please enter a valid phone number';
+    } else if (!/^\+?[0-9\s()-]{7,20}$/.test(form.phone.trim())) {
+      newErrors.phone = 'Enter a phone number with country code, e.g. +923001234567';
     }
 
-    if (!form.cnic) {
-      newErrors.cnic = 'CNIC is required';
-    } else if (!/^\d{13}$/.test(form.cnic.replace(/\D/g, ''))) {
+    if (form.cnic && !/^\d{13}$/.test(form.cnic.replace(/\D/g, ''))) {
       newErrors.cnic = 'CNIC must be 13 digits';
     }
 
@@ -86,37 +81,17 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ navigation }) =>
         username: form.username,
         email: form.email,
         phone: form.phone,
-        cnic: form.cnic,
+        cnic: form.cnic || undefined,
         password: form.password,
-        role: form.role,
       });
 
-      await login(response.user, response.accessToken);
-
-      // Navigate based on role using reset
-      if (response.user.role === 'ADMIN') {
-        navigation.reset({
-          index: 0,
-          routes: [{ name: 'AdminStack' }],
-        });
-      } else if (response.user.role === 'LANDLORD') {
-        navigation.reset({
-          index: 0,
-          routes: [{ name: 'LandlordStack' }],
-        });
-      } else {
-        navigation.reset({
-          index: 0,
-          routes: [{ name: 'TenantStack' }],
-        });
-      }
+      navigation.navigate('VerifyCode', { email: response.email, mode: 'register' });
     } catch (error: any) {
       const errorMessage =
         error.response?.data?.message ||
         error.message ||
         'Registration failed. Please try again.';
-      Alert.alert('Registration Error', errorMessage);
-      console.error('Registration error:', error);
+      Alert.alert('Could not create account', errorMessage);
     } finally {
       setLoading(false);
     }
@@ -124,7 +99,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ navigation }) =>
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#fff" />
+      <StatusBar barStyle="dark-content" backgroundColor={theme.colors.background} />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -196,32 +171,6 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({ navigation }) =>
             keyboardType="numeric"
             editable={!loading}
           />
-
-          {/* Role Selector */}
-          <View style={styles.roleContainer}>
-            <Text style={styles.label}>I am a</Text>
-            <View style={styles.roleOptions}>
-              {([
-                ['TENANT', 'Tenant', 'Looking for a rental'],
-                ['LANDLORD', 'Landlord', 'Renting out a property'],
-              ] as const).map(([role, title, description]) => (
-                <TouchableOpacity
-                  key={role}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: form.role === role, disabled: loading }}
-                  disabled={loading}
-                  onPress={() => setForm({ ...form, role })}
-                  style={[
-                    styles.roleOption,
-                    form.role === role && styles.selectedRoleOption,
-                  ]}
-                >
-                  <Text style={styles.roleOptionTitle}>{title}</Text>
-                  <Text style={styles.roleOptionDescription}>{description}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
 
           <CustomTextInput
             label="Password"

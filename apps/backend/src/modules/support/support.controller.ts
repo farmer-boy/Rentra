@@ -20,7 +20,12 @@ import { UpdateSupportTicketStatusDto } from './dto/update-support-ticket-status
 import { SupportService } from './support.service';
 
 const MEMBER_ROLES = [
-  'TENANT', 'LANDLORD', 'AGENT', 'HOTEL_MANAGER', 'HOSTEL_MANAGER', 'PROPERTY_MANAGER',
+  'TENANT',
+  'LANDLORD',
+  'AGENT',
+  'HOTEL_MANAGER',
+  'HOSTEL_MANAGER',
+  'PROPERTY_MANAGER',
 ] as const;
 
 @Controller('support')
@@ -30,7 +35,10 @@ export class SupportController {
 
   @Post('tickets')
   @Roles(...MEMBER_ROLES)
-  createTicket(@CurrentUser() user: JwtPayload, @Body() dto: CreateSupportTicketDto) {
+  createTicket(
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: CreateSupportTicketDto,
+  ) {
     return this.supportService.createTicket(user.sub, dto);
   }
 
@@ -43,7 +51,11 @@ export class SupportController {
   @Get('tickets/:id')
   @Roles(...MEMBER_ROLES, 'ADMIN')
   getTicket(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
-    return this.supportService.getTicket(id, user.sub, user.roles?.includes('ADMIN') ?? user.role === 'ADMIN');
+    return this.supportService.getTicket(
+      id,
+      user.sub,
+      user.roles?.includes('ADMIN') ?? user.role === 'ADMIN',
+    );
   }
 
   @Post('tickets/:id/replies')
@@ -53,7 +65,12 @@ export class SupportController {
     @Param('id') id: string,
     @Body() dto: ReplySupportTicketDto,
   ) {
-    return this.supportService.reply(id, user.sub, user.roles?.includes('ADMIN') ?? user.role === 'ADMIN', dto.body);
+    return this.supportService.reply(
+      id,
+      user.sub,
+      user.roles?.includes('ADMIN') ?? user.role === 'ADMIN',
+      dto.body,
+    );
   }
 
   @Get('admin/tickets')
@@ -74,7 +91,11 @@ export class SupportController {
 
   @Post('admin/tickets/:id/warn')
   @Roles('ADMIN')
-  warnUser(@Param('id') id: string, @CurrentUser() user: JwtPayload, @Body() dto: SupportActionDto) {
+  warnUser(
+    @Param('id') id: string,
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: SupportActionDto,
+  ) {
     return this.supportService.warnUser(id, user.sub, dto.reason);
   }
 
@@ -90,13 +111,26 @@ export class SupportController {
 
   @Post('admin/users/:id/restrict')
   @Roles('ADMIN')
-  restrictUser(@Param('id') id: string, @CurrentUser() user: JwtPayload, @Body() dto: RestrictSupportDto) {
-    return this.supportService.restrictUser(id, user.sub, dto.reason, dto.durationDays);
+  restrictUser(
+    @Param('id') id: string,
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: RestrictSupportDto,
+  ) {
+    return this.supportService.restrictUser(
+      id,
+      user.sub,
+      dto.reason,
+      dto.durationDays,
+    );
   }
 
   @Post('admin/users/:id/restore')
   @Roles('ADMIN')
-  restoreSupport(@Param('id') id: string, @CurrentUser() user: JwtPayload, @Body() dto: SupportActionDto) {
+  restoreSupport(
+    @Param('id') id: string,
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: SupportActionDto,
+  ) {
     return this.supportService.restoreSupport(id, user.sub, dto.reason);
   }
 }

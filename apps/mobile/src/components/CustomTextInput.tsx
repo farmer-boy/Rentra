@@ -1,5 +1,6 @@
 import React from 'react';
 import { TextInput, TextInputProps, StyleSheet, View, Text } from 'react-native';
+import { rentraTheme as theme } from '../theme';
 
 interface CustomTextInputProps extends TextInputProps {
   label?: string;
@@ -23,7 +24,7 @@ export const CustomTextInput: React.FC<CustomTextInputProps> = ({
           error ? styles.inputError : null,
           props.style,
         ]}
-        placeholderTextColor="#999"
+        placeholderTextColor={theme.colors.textSubtle}
       />
       {error && <Text style={styles.error}>{error}</Text>}
     </View>
@@ -37,18 +38,18 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#333',
+    color: theme.colors.text,
     marginBottom: 8,
   },
   input: {
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: theme.colors.borderStrong,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 16,
-    color: '#333',
-    backgroundColor: '#fff',
+    color: theme.colors.text,
+    backgroundColor: theme.colors.surface,
   },
   inputError: {
     borderColor: '#ef4444',

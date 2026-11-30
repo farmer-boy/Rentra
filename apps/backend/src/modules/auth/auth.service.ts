@@ -48,10 +48,40 @@ type GoogleIdTokenClaims = {
   exp: number;
   iss: string;
 };
+type GoogleIdTokenHeader = { alg?: string; kid?: string };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isGoogleIdTokenHeader(value: unknown): value is GoogleIdTokenHeader {
+  return (
+    isRecord(value) &&
+    (value.alg === undefined || typeof value.alg === 'string') &&
+    (value.kid === undefined || typeof value.kid === 'string')
+  );
+}
+
+function isGoogleIdTokenClaims(value: unknown): value is GoogleIdTokenClaims {
+  if (!isRecord(value)) return false;
+  const audience = value.aud;
+  return (
+    (typeof audience === 'string' ||
+      (Array.isArray(audience) &&
+        audience.every((item) => typeof item === 'string'))) &&
+    typeof value.email === 'string' &&
+    (typeof value.email_verified === 'boolean' ||
+      value.email_verified === 'true' ||
+      value.email_verified === 'false') &&
+    typeof value.exp === 'number' &&
+    typeof value.iss === 'string'
+  );
+}
 
 @Injectable()
 export class AuthService {
-  private googleJwksCache: { keys: GoogleJwk[]; expiresAt: number } | null = null;
+  private googleJwksCache: { keys: GoogleJwk[]; expiresAt: number } | null =
+    null;
 
   constructor(
     private prisma: PrismaService,
@@ -92,14 +122,13 @@ export class AuthService {
     const pendingConflicts = await this.prisma.pendingRegistration.findMany({
       where: {
         email: { not: dto.email },
-        OR: [
-          { phone: dto.phone },
-          ...(dto.cnic ? [{ cnic: dto.cnic }] : []),
-        ],
+        OR: [{ phone: dto.phone }, ...(dto.cnic ? [{ cnic: dto.cnic }] : [])],
       },
       select: { id: true, phone: true, cnic: true },
     });
-    const conflictingPendingIds = [...new Set(pendingConflicts.map(({ id }) => id))];
+    const conflictingPendingIds = [
+      ...new Set(pendingConflicts.map(({ id }) => id)),
+    ];
     if (conflictingPendingIds.length > 1) {
       throw new ConflictException(
         'This phone number or CNIC is already used for another pending registration',
@@ -347,14 +376,26 @@ export class AuthService {
       throw new UnauthorizedException('Invalid Google sign-in credential.');
     }
 
-    let header: { alg?: string; kid?: string };
-    let claims: GoogleIdTokenClaims;
+    let parsedHeader: unknown;
+    let parsedClaims: unknown;
     try {
-      header = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
-      claims = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+      parsedHeader = JSON.parse(
+        Buffer.from(parts[0], 'base64url').toString('utf8'),
+      );
+      parsedClaims = JSON.parse(
+        Buffer.from(parts[1], 'base64url').toString('utf8'),
+      );
     } catch {
       throw new UnauthorizedException('Invalid Google sign-in credential.');
     }
+    if (
+      !isGoogleIdTokenHeader(parsedHeader) ||
+      !isGoogleIdTokenClaims(parsedClaims)
+    ) {
+      throw new UnauthorizedException('Invalid Google sign-in credential.');
+    }
+    const header = parsedHeader;
+    const claims = parsedClaims;
     if (header.alg !== 'RS256' || !header.kid) {
       throw new UnauthorizedException('Invalid Google sign-in credential.');
     }
@@ -368,12 +409,7 @@ export class AuthService {
       if (!refreshedJwk) {
         throw new UnauthorizedException('Invalid Google sign-in credential.');
       }
-      return this.validateGoogleClaims(
-        claims,
-        parts,
-        refreshedJwk,
-        clientId,
-      );
+      return this.validateGoogleClaims(claims, parts, refreshedJwk, clientId);
     }
     return this.validateGoogleClaims(claims, parts, jwk, clientId);
   }
@@ -396,7 +432,9 @@ export class AuthService {
     if (
       !signatureIsValid ||
       !audienceMatches ||
-      !['accounts.google.com', 'https://accounts.google.com'].includes(claims.iss) ||
+      !['accounts.google.com', 'https://accounts.google.com'].includes(
+        claims.iss,
+      ) ||
       !claims.email ||
       ![true, 'true'].includes(claims.email_verified) ||
       !Number.isFinite(claims.exp) ||
@@ -412,11 +450,17 @@ export class AuthService {
       return this.googleJwksCache.keys;
     }
     try {
-      const response = await fetch('https://www.googleapis.com/oauth2/v3/certs');
-      if (!response.ok) throw new Error(`Google returned HTTP ${response.status}`);
+      const response = await fetch(
+        'https://www.googleapis.com/oauth2/v3/certs',
+      );
+      if (!response.ok)
+        throw new Error(`Google returned HTTP ${response.status}`);
       const data = (await response.json()) as { keys?: GoogleJwk[] };
-      if (!data.keys?.length) throw new Error('Google signing keys were missing');
-      const maxAge = response.headers.get('cache-control')?.match(/max-age=(\d+)/i);
+      if (!data.keys?.length)
+        throw new Error('Google signing keys were missing');
+      const maxAge = response.headers
+        .get('cache-control')
+        ?.match(/max-age=(\d+)/i);
       const cacheMs = maxAge ? Number(maxAge[1]) * 1000 : 60 * 60 * 1000;
       this.googleJwksCache = {
         keys: data.keys,
@@ -447,7 +491,9 @@ export class AuthService {
       orderBy: { createdAt: 'desc' },
     });
     if (!challenge || challenge.expiresAt <= now) {
-      throw new BadRequestException('Sign-in code is invalid or expired. Sign in again to request a new one.');
+      throw new BadRequestException(
+        'Sign-in code is invalid or expired. Sign in again to request a new one.',
+      );
     }
     if (challenge.attempts >= LOGIN_CODE_ATTEMPT_LIMIT) {
       throw new HttpException(

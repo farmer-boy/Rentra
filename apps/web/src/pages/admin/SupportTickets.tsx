@@ -50,12 +50,12 @@ export default function SupportTickets() {
     return () => window.clearInterval(timer);
   }, [loadTickets]);
 
-  const replaceTicket = (ticket: SupportTicket) => {
+  const replaceTicket = useCallback((ticket: SupportTicket) => {
     setSelected(ticket);
     setTickets((previous) => previous.map((item) => item.id === ticket.id ? ticket : item));
-  };
+  }, []);
 
-  const openTicket = async (ticket: SupportTicket) => {
+  const openTicket = useCallback(async (ticket: SupportTicket) => {
     setSelected(ticket);
     setNotice('');
     setError('');
@@ -69,7 +69,7 @@ export default function SupportTickets() {
     } catch (cause) {
       setError(toApiError(cause).message || 'Ticket details could not be opened.');
     }
-  };
+  }, [loadTickets, replaceTicket]);
 
   useEffect(() => {
     if (!requestedTicketId || autoOpenedTicket.current === requestedTicketId) return;
@@ -77,7 +77,7 @@ export default function SupportTickets() {
     if (!ticket) return;
     autoOpenedTicket.current = requestedTicketId;
     void openTicket(ticket);
-  }, [tickets, requestedTicketId]);
+  }, [tickets, requestedTicketId, openTicket]);
 
   const sendReply = async (event: React.FormEvent) => {
     event.preventDefault();

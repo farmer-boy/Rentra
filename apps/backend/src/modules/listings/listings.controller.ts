@@ -34,7 +34,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../properties/guards/optional-jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/types/jwt-payload';
-import { UploadService } from './upload.service';
+import { UploadService, type ImageUploadFile } from './upload.service';
 
 @ApiTags('listings')
 @Controller('listings')
@@ -73,7 +73,8 @@ export class ListingsController {
 
   @Get('featured')
   @ApiOperation({
-    summary: 'Get a limited public preview of featured listings for the home page',
+    summary:
+      'Get a limited public preview of featured listings for the home page',
   })
   async getFeaturedListings() {
     return { data: await this.listingsService.findFeatured() };
@@ -85,6 +86,17 @@ export class ListingsController {
   })
   async estimateRent(@Query() query: RentEstimateDto) {
     return this.listingsService.estimateRent(query);
+  }
+
+  @Get('area-insights')
+  @ApiOperation({
+    summary: 'Rent ranges and amenities from public Rentra listings',
+  })
+  async areaInsights(
+    @Query('city') city: string,
+    @Query('area') area?: string,
+  ) {
+    return this.listingsService.areaInsights(city ?? '', area);
   }
 
   @Get('landlord/my-listings')
@@ -118,7 +130,11 @@ export class ListingsController {
     @Param('id') id: string,
     @CurrentUser() user?: JwtPayload,
   ) {
-    const listing = await this.listingsService.findPublicById(id, user?.sub, user?.roles);
+    const listing = await this.listingsService.findPublicById(
+      id,
+      user?.sub,
+      user?.roles,
+    );
     return {
       message: 'Listing details',
       data: listing,
@@ -252,7 +268,7 @@ export class ListingsController {
   async uploadImage(
     @Param('id') id: string,
     @CurrentUser() user: JwtPayload,
-    @UploadedFile() file: any,
+    @UploadedFile() file: ImageUploadFile,
     @Body('altText') altText?: string,
     @Body('sortOrder') sortOrder?: string,
   ) {

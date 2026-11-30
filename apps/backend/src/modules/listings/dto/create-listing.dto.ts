@@ -3,6 +3,7 @@ import {
   IsNumber,
   IsEnum,
   IsOptional,
+  IsBoolean,
   IsArray,
   IsUrl,
   Min,
@@ -30,7 +31,10 @@ export class CreateListingDto {
   @MaxLength(5000)
   description: string;
 
-  @ApiProperty({ required: false, description: 'House rules and rental conditions.' })
+  @ApiProperty({
+    required: false,
+    description: 'House rules and rental conditions.',
+  })
   @IsOptional()
   @IsString()
   rules?: string;
@@ -60,7 +64,11 @@ export class CreateListingDto {
   @IsString()
   area: string;
 
-  @ApiProperty({ example: 'Block H', required: false, description: 'Block or sector within the selected area.' })
+  @ApiProperty({
+    example: 'Block H',
+    required: false,
+    description: 'Block or sector within the selected area.',
+  })
   @IsOptional()
   @IsString()
   blockSector?: string;
@@ -74,6 +82,23 @@ export class CreateListingDto {
   @IsNumber()
   @Min(0)
   deposit: number;
+
+  @ApiProperty({
+    required: false,
+    description: 'Estimated monthly utilities in PKR.',
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  estimatedUtilities?: number;
+
+  @ApiProperty({
+    required: false,
+    description: 'Whether utilities are included in rent.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  utilitiesIncluded?: boolean;
 
   @ApiProperty({ enum: RentalDuration, default: RentalDuration.MONTHLY })
   @IsOptional()
@@ -109,13 +134,21 @@ export class CreateListingDto {
   @Min(0)
   bathrooms: number;
 
-  @ApiProperty({ example: 1, default: 1, description: 'Number of rentable units in this property.' })
+  @ApiProperty({
+    example: 1,
+    default: 1,
+    description: 'Number of rentable units in this property.',
+  })
   @IsOptional()
   @IsNumber()
   @Min(1)
   unitCount?: number;
 
-  @ApiProperty({ example: 3, default: 0, description: 'Total rooms available across the property or unit.' })
+  @ApiProperty({
+    example: 3,
+    default: 0,
+    description: 'Total rooms available across the property or unit.',
+  })
   @IsOptional()
   @IsNumber()
   @Min(0)
@@ -136,13 +169,21 @@ export class CreateListingDto {
   @IsString()
   imageUrl?: string;
 
-  @ApiProperty({ type: [String], required: false, description: 'Additional property image URLs.' })
+  @ApiProperty({
+    type: [String],
+    required: false,
+    description: 'Additional property image URLs.',
+  })
   @IsOptional()
   @IsArray()
   @IsUrl({}, { each: true })
   imageUrls?: string[];
 
-  @ApiProperty({ type: [String], required: false, description: 'Amenity names for this property.' })
+  @ApiProperty({
+    type: [String],
+    required: false,
+    description: 'Amenity names for this property.',
+  })
   @IsOptional()
   @IsArray()
   @IsString({ each: true })

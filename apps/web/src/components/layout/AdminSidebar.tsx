@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useContactMessages } from '../../hooks/useContactMessages';
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import {
   LayoutDashboard,
   FileText,
@@ -28,6 +28,7 @@ import {
   ChevronLeft,
   Settings2,
   LifeBuoy,
+  Sparkles,
 } from 'lucide-react';
 
 interface SidebarItemBase {
@@ -127,7 +128,7 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
     }
   }, [menuOpen]);
 
-  const sections: SidebarItem[] = [
+  const sections: SidebarItem[] = useMemo(() => [
     { label: 'Dashboard', path: '/admin', icon: <LayoutDashboard size={20} /> },
     {
       label: 'Properties',
@@ -180,16 +181,17 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { label: 'Reviews', path: '/admin/reviews', icon: <Star size={18} /> },
     { label: 'Audit log', path: '/admin/audit', icon: <ScrollText size={18} /> },
     { label: 'Analytics', path: '/admin/analytics', icon: <BarChart3 size={18} /> },
+    { label: 'AI review tools', path: '/admin/ai', icon: <Sparkles size={18} /> },
     { label: 'Profile', path: '/admin/profile', icon: <User size={18} /> },
-  ];
+  ], [unreadCount]);
 
   useEffect(() => {
     sections.forEach((item) => {
-      if ('children' in item && item.children.some((child) => isActive(child.path))) {
+      if ('children' in item && item.children.some((child) => child.path === location.pathname)) {
         setOpenGroups((current) => current[item.label] ? current : { ...current, [item.label]: true });
       }
     });
-  }, [location.pathname]);
+  }, [location.pathname, sections]);
 
   const renderItems = (items: SidebarItem[]): React.ReactNode => items.map((item) => {
     const hasChildren = 'children' in item;

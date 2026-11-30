@@ -1,11 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  BookingStatus,
-  PaymentStatus,
-  ReportStatus,
-  ReportTargetType,
-} from '@prisma/client';
+import { BookingStatus } from '@prisma/client';
 import { PrismaService } from '../src/common/prisma/prisma.service';
 import { TrustScoreService } from '../src/modules/trust-score/trust-score.service';
 

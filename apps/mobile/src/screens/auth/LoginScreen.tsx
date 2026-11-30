@@ -14,7 +14,7 @@ import {
 import { CustomTextInput } from '../../components/CustomTextInput';
 import { CustomButton } from '../../components/CustomButton';
 import { authAPI } from '../../api/auth';
-import { useAuthStore } from '../../store/authStore';
+import { rentraTheme as theme } from '../../theme';
 
 interface LoginScreenProps {
   navigation: any;
@@ -27,7 +27,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
-  const { login } = useAuthStore();
 
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
@@ -59,33 +58,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
         email: form.email,
         password: form.password,
       });
-
-      await login(response.user, response.accessToken);
-
-      // Navigate based on role
-      if (response.user.role === 'ADMIN') {
-        navigation.reset({
-          index: 0,
-          routes: [{ name: 'AdminStack' }],
-        });
-      } else if (response.user.role === 'LANDLORD') {
-        navigation.reset({
-          index: 0,
-          routes: [{ name: 'LandlordStack' }],
-        });
-      } else {
-        navigation.reset({
-          index: 0,
-          routes: [{ name: 'TenantStack' }],
-        });
-      }
+      navigation.navigate('VerifyCode', { email: response.email, mode: 'login' });
     } catch (error: any) {
       const errorMessage =
         error.response?.data?.message ||
         error.message ||
         'Login failed. Please try again.';
-      Alert.alert('Login Error', errorMessage);
-      console.error('Login error:', error);
+      Alert.alert('Could not sign in', errorMessage);
     } finally {
       setLoading(false);
     }
@@ -93,7 +72,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#fff" />
+      <StatusBar barStyle="dark-content" backgroundColor={theme.colors.background} />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -143,7 +122,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
             editable={!loading}
           />
 
-          <TouchableOpacity style={styles.forgotPassword}>
+          <TouchableOpacity style={styles.forgotPassword} onPress={() => navigation.navigate('PasswordRecovery')}>
             <Text style={styles.forgotPasswordText}>Forgot password?</Text>
           </TouchableOpacity>
 
@@ -165,6 +144,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
             <Text style={styles.footerLink}>Sign up here</Text>
           </TouchableOpacity>
         </View>
+        <TouchableOpacity onPress={() => navigation.navigate('BrowseListings')} style={styles.browseLink}>
+          <Text style={styles.footerLink}>Explore homes without an account</Text>
+        </TouchableOpacity>
       </ScrollView>
     </View>
   );
@@ -173,7 +155,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: theme.colors.background,
   },
   scrollContent: {
     flexGrow: 1,
@@ -189,10 +171,10 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 20,
-    backgroundColor: '#667eea',
+    backgroundColor: theme.colors.primary,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#667eea',
+    shadowColor: theme.colors.primary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
@@ -206,12 +188,12 @@ const styles = StyleSheet.create({
   appName: {
     fontSize: 28,
     fontWeight: 'bold',
-    color: '#1a1a2e',
+    color: theme.colors.text,
     marginTop: 16,
   },
   tagline: {
     fontSize: 14,
-    color: '#666',
+    color: theme.colors.textMuted,
     marginTop: 4,
   },
   header: {
@@ -220,12 +202,12 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 28,
     fontWeight: 'bold',
-    color: '#1a1a2e',
+    color: theme.colors.text,
     marginBottom: 12,
   },
   subtitle: {
     fontSize: 14,
-    color: '#666',
+    color: theme.colors.textMuted,
     lineHeight: 20,
   },
   form: {
@@ -237,7 +219,7 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   forgotPasswordText: {
-    color: '#667eea',
+    color: theme.colors.primary,
     fontSize: 14,
     fontWeight: '500',
   },
@@ -250,12 +232,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   footerText: {
-    color: '#666',
+    color: theme.colors.textMuted,
     fontSize: 14,
   },
   footerLink: {
-    color: '#667eea',
+    color: theme.colors.primary,
     fontSize: 14,
     fontWeight: '600',
   },
+  browseLink: { alignSelf: 'center', marginBottom: 24, padding: 10 },
 });

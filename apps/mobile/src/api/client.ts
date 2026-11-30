@@ -1,98 +1,68 @@
-import axios, { AxiosInstance } from 'axios';
+import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { Platform } from 'react-native';
+import { tokenStore } from './tokenStore';
 
-const defaultApiUrl = Platform.OS === 'android'
+const emulatorApiUrl = Platform.OS === 'android'
   ? 'http://10.0.2.2:3000/api'
   : 'http://localhost:3000/api';
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || defaultApiUrl;
+export const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || emulatorApiUrl;
 
-let SecureStore: any = null;
-if (Platform.OS !== 'web') {
-  try {
-    SecureStore = require('expo-secure-store');
-  } catch (e) {
-    console.warn('SecureStore not available');
-  }
-}
+type RetryConfig = InternalAxiosRequestConfig & { _rentraRetried?: boolean };
+let onSessionExpired: (() => void) | undefined;
+let refreshInFlight: Promise<string | null> | null = null;
 
-const getToken = async (): Promise<string | null> => {
-  try {
-    if (Platform.OS === 'web') {
-      return localStorage.getItem('accessToken');
-    }
-    return SecureStore ? await SecureStore.getItemAsync('accessToken') : null;
-  } catch (error) {
-    console.error('Error getting token:', error);
-    return null;
-  }
+export const setSessionExpiredHandler = (handler?: () => void) => {
+  onSessionExpired = handler;
 };
 
-const removeToken = async (): Promise<void> => {
-  try {
-    if (Platform.OS === 'web') {
-      localStorage.removeItem('accessToken');
-      localStorage.removeItem('user');
-    } else if (SecureStore) {
-      await SecureStore.deleteItemAsync('accessToken');
-      await SecureStore.deleteItemAsync('user');
+export const api = axios.create({
+  baseURL: API_BASE_URL,
+  timeout: 20_000,
+  headers: { 'Content-Type': 'application/json' },
+});
+
+api.interceptors.request.use(async (config) => {
+  const accessToken = await tokenStore.get('accessToken');
+  if (accessToken) config.headers.Authorization = `Bearer ${accessToken}`;
+  return config;
+});
+
+api.interceptors.response.use(
+  (response) => response,
+  async (error: AxiosError) => {
+    const config = error.config as RetryConfig | undefined;
+    const url = config?.url ?? '';
+    const isAuthRequest = /\/auth\/(login|register|register\/verify|login\/verify|refresh|forgot-password|reset-password)/.test(url);
+    if (error.response?.status !== 401 || !config || config._rentraRetried || isAuthRequest) {
+      return Promise.reject(error);
     }
-  } catch (error) {
-    console.error('Error removing token:', error);
-  }
-};
 
-class ApiClient {
-  private axiosInstance: AxiosInstance;
-
-  constructor() {
-    this.axiosInstance = axios.create({
-      baseURL: API_BASE_URL,
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    });
-
-    // Request interceptor to add token
-    this.axiosInstance.interceptors.request.use(
-      async (config) => {
-        try {
-          const token = await getToken();
-          if (token) {
-            config.headers.Authorization = `Bearer ${token}`;
-          }
-        } catch (error) {
-          console.error('Error getting token:', error);
-        }
-        return config;
-      },
-      (error) => Promise.reject(error)
-    );
-
-    // Response interceptor for error handling
-    this.axiosInstance.interceptors.response.use(
-      (response) => response,
-      async (error) => {
-        if (error.response?.status === 401) {
-          // Handle unauthorized access
-          await removeToken();
-        }
-        return Promise.reject(error);
+    config._rentraRetried = true;
+    try {
+      if (!refreshInFlight) {
+        refreshInFlight = (async () => {
+          const refreshToken = await tokenStore.get('refreshToken');
+          if (!refreshToken) return null;
+          const response = await axios.post<{ accessToken: string; refreshToken: string }>(
+            `${API_BASE_URL}/auth/refresh`,
+            { refreshToken },
+            { timeout: 20_000 },
+          );
+          await tokenStore.set('accessToken', response.data.accessToken);
+          await tokenStore.set('refreshToken', response.data.refreshToken);
+          return response.data.accessToken;
+        })().finally(() => { refreshInFlight = null; });
       }
-    );
-  }
+      const nextToken = await refreshInFlight;
+      if (!nextToken) throw new Error('No refresh token');
+      config.headers.Authorization = `Bearer ${nextToken}`;
+      return await api.request(config);
+    } catch (refreshError) {
+      await tokenStore.clear();
+      onSessionExpired?.();
+      return Promise.reject(refreshError);
+    }
+  },
+);
 
-  getInstance(): AxiosInstance {
-    return this.axiosInstance;
-  }
-
-  setToken(token: string) {
-    this.axiosInstance.defaults.headers.common.Authorization = `Bearer ${token}`;
-  }
-
-  clearToken() {
-    delete this.axiosInstance.defaults.headers.common.Authorization;
-  }
-}
-
-export const apiClient = new ApiClient();
-export const api = apiClient.getInstance();
+export default api;

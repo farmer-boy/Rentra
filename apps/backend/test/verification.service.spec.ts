@@ -178,7 +178,12 @@ test('revoking identity verification invalidates approved property badges and re
       },
       $transaction: async (callback: (transaction: any) => Promise<unknown>) =>
         callback({
-          verificationSubmission: { updateMany: async () => ({ count: 1 }) },
+          user: { findUnique: async () => null },
+          landlordProfile: { findUnique: async () => null },
+          verificationSubmission: {
+            updateMany: async () => ({ count: 1 }),
+            findFirst: async () => null,
+          },
           property: {
             findMany: async () => [{ id: 'property-1' }],
             updateMany: async () => {
@@ -215,6 +220,7 @@ test('listing responses derive the Rentra badge only from approved property veri
       } as any,
       {} as LocationsService,
       { record: async () => undefined } as any,
+      { estimateForListing: async () => null } as any,
     );
 
   assert.equal(

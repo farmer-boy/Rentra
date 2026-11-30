@@ -57,10 +57,17 @@ interface ReceivedReview {
   honesty?: number | null;
   maintenance?: number | null;
   responseTime?: number | null;
+  responsiveness?: number | null;
+  propertyAccuracy?: number | null;
+  accuracy?: number | null;
+  agreementFairness?: number | null;
+  privacy?: number | null;
   rentPayment?: number | null;
   propertyCare?: number | null;
   cleanliness?: number | null;
   agreementCompliance?: number | null;
+  ruleFollowing?: number | null;
+  moveOut?: number | null;
 }
 
 interface PropertyReview extends Review {
@@ -75,10 +82,16 @@ const reviewCategoryLabels: Record<string, string> = {
   honesty: 'Honesty & Transparency',
   maintenance: 'Maintenance & Support',
   responseTime: 'Response Time',
+  responsiveness: 'Responsiveness',
+  propertyAccuracy: 'Property accuracy',
+  agreementFairness: 'Agreement fairness',
+  privacy: 'Privacy',
   rentPayment: 'Rent Payment Punctuality',
   propertyCare: 'Property Care',
   cleanliness: 'Cleanliness',
   agreementCompliance: 'Rules & Agreement Compliance',
+  ruleFollowing: 'Rule following',
+  moveOut: 'Move-out',
 };
 
 export default function ReviewsAndRatings() {
@@ -422,17 +435,17 @@ export default function ReviewsAndRatings() {
                           ['Behaviour', review.behaviour],
                           ['Rent payment', review.rentPayment],
                           ['Property care', review.propertyCare],
-                          ['Cleanliness', review.cleanliness],
                           ['Communication', review.communication],
-                          ['Agreement compliance', review.agreementCompliance],
+                          ['Rule following', review.ruleFollowing ?? review.agreementCompliance],
+                          ['Move-out', review.moveOut ?? review.cleanliness],
                         ]
                       : [
                           ['Behaviour', review.behaviour],
-                          ['Communication', review.communication],
-                          ['Property condition', review.propertyCondition],
-                          ['Honesty', review.honesty],
+                          ['Responsiveness', review.responsiveness ?? review.responseTime],
                           ['Maintenance', review.maintenance],
-                          ['Response time', review.responseTime],
+                          ['Property accuracy', review.propertyAccuracy ?? review.accuracy],
+                          ['Agreement fairness', review.agreementFairness],
+                          ['Privacy', review.privacy],
                         ];
                   return (
                     <article

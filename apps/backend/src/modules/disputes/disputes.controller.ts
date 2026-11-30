@@ -23,18 +23,12 @@ export class DisputesController {
   constructor(private readonly disputesService: DisputesService) {}
 
   @Post()
-  create(
-    @CurrentUser() user: JwtPayload,
-    @Body() dto: CreateDisputeDto,
-  ) {
+  create(@CurrentUser() user: JwtPayload, @Body() dto: CreateDisputeDto) {
     return this.disputesService.create(user.sub, dto);
   }
 
   @Get('my')
-  getMine(
-    @CurrentUser() user: JwtPayload,
-    @Query() query: DisputeQueryDto,
-  ) {
+  getMine(@CurrentUser() user: JwtPayload, @Query() query: DisputeQueryDto) {
     return this.disputesService.getMine(user.sub, query);
   }
 

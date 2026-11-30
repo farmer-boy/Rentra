@@ -8,14 +8,17 @@ import {
   NotificationType,
   Prisma,
   Role,
-  SupportTicketCategory,
   SupportTicketStatus,
 } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { CreateSupportTicketDto } from './dto/create-support-ticket.dto';
 
-const ACTIVE_STATUSES = [SupportTicketStatus.NEW, SupportTicketStatus.OPEN, SupportTicketStatus.PENDING];
+const ACTIVE_STATUSES = [
+  SupportTicketStatus.NEW,
+  SupportTicketStatus.OPEN,
+  SupportTicketStatus.PENDING,
+];
 const MAX_OPEN_TICKETS = 3;
 const MAX_TICKETS_PER_DAY = 3;
 
@@ -40,14 +43,21 @@ export class SupportService {
         where: { userId, status: { in: ACTIVE_STATUSES } },
       }),
       this.prisma.supportTicket.count({
-        where: { userId, createdAt: { gte: new Date(now.getTime() - 24 * 60 * 60 * 1000) } },
+        where: {
+          userId,
+          createdAt: { gte: new Date(now.getTime() - 24 * 60 * 60 * 1000) },
+        },
       }),
     ]);
     if (activeCount >= MAX_OPEN_TICKETS) {
-      throw new BadRequestException('You can have up to 3 open support tickets at a time.');
+      throw new BadRequestException(
+        'You can have up to 3 open support tickets at a time.',
+      );
     }
     if (recentCount >= MAX_TICKETS_PER_DAY) {
-      throw new BadRequestException('You have reached the limit of 3 support tickets in 24 hours.');
+      throw new BadRequestException(
+        'You have reached the limit of 3 support tickets in 24 hours.',
+      );
     }
 
     const ticket = await this.prisma.$transaction(async (transaction) => {
@@ -93,7 +103,12 @@ export class SupportService {
   }
 
   listAllTickets(status?: string) {
-    if (status && !Object.values(SupportTicketStatus).includes(status as SupportTicketStatus)) {
+    if (
+      status &&
+      !Object.values(SupportTicketStatus).includes(
+        status as SupportTicketStatus,
+      )
+    ) {
       throw new BadRequestException('Invalid support ticket status');
     }
     return this.prisma.supportTicket.findMany({
@@ -111,7 +126,9 @@ export class SupportService {
     });
     if (!ticket) throw new NotFoundException('Support ticket not found');
     if (!isAdmin && ticket.userId !== userId) {
-      throw new ForbiddenException('You can only view your own support tickets');
+      throw new ForbiddenException(
+        'You can only view your own support tickets',
+      );
     }
     if (isAdmin && ticket.status === SupportTicketStatus.NEW) {
       return this.prisma.$transaction(async (transaction) => {
@@ -146,7 +163,12 @@ export class SupportService {
     return ticket;
   }
 
-  async reply(ticketId: string, userId: string, isAdmin: boolean, body: string) {
+  async reply(
+    ticketId: string,
+    userId: string,
+    isAdmin: boolean,
+    body: string,
+  ) {
     const ticket = await this.prisma.supportTicket.findUnique({
       where: { id: ticketId },
       include: {
@@ -160,7 +182,9 @@ export class SupportService {
     });
     if (!ticket) throw new NotFoundException('Support ticket not found');
     if (!isAdmin && ticket.userId !== userId) {
-      throw new ForbiddenException('You can only reply to your own support tickets');
+      throw new ForbiddenException(
+        'You can only reply to your own support tickets',
+      );
     }
     if (!isAdmin) {
       const user = await this.prisma.user.findUnique({
@@ -169,8 +193,10 @@ export class SupportService {
       });
       this.assertSupportAvailable(user?.supportBlockedUntil ?? null);
       const lastMessage = ticket.messages[0];
-      const canReply = ticket.status === SupportTicketStatus.PENDING ||
-        (ticket.status === SupportTicketStatus.RESOLVED && lastMessage?.senderId !== userId);
+      const canReply =
+        ticket.status === SupportTicketStatus.PENDING ||
+        (ticket.status === SupportTicketStatus.RESOLVED &&
+          lastMessage?.senderId !== userId);
       if (!canReply) {
         throw new BadRequestException(
           'Please wait for Rentra Support to reply before sending another message on this ticket.',
@@ -193,7 +219,9 @@ export class SupportService {
       const updated = await transaction.supportTicket.update({
         where: { id: ticketId },
         data: {
-          status: isAdmin ? SupportTicketStatus.PENDING : SupportTicketStatus.OPEN,
+          status: isAdmin
+            ? SupportTicketStatus.PENDING
+            : SupportTicketStatus.OPEN,
           messages: { create: { senderId: userId, body: body.trim() } },
         },
         include: this.ticketInclude(),
@@ -220,7 +248,11 @@ export class SupportService {
     });
   }
 
-  async updateStatus(ticketId: string, adminId: string, status: SupportTicketStatus) {
+  async updateStatus(
+    ticketId: string,
+    adminId: string,
+    status: SupportTicketStatus,
+  ) {
     const ticket = await this.prisma.supportTicket.findUnique({
       where: { id: ticketId },
       select: { id: true, userId: true, subject: true, status: true },
@@ -292,7 +324,12 @@ export class SupportService {
     });
   }
 
-  async restrictUser(userId: string, adminId: string, reason: string, durationDays: number) {
+  async restrictUser(
+    userId: string,
+    adminId: string,
+    reason: string,
+    durationDays: number,
+  ) {
     const until = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000);
     return this.prisma.$transaction(async (transaction) => {
       const user = await transaction.user.findUnique({
@@ -300,7 +337,10 @@ export class SupportService {
         select: { id: true, supportBlockedUntil: true },
       });
       if (!user) throw new NotFoundException('User not found');
-      await transaction.user.update({ where: { id: userId }, data: { supportBlockedUntil: until } });
+      await transaction.user.update({
+        where: { id: userId },
+        data: { supportBlockedUntil: until },
+      });
       await transaction.notification.create({
         data: {
           userId,
@@ -332,7 +372,10 @@ export class SupportService {
         select: { id: true, supportBlockedUntil: true },
       });
       if (!user) throw new NotFoundException('User not found');
-      await transaction.user.update({ where: { id: userId }, data: { supportBlockedUntil: null } });
+      await transaction.user.update({
+        where: { id: userId },
+        data: { supportBlockedUntil: null },
+      });
       await transaction.notification.create({
         data: {
           userId,
@@ -358,7 +401,9 @@ export class SupportService {
 
   private assertSupportAvailable(blockedUntil: Date | null) {
     if (blockedUntil && blockedUntil > new Date()) {
-      throw new ForbiddenException(`Support access is restricted until ${blockedUntil.toISOString()}`);
+      throw new ForbiddenException(
+        `Support access is restricted until ${blockedUntil.toISOString()}`,
+      );
     }
   }
 
@@ -384,10 +429,20 @@ export class SupportService {
 
   private ticketInclude() {
     return {
-      user: { select: { id: true, fullName: true, email: true, supportBlockedUntil: true, supportWarningCount: true } },
+      user: {
+        select: {
+          id: true,
+          fullName: true,
+          email: true,
+          supportBlockedUntil: true,
+          supportWarningCount: true,
+        },
+      },
       messages: {
         orderBy: { createdAt: 'asc' as const },
-        include: { sender: { select: { id: true, fullName: true, roles: true } } },
+        include: {
+          sender: { select: { id: true, fullName: true, roles: true } },
+        },
       },
     };
   }

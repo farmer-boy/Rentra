@@ -1,100 +1,52 @@
 import { create } from 'zustand';
-import { Platform } from 'react-native';
-import type { User, AuthState } from '../types';
-
-let SecureStore: any = null;
-
-// Only import SecureStore on native platforms
-if (Platform.OS !== 'web') {
-  try {
-    SecureStore = require('expo-secure-store');
-  } catch (e) {
-    console.warn('SecureStore not available');
-  }
-}
+import type { User, AuthState, Role } from '../types';
+import { authAPI } from '../api/auth';
+import { setSessionExpiredHandler } from '../api/client';
+import { tokenStore } from '../api/tokenStore';
 
 interface AuthStoreState extends AuthState {
   isLoading: boolean;
   initializeAuth: () => Promise<void>;
+  clearSession: () => Promise<void>;
+  activeWorkspace: Role | null;
+  setActiveWorkspace: (role: Role) => void;
 }
-
-const getItem = async (key: string): Promise<string | null> => {
-  try {
-    if (Platform.OS === 'web') {
-      return localStorage.getItem(key);
-    }
-    return SecureStore ? await SecureStore.getItemAsync(key) : null;
-  } catch (error) {
-    console.error(`Error getting ${key}:`, error);
-    return null;
-  }
-};
-
-const setItem = async (key: string, value: string): Promise<void> => {
-  try {
-    if (Platform.OS === 'web') {
-      localStorage.setItem(key, value);
-    } else if (SecureStore) {
-      await SecureStore.setItemAsync(key, value);
-    }
-  } catch (error) {
-    console.error(`Error setting ${key}:`, error);
-  }
-};
-
-const removeItem = async (key: string): Promise<void> => {
-  try {
-    if (Platform.OS === 'web') {
-      localStorage.removeItem(key);
-    } else if (SecureStore) {
-      await SecureStore.deleteItemAsync(key);
-    }
-  } catch (error) {
-    console.error(`Error removing ${key}:`, error);
-  }
-};
 
 export const useAuthStore = create<AuthStoreState>((set) => ({
   user: null,
   token: null,
   isAuthenticated: false,
   isLoading: true,
+  activeWorkspace: null,
+  setActiveWorkspace: (role) => set({ activeWorkspace: role }),
 
   initializeAuth: async () => {
     try {
-      const token = await getItem('accessToken');
-      const userStr = await getItem('user');
-      
-      if (token && userStr) {
-        try {
-          const user = JSON.parse(userStr);
-          set({
-            user,
-            token,
-            isAuthenticated: true,
-            isLoading: false,
-          });
-        } catch (parseError) {
-          console.error('Error parsing user:', parseError);
-          set({ isLoading: false });
-        }
-      } else {
+      const token = await tokenStore.get('accessToken');
+      const refreshToken = await tokenStore.get('refreshToken');
+      if (!token && !refreshToken) {
         set({ isLoading: false });
+        return;
       }
+      const user = await authAPI.getMe();
+      const currentToken = await tokenStore.get('accessToken');
+      set({ user, token: currentToken, isAuthenticated: true, isLoading: false, activeWorkspace: user.role });
     } catch (error) {
-      console.error('Error initializing auth:', error);
-      set({ isLoading: false });
+      await tokenStore.clear();
+      set({ user: null, token: null, isAuthenticated: false, isLoading: false, activeWorkspace: null });
     }
   },
 
-  login: async (user: User, token: string) => {
+  login: async (user: User, token: string, refreshToken?: string) => {
     try {
-      await setItem('accessToken', token);
-      await setItem('user', JSON.stringify(user));
+      await tokenStore.set('accessToken', token);
+      if (refreshToken) await tokenStore.set('refreshToken', refreshToken);
+      await tokenStore.set('user', JSON.stringify(user));
       set({
         user,
         token,
         isAuthenticated: true,
+        activeWorkspace: user.role,
       });
     } catch (error) {
       console.error('Error logging in:', error);
@@ -104,16 +56,23 @@ export const useAuthStore = create<AuthStoreState>((set) => ({
 
   logout: async () => {
     try {
-      await removeItem('accessToken');
-      await removeItem('user');
+      await authAPI.logout();
+    } finally {
       set({
         user: null,
         token: null,
         isAuthenticated: false,
+        activeWorkspace: null,
       });
-    } catch (error) {
-      console.error('Error logging out:', error);
-      throw error;
     }
   },
+
+  clearSession: async () => {
+    await tokenStore.clear();
+    set({ user: null, token: null, isAuthenticated: false, activeWorkspace: null });
+  },
 }));
+
+setSessionExpiredHandler(() => {
+  void useAuthStore.getState().clearSession();
+});
