@@ -89,7 +89,7 @@ async function bootstrap() {
   SwaggerModule.setup('api/docs', app, document);
 
   const port = process.env.PORT || 3000;
-  await app.listen(port);
+  await app.listen(port, '0.0.0.0');
 
   console.log(`
     Rentra Backend is running!
@@ -98,4 +98,7 @@ async function bootstrap() {
   `);
 }
 
-void bootstrap();
+void bootstrap().catch((error: unknown) => {
+  console.error('Rentra backend failed to start:', error);
+  process.exit(1);
+});

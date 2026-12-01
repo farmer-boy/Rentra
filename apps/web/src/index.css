@@ -125,67 +125,68 @@ textarea {
   }
 }
 
-/* Admin navigation follows the navy workspace treatment used by the admin dashboard. */
+/* Admin, landlord and tenant navigation share Rentra's forest and gold palette. */
 .admin-sidebar-shell {
-  color: #e7edf8;
-  background-color: #101d3b;
-  border-color: #243354;
+  color: rgb(var(--rentra-text));
+  background-color: rgb(var(--rentra-admin-sidebar-bg));
+  border-color: rgb(var(--rentra-admin-sidebar-border));
 }
 
 .admin-sidebar-item {
-  color: #b7c3da;
+  color: rgb(var(--rentra-text-muted));
   background-color: transparent;
 }
 
 .admin-sidebar-item > span:first-child {
-  color: #94a9d0;
+  color: rgb(var(--rentra-admin-sidebar-active));
 }
 
 .admin-sidebar-item:hover {
-  color: #fff;
-  background-color: #1b2b50;
+  color: rgb(var(--rentra-text));
+  background-color: rgb(var(--rentra-admin-sidebar-hover));
 }
 
 .admin-sidebar-item-parent-active {
-  color: #fff;
-  background-color: #24385f;
+  color: rgb(var(--rentra-text));
+  background-color: rgb(var(--rentra-admin-sidebar-soft));
 }
 
 .admin-sidebar-item-parent-active:hover {
-  color: #fff;
-  background-color: #2b426f;
+  color: rgb(var(--rentra-text));
+  background-color: rgb(var(--rentra-admin-sidebar-hover));
 }
 
 .admin-sidebar-item-current,
 .admin-sidebar-item-current:hover {
-  color: #fff;
-  background-color: #315cc5;
+  color: rgb(var(--rentra-admin-sidebar-active-foreground));
+  background-color: rgb(var(--rentra-admin-sidebar-active));
 }
 
 .admin-sidebar-item-current > span:first-child {
-  color: #fff;
+  color: rgb(var(--rentra-admin-sidebar-active-foreground));
 }
 
 .admin-sidebar-item-current:hover {
-  background-color: #3b68d6;
+  background-color: rgb(var(--rentra-admin-sidebar-active-hover));
 }
 
 .admin-sidebar-submenu-rail {
-  border-color: #2b3b5d;
+  border-color: rgb(var(--rentra-admin-sidebar-border));
 }
 
 .admin-sidebar-control:hover {
-  color: #fff;
-  background-color: #1b2b50;
+  color: rgb(var(--rentra-text));
+  background-color: rgb(var(--rentra-admin-sidebar-hover));
 }
 
 .workspace-sidebar-shell {
+  color: rgb(var(--rentra-text));
   background-color: rgb(var(--rentra-admin-sidebar-bg));
   border-color: rgb(var(--rentra-admin-sidebar-border));
 }
 
 .workspace-sidebar-item {
-  color: var(--text2);
+  color: rgb(var(--rentra-text-muted));
   background-color: transparent;
 }
 
@@ -194,14 +195,18 @@ textarea {
 }
 
 .workspace-sidebar-item:hover {
-  color: rgb(var(--rentra-admin-sidebar-active));
+  color: rgb(var(--rentra-text));
   background-color: rgb(var(--rentra-admin-sidebar-hover));
 }
 
 .workspace-sidebar-item-parent-active,
 .workspace-sidebar-item-parent-active:hover {
-  color: rgb(var(--rentra-admin-sidebar-active));
+  color: rgb(var(--rentra-text));
   background-color: rgb(var(--rentra-admin-sidebar-soft));
+}
+
+.workspace-sidebar-item-parent-active:hover {
+  background-color: rgb(var(--rentra-admin-sidebar-hover));
 }
 
 .workspace-sidebar-item-current,
@@ -223,12 +228,12 @@ textarea {
 }
 
 .workspace-sidebar-control {
-  color: var(--text2);
+  color: rgb(var(--rentra-text-muted));
   background-color: transparent;
 }
 
 .workspace-sidebar-control:hover {
-  color: rgb(var(--rentra-admin-sidebar-active));
+  color: rgb(var(--rentra-text));
   background-color: rgb(var(--rentra-admin-sidebar-hover));
 }
 
