@@ -49,7 +49,14 @@ export class EmailDeliveryService {
       });
 
       if (!response.ok) {
-        this.logger.error(`Brevo email request failed with HTTP ${response.status}`);
+        const providerResponse = await response.text();
+        const safeProviderResponse = providerResponse
+          .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[email]')
+          .replaceAll(apiKey, '[redacted]')
+          .slice(0, 500);
+        this.logger.error(
+          `Brevo email request failed with HTTP ${response.status}: ${safeProviderResponse}`,
+        );
         throw new ServiceUnavailableException(
           'Email delivery failed. Check the Brevo API key and verified sender configuration.',
         );
