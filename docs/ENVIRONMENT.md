@@ -14,7 +14,9 @@ Never copy real `.env` values into documentation, screenshots, logs, or version 
 | `VITE_API_BASE_URL` / `VITE_API_URL` | Web API base override | Browser build-time values; never put server secrets here |
 | `GOOGLE_CLIENT_ID` | Backend Google sign-in client configuration | Optional; Google login fails if not configured |
 | `VITE_GOOGLE_CLIENT_ID` | Browser OAuth client ID | Optional; public client identifier, not a secret |
-| `GMAIL_USER`, `GMAIL_PASSWORD` | Email delivery | Optional integration; use an app password |
+| `BREVO_API_KEY` | Transactional email API authentication | Backend secret; keep it in Render environment variables, never in frontend configuration |
+| `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` | Verified sender identity for transactional email | Backend; verify the sender in Brevo before sending |
+| `ADMIN_EMAIL` | Recipient for contact-form notifications | Backend; optional |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER` | SMS delivery | Optional; credentials are server secrets |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Image upload service | Optional; secret stays backend-side |
 | `ML_SERVICE_URL` | Fair-rent model service URL | Optional; sample defaults to local port 8001 |
@@ -27,6 +29,7 @@ Payment variables appear in `.env.example`, but the code comments state provider
 
 1. Copy `.env.example` to an ignored `.env` file.
 2. Configure PostgreSQL URLs and JWT secret first.
+3. For registration codes, login codes, verification links, and password reset emails, configure the Brevo API key and a verified sender. The backend calls Brevo's HTTPS transactional email API, so it does not use Gmail SMTP ports.
 3. Add optional integration credentials only when the corresponding provider setup is complete.
 4. Configure web/mobile API URLs for the target environment.
 5. Confirm `.env` is ignored by Git; rotate any credential accidentally committed or shared.

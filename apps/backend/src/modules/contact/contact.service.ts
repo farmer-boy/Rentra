@@ -2,23 +2,14 @@ import { Injectable, BadRequestException } from '@nestjs/common';
 import { ContactMessageStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { CreateContactMessageDto } from './dto/create-contact.dto';
-import * as nodemailer from 'nodemailer';
+import { EmailDeliveryService } from '../../common/email-delivery.service';
 
 @Injectable()
 export class ContactService {
-  private transporter: nodemailer.Transporter | null;
-
-  constructor(private prisma: PrismaService) {
-    const user = process.env.GMAIL_USER?.trim();
-    const password = process.env.GMAIL_PASSWORD?.replace(/\s/g, '');
-    this.transporter =
-      user && password
-        ? nodemailer.createTransport({
-            service: 'gmail',
-            auth: { user, pass: password },
-          })
-        : null;
-  }
+  constructor(
+    private prisma: PrismaService,
+    private readonly emailDelivery: EmailDeliveryService,
+  ) {}
 
   async createMessage(dto: CreateContactMessageDto) {
     try {
@@ -75,52 +66,41 @@ export class ContactService {
   private async sendEmailToAdmin(
     message: Prisma.ContactMessageGetPayload<object>,
   ) {
-    const adminEmail =
-      process.env.ADMIN_EMAIL?.trim() || process.env.GMAIL_USER?.trim();
-    if (!this.transporter || !adminEmail) return;
+    const adminEmail = process.env.ADMIN_EMAIL?.trim();
+    if (!adminEmail) return;
+    const adminMessagesUrl = `${(process.env.FRONTEND_URL || '').replace(/\/+$/, '')}/admin/messages`;
 
-    const mailOptions = {
-      from: process.env.GMAIL_USER,
-      to: adminEmail,
-      subject: `New Contact Form Message from ${message.name}`,
-      html: `
-        <div style="font-family: Arial, sans-serif; padding: 20px; background-color: #f5f5f5;">
-          <div style="background-color: white; padding: 20px; border-radius: 8px; max-width: 600px; margin: 0 auto;">
-            <h2 style="color: #22c55e; margin-bottom: 20px;">📬 New Contact Message from Rentra</h2>
-            
-            <div style="background-color: #f9f9f9; padding: 15px; border-left: 4px solid #22c55e; margin-bottom: 20px;">
-              <p><strong>Name:</strong> ${this.escapeHtml(message.name)}</p>
-              <p><strong>Email:</strong> <a href="mailto:${this.escapeHtml(message.email)}">${this.escapeHtml(message.email)}</a></p>
-              <p><strong>Phone:</strong> <a href="tel:${this.escapeHtml(message.phone)}">${this.escapeHtml(message.phone)}</a></p>
-            </div>
-
-            <div style="background-color: #f9f9f9; padding: 15px; border-radius: 4px; margin-bottom: 20px;">
-              <h3 style="color: #333; margin-top: 0;">Message:</h3>
-              <p style="color: #555; line-height: 1.6;">${this.escapeHtml(message.message).replace(/\n/g, '<br>')}</p>
-            </div>
-
-            <div style="border-top: 1px solid #ddd; padding-top: 15px; color: #999; font-size: 12px;">
-              <p>Message ID: ${message.id}</p>
-              <p>Received at: ${new Date(message.createdAt).toLocaleString(
-                'en-US',
-                {
-                  year: 'numeric',
-                  month: 'long',
-                  day: 'numeric',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                  second: '2-digit',
-                  timeZone: 'Asia/Karachi',
-                },
-              )}</p>
-              <p><strong>Action:</strong> <a href="http://localhost:3000/admin/messages" style="color: #22c55e; text-decoration: none;">View all messages</a></p>
-            </div>
+    const html = `
+      <div style="font-family: Arial, sans-serif; padding: 20px; background-color: #f5f5f5;">
+        <div style="background-color: white; padding: 20px; border-radius: 8px; max-width: 600px; margin: 0 auto;">
+          <h2 style="color: #22c55e; margin-bottom: 20px;">📬 New Contact Message from Rentra</h2>
+          <div style="background-color: #f9f9f9; padding: 15px; border-left: 4px solid #22c55e; margin-bottom: 20px;">
+            <p><strong>Name:</strong> ${this.escapeHtml(message.name)}</p>
+            <p><strong>Email:</strong> <a href="mailto:${this.escapeHtml(message.email)}">${this.escapeHtml(message.email)}</a></p>
+            <p><strong>Phone:</strong> <a href="tel:${this.escapeHtml(message.phone)}">${this.escapeHtml(message.phone)}</a></p>
+          </div>
+          <div style="background-color: #f9f9f9; padding: 15px; border-radius: 4px; margin-bottom: 20px;">
+            <h3 style="color: #333; margin-top: 0;">Message:</h3>
+            <p style="color: #555; line-height: 1.6;">${this.escapeHtml(message.message).replace(/\n/g, '<br>')}</p>
+          </div>
+          <div style="border-top: 1px solid #ddd; padding-top: 15px; color: #999; font-size: 12px;">
+            <p>Message ID: ${message.id}</p>
+            <p>Received at: ${new Date(message.createdAt).toLocaleString('en-US', {
+              year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit',
+              minute: '2-digit', second: '2-digit', timeZone: 'Asia/Karachi',
+            })}</p>
+            <p><strong>Action:</strong> <a href="${adminMessagesUrl}" style="color: #22c55e; text-decoration: none;">View all messages</a></p>
           </div>
         </div>
-      `,
-    };
+      </div>
+    `;
 
-    await this.transporter.sendMail(mailOptions);
+    await this.emailDelivery.send({
+      to: adminEmail,
+      subject: `New Contact Form Message from ${message.name}`,
+      html,
+      replyTo: message.email,
+    });
   }
 
   private escapeHtml(value: string) {

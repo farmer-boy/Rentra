@@ -3,15 +3,16 @@ import {
   Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import * as nodemailer from 'nodemailer';
+import { EmailDeliveryService } from '../../common/email-delivery.service';
 
 @Injectable()
 export class EmailService {
   private readonly logger = new Logger(EmailService.name);
 
+  constructor(private readonly emailDelivery: EmailDeliveryService) {}
+
   async sendRegistrationCode(email: string, code: string) {
     await this.sendMail({
-      from: this.sender(),
       to: email,
       subject: 'Your Rentra verification code',
       html: `
@@ -25,7 +26,6 @@ export class EmailService {
 
   async sendLoginCode(email: string, code: string) {
     await this.sendMail({
-      from: this.sender(),
       to: email,
       subject: 'Your Rentra sign-in code',
       html: `
@@ -41,7 +41,6 @@ export class EmailService {
     const verificationUrl = `${this.frontendBaseUrl()}/verify-email?token=${encodeURIComponent(token)}`;
 
     await this.sendMail({
-      from: this.sender(),
       to: email,
       subject: 'Verify your Rentra account',
       html: `
@@ -56,7 +55,6 @@ export class EmailService {
     const resetUrl = `${this.frontendBaseUrl()}/reset-password?token=${encodeURIComponent(token)}`;
 
     await this.sendMail({
-      from: this.sender(),
       to: email,
       subject: 'Reset your Rentra password',
       html: `
@@ -67,46 +65,16 @@ export class EmailService {
     });
   }
 
-  private async sendMail(options: nodemailer.SendMailOptions) {
+  private async sendMail(options: { to: string; subject: string; html: string }) {
     try {
-      await this.transporter().sendMail(options);
+      await this.emailDelivery.send(options);
     } catch (error) {
       this.logger.error(
         'Email delivery failed',
         error instanceof Error ? error.message : undefined,
       );
-      throw new ServiceUnavailableException(
-        'Email delivery is unavailable. Check the configured email provider credentials and try again.',
-      );
+      throw error;
     }
-  }
-
-  private transporter() {
-    const user = process.env.GMAIL_USER;
-    const password = process.env.GMAIL_PASSWORD?.replace(/\s/g, '');
-    if (!user || !password) {
-      throw new ServiceUnavailableException(
-        'Email verification delivery is not configured',
-      );
-    }
-    return nodemailer.createTransport({
-      service: 'gmail',
-      auth: { user, pass: password },
-      dnsTimeout: 2500,
-      connectionTimeout: 4000,
-      greetingTimeout: 4000,
-      socketTimeout: 4000,
-    });
-  }
-
-  private sender() {
-    const user = process.env.GMAIL_USER;
-    if (!user) {
-      throw new ServiceUnavailableException(
-        'Email verification delivery is not configured',
-      );
-    }
-    return user;
   }
 
   private frontendBaseUrl() {

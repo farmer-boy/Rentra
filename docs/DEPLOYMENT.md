@@ -27,6 +27,8 @@ flowchart LR
 
 Production `DATABASE_URL`/`DIRECT_URL`, `JWT_SECRET`, `FRONTEND_URL`, and `API_PUBLIC_URL` must match the deployment. Configure email, SMS, Cloudinary, Google OAuth, ML, and local AI only if enabled and validated. Payment provider adapters are not available merely because example variables exist. Synthetic ML data must be replaced and validated before fair-rent guidance is used in real decisions.
 
+For account registration codes, login codes, email verification, and password resets, set `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, and optionally `BREVO_SENDER_NAME` on the backend service. The sender must be verified in Brevo. Rentra sends these messages through Brevo's HTTPS API, not Gmail SMTP. Set `ADMIN_EMAIL` if contact-form messages should also be emailed to an administrator.
+
 ## Troubleshooting
 
 - Missing Prisma table: inspect migration status and deploy reviewed migrations; do not reset production.

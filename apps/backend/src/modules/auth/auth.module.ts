@@ -8,6 +8,7 @@ import { JwtStrategy } from './strategies/jwt.strategy';
 import { EmailService } from './email.service';
 import { UsersModule } from '../users/users.module';
 import { TrustScoreModule } from '../trust-score/trust-score.module';
+import { EmailDeliveryService } from '../../common/email-delivery.service';
 
 @Module({
   imports: [
@@ -36,7 +37,7 @@ import { TrustScoreModule } from '../trust-score/trust-score.module';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy, EmailService],
+  providers: [AuthService, JwtStrategy, EmailService, EmailDeliveryService],
   exports: [AuthService, JwtModule],
 })
 export class AuthModule {}
