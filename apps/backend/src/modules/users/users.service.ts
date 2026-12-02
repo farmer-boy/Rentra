@@ -67,6 +67,32 @@ export class UsersService {
   }
 
   async getMyProfile(userId: string) {
+    const reviewWindowCutoff = new Date(Date.now() - 14 * 86400000);
+    const [maturedCancellationReview, maturedAgreementReview] = await Promise.all([
+      this.prisma.agreementTerminationReview.findFirst({
+        where: { targetUserId: userId, createdAt: { lte: reviewWindowCutoff } },
+        select: { id: true },
+      }),
+      this.prisma.review.findFirst({
+        where: {
+          agreementId: { not: null },
+          createdAt: { lte: reviewWindowCutoff },
+          OR: [
+            { reviewType: 'TENANT', tenantId: userId },
+            { reviewType: 'LANDLORD', landlordId: userId },
+          ],
+        },
+        select: { id: true },
+      }),
+    ]);
+    if (maturedCancellationReview || maturedAgreementReview) {
+      await this.trustScoreService.recalculateForUser(
+        userId,
+        TrustSource.REVIEW,
+        'Refreshed after a cancellation review became visible',
+      );
+    }
+
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: {

@@ -231,7 +231,9 @@ export default function BrowseListings() {
       ? 'Could not load properties.'
       : '';
   const mappedListings = listings.filter(
-    (listing) => typeof listing.latitude === 'number' && typeof listing.longitude === 'number',
+    (listing) => typeof listing.latitude === 'number' && typeof listing.longitude === 'number' &&
+      Number.isFinite(listing.latitude) && Number.isFinite(listing.longitude) &&
+      Math.abs(listing.latitude) <= 90 && Math.abs(listing.longitude) <= 180,
   );
   const hasSoftPreferences = Boolean(
     appliedFilters.bedrooms || appliedFilters.bathrooms || appliedFilters.gender || appliedFilters.availableFrom,

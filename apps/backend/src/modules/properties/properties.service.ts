@@ -1381,6 +1381,14 @@ export class PropertiesService {
     if ((latitude === undefined) !== (longitude === undefined)) {
       throw new BadRequestException('Provide both latitude and longitude');
     }
+    if (
+      latitude !== undefined &&
+      longitude !== undefined &&
+      (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+        latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180)
+    ) {
+      throw new BadRequestException('Latitude or longitude is outside valid map coordinates');
+    }
   }
 
   private hashViewIdentity(identity: string) {

@@ -19,6 +19,6 @@ export class CreateTerminationReviewDto {
   @Transform(({ value }) => trimStringInput(value))
   @IsString()
   @MinLength(1)
-  @MaxLength(1000)
+  @MaxLength(500)
   comment!: string;
 }

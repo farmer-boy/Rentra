@@ -40,7 +40,9 @@ export class AgreementsService {
       include: this.agreementInclude(),
     });
     return Promise.all(
-      agreements.map((agreement) => this.withDisputeEligibility(agreement)),
+      agreements.map((agreement) =>
+        this.withDisputeEligibility(this.hideBlindTerminationReviews(agreement, userId)),
+      ),
     );
   }
 
@@ -52,7 +54,7 @@ export class AgreementsService {
     });
     if (!agreement) throw new NotFoundException('Agreement not found');
     this.assertParticipant(agreement.tenantId, agreement.landlordId, userId);
-    return this.withDisputeEligibility(agreement);
+    return this.withDisputeEligibility(this.hideBlindTerminationReviews(agreement, userId));
   }
 
   async markPageOpen(id: string, userId: string) {
@@ -116,7 +118,7 @@ export class AgreementsService {
         await this.notifyUnlessViewing(transaction, id, targetUserId, {
           type: NotificationType.NEW_REVIEW,
           title: 'Agreement cancellation review received',
-          message: `The other party left you a ${dto.rating}-star review: ${dto.comment.trim()}`,
+          message: 'The other party submitted a cancellation review. Review details are private until both parties submit or 14 days pass.',
           data: {
             agreementId: id,
             terminationRequestId: requestId,
@@ -128,11 +130,18 @@ export class AgreementsService {
         });
         return review;
       });
-      await this.trustScoreService.recalculateForUser(
-        targetUserId,
-        TrustSource.REVIEW,
-        'Received an agreement completion review',
-      );
+      await Promise.all([
+        this.trustScoreService.recalculateForUser(
+          targetUserId,
+          TrustSource.REVIEW,
+          'Received an agreement cancellation review',
+        ),
+        this.trustScoreService.recalculateForUser(
+          userId,
+          TrustSource.REVIEW,
+          'Cancellation review visibility updated',
+        ),
+      ]);
       return review;
     } catch (error) {
       if (
@@ -375,10 +384,11 @@ export class AgreementsService {
           },
         });
       }
-      return transaction.agreement.findUniqueOrThrow({
+      const updated = await transaction.agreement.findUniqueOrThrow({
         where: { id },
         include: this.agreementInclude(),
       });
+      return this.hideBlindTerminationReviews(updated, userId);
     });
   }
 
@@ -478,10 +488,11 @@ export class AgreementsService {
               : '/dashboard/property-agreements',
         },
       });
-      return transaction.agreement.findUniqueOrThrow({
+      const updated = await transaction.agreement.findUniqueOrThrow({
         where: { id },
         include: this.agreementInclude(),
       });
+      return this.hideBlindTerminationReviews(updated, userId);
     });
   }
 
@@ -662,10 +673,11 @@ export class AgreementsService {
           dto.reason!.trim(),
         );
       }
-      return transaction.agreement.findUniqueOrThrow({
+      const updated = await transaction.agreement.findUniqueOrThrow({
         where: { id },
         include: this.agreementInclude(),
       });
+      return this.hideBlindTerminationReviews(updated, userId);
     });
   }
 
@@ -946,5 +958,27 @@ export class AgreementsService {
         },
       },
     } satisfies Prisma.AgreementInclude;
+  }
+
+  private hideBlindTerminationReviews<T extends {
+    terminationRequests?: Array<{ reviews?: Array<{ reviewerId: string; createdAt: Date }> }>;
+  }>(agreement: T, viewerId: string): T {
+    if (!agreement.terminationRequests) return agreement;
+    return {
+      ...agreement,
+      terminationRequests: agreement.terminationRequests.map((request) => {
+        const reviews = request.reviews ?? [];
+        const bothPartiesReviewed = new Set(reviews.map((review) => review.reviewerId)).size >= 2;
+        return {
+          ...request,
+          reviews: reviews.filter(
+            (review) =>
+              review.reviewerId === viewerId ||
+              bothPartiesReviewed ||
+              Date.now() >= review.createdAt.getTime() + 14 * 86400000,
+          ),
+        };
+      }),
+    };
   }
 }

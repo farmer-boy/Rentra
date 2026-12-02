@@ -342,7 +342,13 @@ export class ReviewsService {
         landlord: { select: publicReviewer },
       },
     });
-    return reviews.map((review) => ({
+    const sides = new Set(reviews.map((review) => review.reviewType));
+    const bothPartiesReviewed = sides.has(ReviewType.LANDLORD) && sides.has(ReviewType.TENANT);
+    return reviews.filter((review) =>
+      review.userId === userId ||
+      bothPartiesReviewed ||
+      Date.now() >= review.createdAt.getTime() + 14 * 86400000,
+    ).map((review) => ({
       ...review,
       verifiedRental: true,
       target:

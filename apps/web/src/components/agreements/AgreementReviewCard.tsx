@@ -86,7 +86,7 @@ export default function AgreementReviewCard({
         <div>
           <h3 className="font-bold text-text">{agreementName}</h3>
           <p className="mt-1 text-xs text-text-muted">
-            Agreement ended{' '}
+            {agreement.status === 'TERMINATED' ? 'Agreement cancelled' : 'Agreement ended'}{' '}
             {agreement.endDate
               ? new Date(agreement.endDate).toLocaleDateString()
               : ''}

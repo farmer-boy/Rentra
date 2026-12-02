@@ -9,8 +9,8 @@ interface PropertyLocationPickerProps {
 }
 
 interface PhotonFeature {
-  geometry: { coordinates: [number, number] };
-  properties: {
+  geometry?: { coordinates?: [number, number] };
+  properties?: {
     name?: string;
     housenumber?: string;
     street?: string;
@@ -43,10 +43,13 @@ export default function PropertyLocationPicker({ latitude, longitude, onChange }
   const selectedLabel = useRef('');
   const lat = Number(latitude);
   const lng = Number(longitude);
-  const hasLocation = latitude.trim() !== '' && longitude.trim() !== '' && Number.isFinite(lat) && Number.isFinite(lng);
+  const hasLocation = latitude.trim() !== '' && longitude.trim() !== '' &&
+    Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
   const position = useMemo<[number, number]>(() => hasLocation ? [lat, lng] : DEFAULT_CENTER, [hasLocation, lat, lng]);
 
   useEffect(() => {
+    // Cancel any previous loading state immediately when the query changes.
+    setSearching(false);
     const query = search.trim();
     if (query && query === selectedLabel.current) {
       selectedLabel.current = '';
@@ -65,9 +68,17 @@ export default function PropertyLocationPicker({ latitude, longitude, onChange }
         url.search = new URLSearchParams({ q: query, limit: '6', lang: 'en', countrycode: 'PK' }).toString();
         const response = await fetch(url, { signal: controller.signal });
         if (!response.ok) throw new Error('Address search is temporarily unavailable. You can still choose a point on the map.');
-        const data = await response.json() as { features?: PhotonFeature[] };
-        setSearchResults(data.features ?? []);
-        if (!data.features?.length) setLocationError('No matching locations found. Try adding the area or city name.');
+        const data = await response.json() as { features?: unknown[] };
+        const features = (data.features ?? []).filter((feature): feature is PhotonFeature => {
+          if (!feature || typeof feature !== 'object') return false;
+          const candidate = feature as PhotonFeature;
+          const coordinates = candidate.geometry?.coordinates;
+          return Array.isArray(coordinates) && coordinates.length >= 2 &&
+            Number.isFinite(coordinates[0]) && Number.isFinite(coordinates[1]) &&
+            Math.abs(coordinates[0]) <= 180 && Math.abs(coordinates[1]) <= 90;
+        });
+        setSearchResults(features);
+        if (!features.length) setLocationError('No matching locations found. Try adding the area or city name.');
       } catch (error) {
         if (!controller.signal.aborted) {
           setSearchResults([]);
@@ -84,6 +95,10 @@ export default function PropertyLocationPicker({ latitude, longitude, onChange }
   }, [search]);
 
   const setPoint = (nextLat: number, nextLng: number) => {
+    if (!Number.isFinite(nextLat) || !Number.isFinite(nextLng) || Math.abs(nextLat) > 90 || Math.abs(nextLng) > 180) {
+      setLocationError('That location is outside valid map coordinates. Select another result or click the map.');
+      return;
+    }
     onChange(nextLat.toFixed(6), nextLng.toFixed(6));
     setLocationError('');
   };
@@ -94,7 +109,7 @@ export default function PropertyLocationPicker({ latitude, longitude, onChange }
   };
 
   const featureLabel = (feature: PhotonFeature) => {
-    const p = feature.properties;
+    const p = feature.properties ?? {};
     return [p.name, p.housenumber && p.street ? `${p.housenumber} ${p.street}` : p.street, p.district, p.city, p.county, p.state, p.country]
       .filter((part, index, all): part is string => Boolean(part) && all.indexOf(part) === index)
       .join(', ');
@@ -129,7 +144,7 @@ export default function PropertyLocationPicker({ latitude, longitude, onChange }
         <input value={search} onChange={(event) => setSearch(event.target.value)} className="min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 py-2 text-sm" placeholder="Search address, area, or city..." aria-label="Search map location" autoComplete="off" />
         <button type="submit" disabled={searching || search.trim().length < 3} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60">{searching ? 'Searching…' : 'Search location'}</button>
       </form>
-      {searchResults.length > 0 && <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border" aria-label="Location search results">{searchResults.map((result) => { const label = featureLabel(result); const [resultLng, resultLat] = result.geometry.coordinates; return <li key={`${resultLat},${resultLng}`}><button type="button" onClick={() => { setPoint(resultLat, resultLng); setSearchResults([]); selectedLabel.current = label; setSearch(label); }} className="w-full px-3 py-2 text-left text-sm hover:bg-surface2">{label || 'Unnamed location'}</button></li>; })}</ul>}
+      {searchResults.length > 0 && <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border" aria-label="Location search results">{searchResults.map((result) => { const label = featureLabel(result); const [resultLng, resultLat] = result.geometry!.coordinates!; return <li key={`${resultLat},${resultLng}`}><button type="button" onClick={() => { setPoint(resultLat, resultLng); setSearchResults([]); selectedLabel.current = label; setSearch(label); }} className="w-full px-3 py-2 text-left text-sm hover:bg-surface2">{label || 'Unnamed location'}</button></li>; })}</ul>}
       <div className="h-64 overflow-hidden rounded-lg border border-border sm:h-80">
         <MapContainer center={position} zoom={hasLocation ? 16 : 11} scrollWheelZoom className="h-full w-full">
           <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />

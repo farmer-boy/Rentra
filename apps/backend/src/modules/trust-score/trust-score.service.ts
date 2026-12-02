@@ -88,6 +88,7 @@ export class TrustScoreService {
       where: { id: userId },
       select: {
         id: true,
+        trustScore: true,
         emailVerifiedAt: true,
         phoneVerifiedAt: true,
         verificationSubmissions: {
@@ -152,11 +153,32 @@ export class TrustScoreService {
       }),
     ]);
 
-    const agreementReviews =
+    const agreementReviewCandidates =
       await this.prisma.agreementTerminationReview.findMany({
         where: { targetUserId: userId },
-        select: { rating: true },
+        select: { rating: true, createdAt: true, terminationRequestId: true },
       });
+
+    const terminationRequestIds = [
+      ...new Set(agreementReviewCandidates.map((review) => review.terminationRequestId)),
+    ];
+    const terminationReviewPairs = terminationRequestIds.length
+      ? await this.prisma.agreementTerminationReview.findMany({
+          where: { terminationRequestId: { in: terminationRequestIds } },
+          select: { terminationRequestId: true, reviewerId: true },
+        })
+      : [];
+    const terminationReviewSides = new Map<string, Set<string>>();
+    for (const review of terminationReviewPairs) {
+      const sides = terminationReviewSides.get(review.terminationRequestId) ?? new Set<string>();
+      sides.add(review.reviewerId);
+      terminationReviewSides.set(review.terminationRequestId, sides);
+    }
+    const agreementReviews = agreementReviewCandidates.filter(
+      (review) =>
+        (terminationReviewSides.get(review.terminationRequestId)?.size ?? 0) >= 2 ||
+        Date.now() >= review.createdAt.getTime() + 14 * 86400000,
+    );
 
     const cancelledBookings = await this.prisma.booking.findMany({
       where: {
@@ -281,7 +303,7 @@ export class TrustScoreService {
       calculatedAt: new Date(),
     };
 
-    if (persist) {
+    if (persist && user.trustScore !== finalScore) {
       await this.prisma.$transaction(async (transaction) => {
         await transaction.user.update({
           where: { id: userId },

@@ -176,3 +176,65 @@ test('includes tenant reviews received by the user in trust score inputs', async
     ],
   });
 });
+
+test('keeps cancellation review ratings private from trust score until both sides review or 14 days pass', async () => {
+  const recent = new Date();
+  const prisma = makePrisma({
+    user: {
+      findUnique: async () => ({
+        id: 'user-1',
+        trustScore: 50,
+        phoneVerifiedAt: null,
+        emailVerifiedAt: null,
+        verificationSubmissions: [],
+      }),
+    },
+    booking: { findMany: async () => [] },
+    payment: { findMany: async () => [] },
+    review: { findMany: async () => [] },
+    report: { findMany: async () => [] },
+    agreementTerminationReview: {
+      findMany: async ({ select }: { select: Record<string, boolean> }) =>
+        select.rating
+          ? [{ rating: 5, createdAt: recent, terminationRequestId: 'request-1' }]
+          : [{ terminationRequestId: 'request-1', reviewerId: 'tenant-1' }],
+    },
+  });
+
+  const result = await makeService(prisma).calculateForUser('user-1');
+
+  assert.equal(result.breakdown.reviews, 0);
+  assert.equal(result.finalScore, 50);
+});
+
+test('includes a cancellation review in trust score when both parties submitted', async () => {
+  const prisma = makePrisma({
+    user: {
+      findUnique: async () => ({
+        id: 'user-1',
+        trustScore: 50,
+        phoneVerifiedAt: null,
+        emailVerifiedAt: null,
+        verificationSubmissions: [],
+      }),
+    },
+    booking: { findMany: async () => [] },
+    payment: { findMany: async () => [] },
+    review: { findMany: async () => [] },
+    report: { findMany: async () => [] },
+    agreementTerminationReview: {
+      findMany: async ({ select }: { select: Record<string, boolean> }) =>
+        select.rating
+          ? [{ rating: 5, createdAt: new Date(), terminationRequestId: 'request-1' }]
+          : [
+              { terminationRequestId: 'request-1', reviewerId: 'tenant-1' },
+              { terminationRequestId: 'request-1', reviewerId: 'landlord-1' },
+            ],
+    },
+  });
+
+  const result = await makeService(prisma).calculateForUser('user-1');
+
+  assert.equal(result.breakdown.reviews, 15);
+  assert.equal(result.finalScore, 65);
+});
