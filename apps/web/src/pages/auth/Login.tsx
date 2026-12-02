@@ -26,7 +26,7 @@ type GoogleIdentity = {
 export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login } = useAuthStore();
+  const { login, user, isAuthenticated, isInitialized } = useAuthStore();
   const [form, setForm] = useState({ email: '', password: '' });
   const [verificationRequired, setVerificationRequired] = useState(false);
   const [verificationCode, setVerificationCode] = useState('');
@@ -58,6 +58,18 @@ export default function Login() {
 
   const finishLoginRef = useRef(finishLogin);
   finishLoginRef.current = finishLogin;
+
+  useEffect(() => {
+    if (!isInitialized || !isAuthenticated || !user) return;
+    const roles = user.roles?.length ? user.roles : user.role ? [user.role] : [];
+    const requestedReturnTo = (location.state as { from?: unknown } | null)?.from;
+    const returnTo = typeof requestedReturnTo === 'string' &&
+      requestedReturnTo.startsWith('/') &&
+      !requestedReturnTo.startsWith('//')
+      ? requestedReturnTo
+      : undefined;
+    navigate(returnTo ?? (roles.includes('ADMIN') ? '/admin' : '/dashboard'), { replace: true });
+  }, [isInitialized, isAuthenticated, user, location.state, navigate]);
 
   useEffect(() => {
     if (!googleClientId || !googleButtonRef.current) return;
@@ -156,7 +168,7 @@ export default function Login() {
             title="Go to home"
           >
             <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-lg border border-border bg-surface">
-              <img src="/logo.jpg" alt="Rentra" className="h-full w-full object-contain" style={{ filter: 'drop-shadow(0 8px 12px rgb(var(--rentra-shadow) / 15%))' }} />
+              <img src="/logo.svg" alt="Rentra" className="h-full w-full object-contain" style={{ filter: 'drop-shadow(0 8px 12px rgb(var(--rentra-shadow) / 15%))' }} />
             </div>
           </button>
           <h1 className="mb-2 text-3xl font-bold text-text">
