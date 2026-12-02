@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Bath,
   BedDouble,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Heart,
@@ -76,6 +77,7 @@ function ListingFiltersForm({
   const [filters, setFilters] = useState<Filters>(() => {
     const initial = readParams(params);
     return {
+      search: initial.search ?? '',
       city: initial.city ?? '',
       area: initial.area ?? '',
       minArea: initial.minArea ?? '',
@@ -98,6 +100,16 @@ function ListingFiltersForm({
   const [selectedAmenities, setSelectedAmenities] = useState<string[]>(
     () => params.get('amenities')?.split(',').filter(Boolean) ?? [],
   );
+  const [filtersOpen, setFiltersOpen] = useState(() =>
+    [...params.keys()].some((key) => ![
+      'search', 'city', 'area', 'page', 'limit', 'sortBy', 'sortOrder',
+    ].includes(key)) || Boolean(params.get('amenities')),
+  );
+  const advancedFilterCount = Object.entries(filters).filter(([key, value]) =>
+    value && ![
+      'search', 'city', 'area', 'page', 'limit', 'sortBy', 'sortOrder', 'areaUnit',
+    ].includes(key),
+  ).length + selectedAmenities.length;
   const setFilter = (name: string, value: string) =>
     setFilters((current) => ({ ...current, [name]: value }));
   const toggleAmenity = (name: string) =>
@@ -113,18 +125,26 @@ function ListingFiltersForm({
         event.preventDefault();
         onApply(filters, selectedAmenities);
       }}
-      className="space-y-5 rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5"
+      className="space-y-3 rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5"
     >
-      <div className="flex items-center gap-2 text-sm font-semibold text-text">
-        <SlidersHorizontal size={16} className="text-primary" />
-        Refine your search
-      </div>
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_auto]">
-        <input aria-label="Property name" value={filters.hostel} onChange={(event) => setFilter('hostel', event.target.value)} placeholder="Property name" className={filterFieldClass} />
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[1.4fr_1fr_1fr_auto_auto]">
+        <input aria-label="Search property or area" value={filters.search} onChange={(event) => setFilter('search', event.target.value)} placeholder="Property, area, or keyword" className={filterFieldClass} />
         <input aria-label="City" value={filters.city} onChange={(event) => setFilter('city', event.target.value)} placeholder="City" className={filterFieldClass} />
         <input aria-label="Area" value={filters.area} onChange={(event) => setFilter('area', event.target.value)} placeholder="Area or neighbourhood" className={filterFieldClass} />
-        <button type="submit" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-primary-contrast transition hover:bg-primary-hover"><Search size={16} /> Search homes</button>
+        <button type="submit" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2 text-sm font-semibold text-primary-contrast transition hover:bg-primary-hover"><Search size={16} /> Search</button>
+        <button
+          type="button"
+          aria-expanded={filtersOpen}
+          aria-controls="listing-advanced-filters"
+          onClick={() => setFiltersOpen((open) => !open)}
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-surface px-4 py-2 text-sm font-semibold text-text transition hover:bg-surface2"
+        >
+          <SlidersHorizontal size={16} /> Filters
+          {advancedFilterCount > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] text-primary-contrast">{advancedFilterCount}</span>}
+          <ChevronDown size={15} className={`transition-transform ${filtersOpen ? 'rotate-180' : ''}`} />
+        </button>
       </div>
+      {filtersOpen && <div id="listing-advanced-filters" className="space-y-4 rounded-xl border border-border bg-surface2/60 p-3 sm:p-4">
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <select aria-label="Property type" value={filters.propertyType} onChange={(event) => setFilter('propertyType', event.target.value)} className={filterFieldClass}><option value="">Property type</option>{propertyTypes.map((type) => <option key={type} value={type}>{type.replace('_', ' ')}</option>)}</select>
         <input aria-label="Minimum property area" type="number" min="0" step="0.01" placeholder="Minimum area" value={filters.minArea} onChange={(event) => setFilter('minArea', event.target.value)} className={filterFieldClass} />
@@ -165,6 +185,7 @@ function ListingFiltersForm({
           ))}
         </div>
       </div>
+      </div>}
     </form>
   );
 }

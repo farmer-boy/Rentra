@@ -7,6 +7,7 @@ import { messagesAPI } from '../../api/messages';
 import { notificationsAPI } from '../../api/notifications';
 import { ArrowLeftRight, Bell, MessageCircle, Settings, LogOut, Lock, Menu, X, Search, Heart, ChevronDown } from 'lucide-react';
 import { getSavedWorkspace, getWorkspaceFromPath, saveWorkspace } from './workspace';
+import { parseListingSearchQuery } from '../../utils/listingSearchQuery';
 
 interface NavbarProps {
   onMenuClick?: () => void;
@@ -86,7 +87,9 @@ export const Navbar: React.FC<NavbarProps> = ({ onMenuClick, sidebarOpen = false
       : location.pathname.startsWith('/dashboard')
         ? '/dashboard/listings'
         : '/listings';
-    navigate(query ? `${listingsPath}?search=${encodeURIComponent(query)}` : listingsPath);
+    const filters = parseListingSearchQuery(query);
+    navigate(query ? `${listingsPath}?${filters.toString()}` : listingsPath);
+    setSearchQuery('');
   };
 
   // Close dropdown when clicking outside
@@ -170,7 +173,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onMenuClick, sidebarOpen = false
           <input
             type="text"
             aria-label="Search properties"
-            placeholder="Search properties..."
+            placeholder="Try hostel, Lahore, budget..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-text-subtle"

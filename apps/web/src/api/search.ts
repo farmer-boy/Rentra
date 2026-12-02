@@ -6,6 +6,7 @@ export interface ListingSearchParams {
   limit?: number;
   city?: string;
   area?: string;
+  search?: string;
   propertyType?: string;
   minRent?: number;
   maxRent?: number;

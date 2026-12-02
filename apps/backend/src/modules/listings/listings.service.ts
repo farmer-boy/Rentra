@@ -201,7 +201,7 @@ export class ListingsService {
         await this.prisma.listingSearchHistory.create({
           data: {
             userId,
-            query: query.hostel?.trim() || null,
+            query: query.search?.trim() || query.hostel?.trim() || null,
             city: query.city?.trim() || null,
             country: query.country?.trim() || null,
             province: query.province?.trim() || null,
@@ -234,8 +234,9 @@ export class ListingsService {
 
     if (query.city) where.city = { contains: query.city, mode: 'insensitive' };
     if (query.area) where.area = { contains: query.area, mode: 'insensitive' };
+    const textSearchClauses: Prisma.ListingWhereInput[] = [];
     if (query.hostel?.trim()) {
-      where.OR = [
+      textSearchClauses.push({ OR: [
         { title: { contains: query.hostel.trim(), mode: 'insensitive' } },
         {
           hostelDetails: {
@@ -245,8 +246,19 @@ export class ListingsService {
             },
           },
         },
-      ];
+      ] });
     }
+    if (query.search?.trim()) {
+      const term = query.search.trim();
+      textSearchClauses.push({ OR: [
+        { title: { contains: term, mode: 'insensitive' } },
+        { city: { contains: term, mode: 'insensitive' } },
+        { area: { contains: term, mode: 'insensitive' } },
+        { description: { contains: term, mode: 'insensitive' } },
+        { hostelDetails: { buildingName: { contains: term, mode: 'insensitive' } } },
+      ] });
+    }
+    if (textSearchClauses.length) where.AND = textSearchClauses;
     if (query.country || query.province || query.blockSector) {
       const locationIds = await this.locationsService.findDescendantIds({
         COUNTRY: query.country,
@@ -362,6 +374,7 @@ export class ListingsService {
       query.country ||
       query.province ||
       query.area ||
+      query.search ||
       query.blockSector ||
       query.propertyType ||
       query.minRent !== undefined ||
