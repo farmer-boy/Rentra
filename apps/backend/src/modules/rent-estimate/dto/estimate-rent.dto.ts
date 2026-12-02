@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsBoolean,
+  IsEnum,
   IsInt,
   IsOptional,
   IsString,
@@ -10,6 +11,7 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+import { PropertyType } from '@prisma/client';
 
 export class EstimateRentDto {
   @ApiProperty({ example: 'Lahore' })
@@ -47,6 +49,11 @@ export class EstimateRentDto {
   @ApiProperty()
   @IsBoolean()
   furnished!: boolean;
+
+  @ApiPropertyOptional({ enum: PropertyType })
+  @IsOptional()
+  @IsEnum(PropertyType)
+  propertyType?: PropertyType;
 
   @ApiPropertyOptional({ minimum: 1 })
   @IsOptional()

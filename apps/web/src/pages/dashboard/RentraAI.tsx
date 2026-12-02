@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
 import { aiAPI } from '../../api/ai';
+import { ApiError } from '../../api/api-error';
 
 type ToolKey = 'search' | 'recommendations' | 'copy' | 'scan' | 'rent' | 'agreement' | 'chat' | 'maintenance' | 'reviews' | 'risk';
 const cards: { key: ToolKey; title: string; description: string }[] = [
@@ -62,17 +63,30 @@ export default function RentraAI({ admin = false }: { admin?: boolean }) {
         case 'risk': data = await aiAPI.adminRisk(listingId); break;
       }
       setResult(data);
-    } catch (e) { setError(e instanceof Error ? e.message : 'This local assistant could not complete the request.'); }
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'This local assistant could not complete the request.';
+      setError(e instanceof ApiError && e.status === 404 && message.includes('/ai/')
+        ? 'This backend deployment does not include the current AI routes yet. Deploy the latest backend commit, then retry.'
+        : message);
+    }
     finally { setBusy(false); }
   };
 
   const field = (label: string, value: string, set: (value: string) => void, placeholder: string, multiline = false) => (
     <label className="block text-sm text-[var(--text)]">{label}{multiline ? <textarea className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3" rows={4} value={value} onChange={(e) => set(e.target.value)} placeholder={placeholder} /> : <input className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3" value={value} onChange={(e) => set(e.target.value)} placeholder={placeholder} />}</label>
   );
+  const resultRecord = result && typeof result === 'object' ? result as Record<string, unknown> : null;
+  const parsedFilters = resultRecord?.filters && typeof resultRecord.filters === 'object'
+    ? resultRecord.filters as Record<string, unknown>
+    : null;
+  const recommendationItems = Array.isArray(resultRecord?.items) ? resultRecord.items as Array<Record<string, unknown>> : [];
+  const rentRange = resultRecord?.rentRange && typeof resultRecord.rentRange === 'object'
+    ? resultRecord.rentRange as Record<string, unknown>
+    : null;
 
   return <main className="mx-auto max-w-6xl space-y-5 p-5 text-[var(--text)]">
         <header><p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">Rentra assistant</p><h1 className="mt-1 text-3xl font-bold">Local AI tools</h1><p className="mt-2 text-sm text-text-muted">These assistants run in Rentra’s backend with local rules. No external AI provider or separate AI service is needed.</p></header>
-    <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-sm">Privacy: the selected information is processed by Rentra’s backend only for this request. Suggestions can be incomplete; check them before acting. Generative language models and visual photo analysis are not installed.</div>
+    <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-sm">Privacy: the selected information is processed by Rentra’s backend only for this request; no external AI provider receives it. These are explainable local rules, templates, and Rentra-data comparisons—not a generative language model. Photo pixels are not analyzed. Check suggestions before acting.</div>
     <div className="grid gap-5 lg:grid-cols-[280px_1fr]">
       <nav className="space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3">{available.map((card) => <button key={card.key} onClick={() => { setSelected(card.key); setResult(null); setError(''); }} className={`w-full rounded-xl px-3 py-3 text-left ${selected === card.key ? 'bg-primary text-primary-contrast' : 'hover:bg-[var(--surface-muted)]'}`}><span className="block font-semibold">{card.title}</span><span className="mt-1 block text-xs opacity-80">{card.description}</span></button>)}</nav>
       <section className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
@@ -89,12 +103,18 @@ export default function RentraAI({ admin = false }: { admin?: boolean }) {
         <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={consented} onChange={(e) => setConsented(e.target.checked)} className="mt-1" /><span>I agree to process the fields shown above with Rentra’s local assistant for this request.</span></label>
         <button disabled={busy} onClick={() => void run()} className="rounded-xl bg-primary px-5 py-3 font-semibold text-primary-contrast disabled:opacity-60">{busy ? 'Working…' : 'Get suggestion'}</button>
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-        {result !== null && <>{selected === 'search' && <button type="button" onClick={() => {
+        {result !== null && <>
+          {selected === 'search' && <button type="button" onClick={() => {
           const filters = (result as { filters?: Record<string, unknown> }).filters ?? {};
           const params = new URLSearchParams();
           for (const [key, value] of Object.entries(filters)) if (value !== null && value !== undefined && value !== '' && !(Array.isArray(value) && value.length === 0)) params.set(key, Array.isArray(value) ? value.join(',') : String(value));
           navigate(`/dashboard/listings?${params.toString()}`);
-        }} className="rounded-lg border border-[var(--border)] px-4 py-2 text-sm font-semibold">Open browse with these filters</button>}<pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap rounded-xl bg-[var(--surface-muted)] p-4 text-xs">{pretty(result)}</pre></>}
+          }} className="rounded-lg border border-[var(--border)] px-4 py-2 text-sm font-semibold">Open browse with these filters</button>}
+          {selected === 'search' && parsedFilters && <div className="rounded-xl border border-[var(--border)] p-4"><h3 className="font-semibold">Filters found</h3><dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">{Object.entries(parsedFilters).map(([key, value]) => <div key={key} className="flex justify-between gap-3 border-b border-[var(--border)] py-1"><dt className="text-text-muted">{key.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`)}</dt><dd className="text-right font-medium">{value === null || value === '' || (Array.isArray(value) && value.length === 0) ? 'Not specified' : Array.isArray(value) ? value.join(', ') : String(value)}</dd></div>)}</dl><p className="mt-3 text-xs text-text-muted">{String(resultRecord?.notice ?? '')}</p></div>}
+          {selected === 'rent' && <div className="rounded-xl border border-[var(--border)] p-4"><p className="text-sm">{String(resultRecord?.summary ?? '')}</p>{rentRange && <div className="mt-4 grid grid-cols-3 gap-2 text-center text-sm">{[['Low', rentRange.min], ['Median', rentRange.median], ['High', rentRange.max]].map(([label, value]) => <div key={String(label)} className="rounded-lg bg-[var(--surface-muted)] p-3"><p className="text-xs text-text-muted">{String(label)}</p><p className="mt-1 font-bold">PKR {Number(value).toLocaleString()}</p></div>)}</div>}<p className="mt-3 text-xs text-text-muted">Sample size: {String(resultRecord?.sampleSize ?? 0)} · {String(resultRecord?.method ?? '')}</p></div>}
+          {selected === 'recommendations' && <div className="space-y-2">{recommendationItems.length ? recommendationItems.map((item) => <article key={String(item.id)} className="rounded-xl border border-[var(--border)] p-4"><div className="flex justify-between gap-3"><h3 className="font-semibold">{String(item.title)}</h3><span className="text-sm font-bold">{item.score == null ? 'Suggested' : `${String(item.score)} / 100`}</span></div><p className="mt-1 text-sm text-text-muted">{[item.area, item.city].filter(Boolean).join(', ')} · PKR {Number(item.rent ?? 0).toLocaleString()}</p><p className="mt-2 text-xs">{String(item.reason ?? '')}</p></article>) : <p className="text-sm text-text-muted">{String(resultRecord?.notice ?? 'No matching recommendations are available.')}</p>}</div>}
+          <details className="rounded-xl bg-[var(--surface-muted)] p-3"><summary className="cursor-pointer text-xs font-semibold">Technical response</summary><pre className="mt-3 max-h-[24rem] overflow-auto whitespace-pre-wrap text-xs">{pretty(result)}</pre></details>
+        </>}
       </section>
     </div>
   </main>;

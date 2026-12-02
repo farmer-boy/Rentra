@@ -13,8 +13,9 @@ flowchart LR
   Mobile[Expo React Native - partial parity] -->|HTTPS/JSON, JWT| API
   API --> Prisma[Prisma Client]
   Prisma --> DB[(PostgreSQL)]
-  API -->|internal HTTP when configured| AI[FastAPI local rules]
-  API -->|HTTP ML_SERVICE_URL| ML[FastAPI + scikit-learn]
+  API -->|local routes /ai/*| Rules[Explainable rules and templates]
+  API -->|query published listings| Rent[Rentra comparable-rent analysis]
+  ML[Optional standalone synthetic-data demo] -. not used by core AI routes .-> API
 ```
 
 ## Frontend
@@ -31,7 +32,9 @@ flowchart LR
 
 ## AI services
 
-`packages/ai-service/app/main.py` is local deterministic rules/templates, not a generative LLM; it performs text parsing, heuristic classification, and summaries from supplied fields. It does not call an external AI provider or inspect image pixels. `apps/ml-service` is a separate sklearn regression API; its checked-in seed data is synthetic placeholder data and is not reliable market evidence. Availability/configuration is deployment-dependent.
+Personalized recommendations retain a deterministic NestJS ranking fallback. When `RENTRA_AI_SERVICE_URL` and `RENTRA_AI_INTERNAL_TOKEN` are configured and a trained model artifact is active, NestJS sends candidate numeric feature vectors to the existing FastAPI AI service. The Python service ranks them with a persisted scikit-learn logistic regression model. Search strings, account IDs, listing IDs, and other direct identifiers are not sent. Recommendation exposure records preserve the feature snapshot and rule score in PostgreSQL through Prisma, allowing a reproducible training dataset from subsequent explicit feedback, favorites, and clicks. The model is inactive when eligible measured interactions do not satisfy training thresholds.
+
+The active assistant is implemented in `apps/backend/src/modules/recommendations/ai.service.ts` and exposed by `ai.controller.ts`. It uses explainable rules, templates, private parsing, the existing personalized recommendation strategy, and aggregate Rentra database data. It does not call an external AI provider, run a generative language model, or inspect image pixels. Fair-rent guidance uses published Rentra listings and descriptive statistics. `apps/ml-service` is a standalone scikit-learn demonstration trained from synthetic placeholder data; it is not used by listing creation or the active estimate routes and must not be treated as market evidence. `packages/ai-service` is an older standalone rules service and is not called by the current backend.
 
 ## Request lifecycle
 
@@ -44,4 +47,4 @@ flowchart LR
 
 ## Deployment boundaries
 
-Web and API can be deployed separately. PostgreSQL must be reachable from API, and browser API URL/CORS origins must agree. Secrets belong only in server environment. External email, SMS, Cloudinary, Google OAuth, payment adapters, and ML/AI services require configuration and are not assumed active by the source tree alone.
+Web and API can be deployed separately. PostgreSQL must be reachable from API, and browser API URL/CORS origins must agree. Secrets belong only in server environment. External email, SMS, Cloudinary, Google OAuth, and payment adapters require configuration and are not assumed active by the source tree alone. The active local assistant has no external provider dependency.

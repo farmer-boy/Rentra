@@ -279,7 +279,7 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
           className={`admin-sidebar-control rounded-lg flex items-center justify-center transition-all`}
           style={{
             ...(menuOpen && {
-              color: 'rgb(var(--rentra-admin-sidebar-active))',
+              color: '#d9bd83',
               backgroundColor: 'rgb(var(--rentra-admin-sidebar-soft))',
             }),
             width: '32px',

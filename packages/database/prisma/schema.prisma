@@ -93,6 +93,11 @@ enum ListingAvailability {
   RENTED
 }
 
+enum RecommendationFeedbackType {
+  INTERESTED
+  NOT_INTERESTED
+}
+
 enum RentalDuration {
   DAILY
   NIGHTLY
@@ -395,6 +400,9 @@ model User {
   listings                      Listing[]
   favorites                     Favorite[]
   savedSearches                 SavedSearch[]
+  searchHistory                 ListingSearchHistory[]
+  recommendationFeedback        RecommendationFeedback[]
+  recommendationExposures       RecommendationExposure[]
   reviews                       Review[]
   reviewsAsLandlord             Review[]                     @relation("ReviewLandlord")
   reviewsAsTenant               Review[]                     @relation("ReviewTenant")
@@ -694,6 +702,8 @@ model Listing {
   reviews          Review[]          @relation("ReviewListing")
   reports          Report[]          @relation("ReportListing")
   propertyViews    PropertyView[]    @relation("PropertyViewListing")
+  recommendationFeedback RecommendationFeedback[]
+  recommendationExposures RecommendationExposure[]
   conversations    Conversation[]    @relation("ConversationListing")
   bookings         Booking[]
   availabilityData Availability[]
@@ -708,6 +718,65 @@ model Listing {
   @@index([landlordId])
   @@index([locationId])
   @@index([latitude, longitude])
+}
+
+model ListingSearchHistory {
+  id             String          @id @default(cuid())
+  userId         String
+  query          String?
+  city           String?
+  country        String?
+  province       String?
+  area           String?
+  blockSector    String?
+  minRent        Int?
+  maxRent        Int?
+  propertyType   PropertyType?
+  bedrooms       Int?
+  furnishedStatus FurnishedStatus?
+  createdAt      DateTime        @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([city, area, createdAt])
+}
+
+model RecommendationFeedback {
+  id        String                     @id @default(cuid())
+  userId    String
+  listingId String
+  type      RecommendationFeedbackType
+  createdAt DateTime                   @default(now())
+  updatedAt DateTime                   @updatedAt
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, listingId])
+  @@index([userId, type, updatedAt])
+  @@index([listingId, type])
+}
+
+model RecommendationExposure {
+  id        String   @id @default(cuid())
+  batchId   String
+  userId    String
+  listingId String
+  position  Int
+  matchScore Int?
+  mlFeatures Json?
+  createdAt DateTime @default(now())
+  clickedAt DateTime?
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([batchId, listingId])
+  @@index([createdAt])
+  @@index([batchId, position])
+  @@index([userId, listingId, createdAt])
+  @@index([listingId, createdAt])
 }
 
 model Hotel {

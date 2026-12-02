@@ -5,8 +5,10 @@ from typing import Any
 
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
+from app.recommendation_model import router as recommendation_router
 
 app = FastAPI(title="Rentra Local Intelligence", version="1.0.0")
+app.include_router(recommendation_router)
 
 
 class Payload(BaseModel):

@@ -2,15 +2,15 @@
 
 ## Production topology
 
-Deploy the static Vite web build to a static host/CDN, NestJS backend to a Node-capable service, and PostgreSQL to a managed PostgreSQL provider. Optional FastAPI AI/ML services are separate deployables. Configure TLS, DNS, backups, monitoring, and CORS origins for the chosen providers.
+Deploy the static Vite web build to a static host/CDN, NestJS backend to a Node-capable service, and PostgreSQL to a managed PostgreSQL provider. Active assistant and rent-comparison features run inside the NestJS backend and need no separate AI service. Configure TLS, DNS, backups, monitoring, and CORS origins for the chosen providers.
 
 ```mermaid
 flowchart LR
  Browser --> CDN[Static web host]
  CDN --> API[HTTPS NestJS service]
  API --> PG[(Managed PostgreSQL)]
- API -. optional private URL .-> AI[Rules AI service]
- API -. optional URL .-> ML[Rent estimator]
+ API -->|local rules and templates| AI[Assistant routes]
+ API -->|published listing queries| Rent[Comparable rent statistics]
 ```
 
 ## Build and release
@@ -25,7 +25,7 @@ flowchart LR
 
 ## Requirements and risks
 
-Production `DATABASE_URL`/`DIRECT_URL`, `JWT_SECRET`, `FRONTEND_URL`, and `API_PUBLIC_URL` must match the deployment. Configure email, SMS, Cloudinary, Google OAuth, ML, and local AI only if enabled and validated. Payment provider adapters are not available merely because example variables exist. Synthetic ML data must be replaced and validated before fair-rent guidance is used in real decisions.
+Production `DATABASE_URL`/`DIRECT_URL`, `JWT_SECRET`, `FRONTEND_URL`, and `API_PUBLIC_URL` must match the deployment. Configure email, SMS, Cloudinary, and Google OAuth only if enabled and validated. Active rent guidance reads published Rentra listings; it needs at least three comparables and clearly identifies the platform-only sample. Payment provider adapters are not available merely because example variables exist. The standalone synthetic ML demo is not part of production rent guidance.
 
 For account registration codes, login codes, email verification, and password resets, set `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, and optionally `BREVO_SENDER_NAME` on the backend service. The sender must be verified in Brevo. Rentra sends these messages through Brevo's HTTPS API, not Gmail SMTP. Set `ADMIN_EMAIL` if contact-form messages should also be emailed to an administrator.
 

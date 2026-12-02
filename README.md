@@ -13,21 +13,26 @@ Rentra is a Pakistan-focused rental marketplace implemented as a pnpm and Turbor
 - Maintenance requests, support tickets, reports and disputes
 - Verification submissions and administrator moderation
 - Administrator dashboards, users, listings, reports, disputes and audit views
-- Local deterministic AI assistance and a separate fair-rent ML estimator
+- Local explainable assistant tools, activity-based recommendations, and rent comparisons drawn from published Rentra listings
 
-The checked-in ML training data is synthetic placeholder data. Its estimates must not be presented as verified market valuations.
+Rentra does not send assistant or recommendation data to a hosted AI provider or use a generative language model. Its assistant uses private parsing and explainable rules/templates. Personalized recommendations use a separately trained scikit-learn ranking model in `packages/ai-service` when an eligible model artifact exists, and fall back to the explainable NestJS ranker otherwise. The separate `apps/ml-service` is an experimental rent-estimation demo trained on synthetic placeholder data; it is not used by active Rentra rent guidance and must not be presented as a verified market valuation.
+
+## Rentra's product distinction
+
+Rentra connects property discovery to the rental relationship after a listing is found: property-evidence moderation, scheduled viewings, rental requests and agreements, recorded deposit events, agreement-based reviews, and trust information. Its assistant is private and explainable; price guidance discloses the number and scope of Rentra listings behind the comparison. This is the implemented product direction, not a claim that every workflow is fully automated or that Rentra replaces legal or financial services.
 
 ## Technology stack
 
-| Area | Technology |
-|---|---|
-| Web | React 19, Vite, React Router, TanStack Query, Zustand, Tailwind CSS, Leaflet |
-| Mobile | Expo, React Native, React Navigation, TanStack Query, Zustand, Secure Store |
-| Backend | NestJS 10, TypeScript, Passport/JWT, Swagger |
-| Database | PostgreSQL 16, Prisma 5 |
-| Local AI | Python, FastAPI, deterministic local rules |
-| Fair-rent ML | Python, FastAPI, pandas, scikit-learn, joblib |
-| Monorepo | pnpm 9, Turborepo |
+| Area            | Technology                                                                                  |
+| --------------- | ------------------------------------------------------------------------------------------- |
+| Web             | React 19, Vite, React Router, TanStack Query, Zustand, Tailwind CSS, Leaflet                |
+| Mobile          | Expo, React Native, React Navigation, TanStack Query, Zustand, Secure Store                 |
+| Backend         | NestJS 10, TypeScript, Passport/JWT, Swagger                                                |
+| Database        | PostgreSQL 16, Prisma 5                                                                     |
+| Local assistant | NestJS rules, templates, user-approved request fields, PostgreSQL listing aggregates        |
+| Recommendations | Python FastAPI, scikit-learn logistic regression over anonymized numeric recommendation features; rule-based fallback |
+| Rent demo       | Separate experimental FastAPI/scikit-learn regressor with synthetic placeholder data only |
+| Monorepo        | pnpm 9, Turborepo                                                                           |
 
 ## Repository layout
 
@@ -36,10 +41,10 @@ apps/
   backend/        NestJS REST API
   web/            React web application
   mobile/         Expo/React Native application
-  ml-service/     Fair-rent FastAPI service
+  ml-service/     Experimental rent-estimation model demo (synthetic data)
 packages/
   database/       Prisma schema, seed and migrations
-  ai-service/     Deterministic FastAPI assistance service
+  ai-service/     FastAPI recommendation-ranking model and local rules tools
   shared/         Shared workspace package
 docker/           PostgreSQL Compose configuration
 docs/             Project documentation
@@ -51,7 +56,7 @@ wireframe/        Existing design asset
 - Node.js 20 or later
 - pnpm 9
 - PostgreSQL 16 or Docker Desktop
-- Python 3 for optional AI and ML services
+- Python 3 for optional personalized ML ranking and the standalone rent-estimation demo
 
 ## Installation
 
@@ -86,7 +91,7 @@ pnpm --filter web dev
 # Optional mobile client
 pnpm --filter mobile start
 
-# Optional fair-rent service
+# Optional experimental ML demo (synthetic data, not production valuation)
 pnpm ml:train
 pnpm ml:dev
 ```
@@ -100,11 +105,7 @@ Default addresses:
 
 ## Verification status
 
-- Backend test suite: 62 passed, 0 failed
-- Backend build: passed
-- Web production build: passed
-- Mobile TypeScript check: passed
-- No dedicated application screenshot gallery was identified
+Local checks run on 2026-12-02: the backend test suite passed (78/78), backend TypeScript checking passed, web TypeScript checking and production bundling passed, changed backend TypeScript files passed ESLint, web source passed ESLint, and the Python recommendation-model tests passed (3/3). Prisma schema validation passed and the configured local database reported no pending migrations. Route-level loading reduced the main JavaScript chunk to approximately 408 kB (127 kB gzipped). No dedicated browser end-to-end suite or production environment was verified in this pass.
 
 ## Documentation
 

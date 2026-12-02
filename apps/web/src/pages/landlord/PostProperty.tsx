@@ -323,6 +323,7 @@ export default function LandlordPostProperty() {
         bathrooms,
         sizeMarla,
         furnished: form.furnishedStatus === 'FURNISHED',
+        propertyType: form.type,
         ...(Number(form.price) > 0 && { listedRent: Number(form.price) }),
       }).then((result) => {
         if (active) setSuggestedRent(result.fair_rent);
@@ -350,6 +351,7 @@ export default function LandlordPostProperty() {
     form.furnishedStatus,
     form.price,
     form.rentalMode,
+    form.type,
   ]);
 
   const previewImages = useMemo(

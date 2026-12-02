@@ -61,19 +61,95 @@ export class AiService {
       'Bahawalpur',
       'Abbottabad',
     ];
+    const cityAliases: Array<[string, string[]]> = [
+      ['Islamabad', ['islamabad', 'isb']],
+      ['Rawalpindi', ['rawalpindi', 'pindi']],
+      ['Lahore', ['lahore', 'lhr']],
+      ['Karachi', ['karachi', 'khi']],
+      ['Faisalabad', ['faisalabad', 'fsd']],
+      ['Multan', ['multan']],
+      ['Peshawar', ['peshawar']],
+      ['Quetta', ['quetta']],
+      ['Gujranwala', ['gujranwala']],
+      ['Sialkot', ['sialkot']],
+      ['Hyderabad', ['hyderabad']],
+      ['Bahawalpur', ['bahawalpur']],
+      ['Abbottabad', ['abbottabad']],
+    ];
     filters.city =
+      cityAliases.find(([, aliases]) =>
+        aliases.some((alias) => new RegExp(`\\b${alias}\\b`, 'i').test(text)),
+      )?.[0] ??
       cities.find((city) => new RegExp(`\\b${city}\\b`, 'i').test(query)) ??
       null;
 
+    const areas = [
+      'DHA Phase 1',
+      'DHA Phase 2',
+      'DHA Phase 3',
+      'DHA Phase 4',
+      'DHA Phase 5',
+      'DHA Phase 6',
+      'DHA Phase 7',
+      'DHA Phase 8',
+      'DHA',
+      'Gulberg',
+      'Johar Town',
+      'Model Town',
+      'Bahria Town',
+      'Wapda Town',
+      'Askari',
+      'Cantt',
+      'Sultan Town',
+      'Clifton',
+      'Defence',
+      'North Nazimabad',
+      'Gulshan-e-Iqbal',
+      'Saddar',
+      'F-6',
+      'F-7',
+      'F-8',
+      'F-10',
+      'G-9',
+      'G-10',
+      'Bahria Enclave',
+    ];
+    filters.area =
+      areas.find((area) =>
+        new RegExp(`\\b${area.replaceAll(' ', '\\s+')}\\b`, 'i').test(text),
+      ) ?? null;
+
+    const amount = String.raw`(?:rs\.?|pkr)?\s*([\d,]+(?:\.\d+)?)\s*(k|thousand|lac|lakh)?`;
+    const parseAmount = (match: RegExpMatchArray | null) => {
+      if (!match?.[1]) return null;
+      const value = Number(match[1].replaceAll(',', ''));
+      const suffix = (match[2] ?? '').toLowerCase();
+      return Math.round(
+        value *
+          (suffix === 'k' || suffix === 'thousand'
+            ? 1000
+            : suffix === 'lac' || suffix === 'lakh'
+              ? 100000
+              : 1),
+      );
+    };
     const maxRent = text.match(
-      /(?:under|below|upto|up to|max(?:imum)?|budget(?: of)?|less than)\s*(?:rs\.?|pkr)?\s*([\d,]+)/,
+      new RegExp(
+        String.raw`(?:under|below|upto|up to|max(?:imum)?|budget(?: of)?|less than|tak|se kam)\s*${amount}`,
+        'i',
+      ),
     );
     const minRent = text.match(
-      /(?:above|over|minimum|more than)\s*(?:rs\.?|pkr)?\s*([\d,]+)/,
+      new RegExp(
+        String.raw`(?:above|over|minimum|more than|se zyada|kam az kam)\s*${amount}`,
+        'i',
+      ),
     );
     const bedrooms = text.match(/(\d+)\s*(?:bed(?:room)?s?|br)\b/);
-    if (maxRent?.[1]) filters.maxRent = Number(maxRent[1].replaceAll(',', ''));
-    if (minRent?.[1]) filters.minRent = Number(minRent[1].replaceAll(',', ''));
+    const maxRentValue = parseAmount(maxRent);
+    const minRentValue = parseAmount(minRent);
+    if (maxRentValue !== null) filters.maxRent = maxRentValue;
+    if (minRentValue !== null) filters.minRent = minRentValue;
     if (bedrooms?.[1]) filters.bedrooms = Number(bedrooms[1]);
 
     const furnishing = [
@@ -86,8 +162,8 @@ export class AiService {
 
     const propertyTypes: Array<[string, string[]]> = [
       ['APARTMENT', ['apartment', 'flat']],
-      ['HOUSE', ['house']],
-      ['ROOM', ['room']],
+      ['HOUSE', ['house', 'ghar']],
+      ['ROOM', ['room', 'kamra', 'kamray']],
       ['HOSTEL', ['hostel']],
       ['STUDIO', ['studio']],
       ['PORTION', ['portion']],
@@ -125,7 +201,7 @@ export class AiService {
       filters,
       interpretation: query,
       notice:
-        'Local parser found only explicit details. Review filters before searching; it does not infer unmentioned preferences.',
+        'Rentra’s private parser extracts explicit details only. Review the filters before searching; it does not infer unmentioned preferences or use an external AI provider.',
     };
   }
 
@@ -205,6 +281,13 @@ export class AiService {
           ...listing.photos,
         ]),
       ].slice(0, 15),
+      duplicatePhotoCount:
+        [...listing.images.map((image) => image.url), ...listing.photos]
+          .length -
+        new Set([
+          ...listing.images.map((image) => image.url),
+          ...listing.photos,
+        ]).size,
     };
   }
 
@@ -228,20 +311,33 @@ export class AiService {
         kind: 'consistency',
         message: 'Title and address are identical; check the listing details.',
       });
-    if (!listing.photoUrls.length)
+    if (listing.photoUrls.length < 5)
       flags.push({
         kind: 'photos',
-        message: 'No photos are attached to review.',
+        message: `Only ${listing.photoUrls.length} unique photo(s) are attached; Rentra listings require at least 5.`,
+      });
+    if (listing.duplicatePhotoCount > 0)
+      flags.push({
+        kind: 'duplicate_photos',
+        message: `${listing.duplicatePhotoCount} repeated photo URL(s) were found.`,
+      });
+    if (!listing.city.trim() || !listing.area.trim())
+      flags.push({
+        kind: 'location',
+        message:
+          'City or area is missing; confirm the location before relying on this listing.',
       });
     return {
       riskLevel: flags.length ? 'REVIEW' : 'LOW',
-      confidence: 0.3,
       flags,
+      assessment: 'HUMAN_REVIEW_REQUIRED',
       nextSteps: [
         'Check the source listing and evidence yourself.',
         'This local check does not inspect image content or establish fraud.',
       ],
       visualAnalysis: 'not_available_local_model',
+      method:
+        'Explainable metadata rules; this check does not analyze image pixels.',
     };
   }
 
@@ -254,8 +350,15 @@ export class AiService {
         city: { contains: dto.city, mode: 'insensitive' },
         ...(dto.propertyType ? { type: dto.propertyType } : {}),
         ...(dto.rentalDuration ? { rentalDuration: dto.rentalDuration } : {}),
+        agreements: {
+          none: {
+            status: 'ACTIVE',
+            OR: [{ endDate: null }, { endDate: { gt: new Date() } }],
+          },
+        },
       },
-      take: 200,
+      orderBy: { updatedAt: 'desc' },
+      take: 500,
       select: { rent: true, area: true },
     });
     const area = dto.area
@@ -263,15 +366,16 @@ export class AiService {
           item.area.toLowerCase().includes(dto.area!.toLowerCase()),
         )
       : listings;
-    const rows = area.length >= 3 ? area : listings;
+    const usedAreaFilter = Boolean(dto.area && area.length >= 3);
+    const rows = usedAreaFilter ? area : listings;
     const values = rows.map((item) => item.rent).sort((a, b) => a - b);
     const middle = Math.floor(values.length / 2);
-    const median =
-      values.length === 0
-        ? null
-        : values.length % 2
-          ? values[middle]
-          : Math.round((values[middle - 1] + values[middle]) / 2);
+    const enoughComparables = values.length >= 3;
+    const median = !enoughComparables
+      ? null
+      : values.length % 2
+        ? values[middle]
+        : Math.round((values[middle - 1] + values[middle]) / 2);
     const comparisonPercent =
       median === null || dto.rent === undefined || median === 0
         ? null
@@ -285,10 +389,24 @@ export class AiService {
       summary:
         median === null
           ? 'There are not enough published comparable listings to estimate a local range.'
-          : `The median of ${values.length} matching Rentra listings is PKR ${median.toLocaleString()} per ${period}. This describes Rentra listings only, not the entire local market.`,
-      comparisonPercent,
+          : `Among ${values.length} available published Rentra ${dto.propertyType.toLowerCase().replaceAll('_', ' ')} listing(s)${usedAreaFilter ? ` in ${dto.area}` : ` in ${dto.city}`}, asking rents range from PKR ${values[0].toLocaleString()} to PKR ${values[values.length - 1].toLocaleString()}, with a median of PKR ${median.toLocaleString()} per ${period}.${dto.area && !usedAreaFilter ? ` Fewer than 3 matches were available in ${dto.area}, so the broader city sample is shown.` : ''} This is a platform sample, not the entire local market.`,
+      rentRange: enoughComparables
+        ? {
+            min: values[0],
+            median,
+            max: values[values.length - 1],
+            currency: 'PKR',
+            period: period.toUpperCase(),
+          }
+        : null,
+      comparisonPercent: enoughComparables ? comparisonPercent : null,
       utilitiesNote,
       sampleSize: values.length,
+      comparisonScope: usedAreaFilter
+        ? { city: dto.city, area: dto.area, propertyType: dto.propertyType }
+        : { city: dto.city, propertyType: dto.propertyType },
+      method:
+        'Descriptive statistics from currently available published Rentra listings; this does not use synthetic training data.',
       limitations: [
         'Rentra listing sample only',
         'Listing prices may differ from completed rental prices',
@@ -497,16 +615,12 @@ export class AiService {
 
   async summarizeReviews(userId: string, consent: boolean) {
     this.consent(consent);
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { roles: true },
-    });
-    const landlord = user?.roles.includes('LANDLORD') ?? false;
     const reviews = await this.prisma.review.findMany({
       where: {
-        ...(landlord
-          ? { landlordId: userId, reviewType: ReviewType.LANDLORD }
-          : { tenantId: userId, reviewType: ReviewType.TENANT }),
+        OR: [
+          { landlordId: userId, reviewType: ReviewType.LANDLORD },
+          { tenantId: userId, reviewType: ReviewType.TENANT },
+        ],
         agreementId: { not: null },
       },
       orderBy: { createdAt: 'desc' },

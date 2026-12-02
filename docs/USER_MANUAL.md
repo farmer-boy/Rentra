@@ -23,7 +23,7 @@ Rentra uses one account identity. Depending on capabilities and permissions, the
 
 ## AI and estimates
 
-Rentra assistant tools use local deterministic rules/templates; they are not a general generative AI assistant and do not analyze image contents. ML fair-rent output depends on the separate service and currently documented synthetic training-data limitation. Confirm suggestions independently.
+Rentra assistant tools use explainable local rules/templates and Rentra database comparisons; they are not a general generative AI assistant and do not analyze image contents. Search helper extracts explicit filters and can open Browse Listings with them. Rent guidance uses currently published Rentra comparables and reports the sample size and scope; it needs at least three comparable listings. These outputs are comparison aids, not professional valuations or safety/moderation decisions. Confirm suggestions independently.
 
 ## Account safety
 

@@ -1,80 +1,120 @@
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import {
-  BadGatewayException,
-  Injectable,
-  Logger,
-  ServiceUnavailableException,
-} from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { HttpService } from '@nestjs/axios';
+  ListingAvailability,
+  ListingPublicationStatus,
+  RentalDuration,
+} from '@prisma/client';
+import { PrismaService } from '../../common/prisma/prisma.service';
 import { EstimateRentDto } from './dto/estimate-rent.dto';
 
 export interface RentEstimateResult {
   fair_rent: number;
   badge: 'Fair' | 'Overpriced' | 'Good deal' | null;
   confidence_range: { lower: number; upper: number };
+  matched_filters: string[];
+  sample_size: number;
   notice: string;
 }
 
 @Injectable()
 export class RentEstimateService {
-  private readonly logger = new Logger(RentEstimateService.name);
-  private readonly serviceUrl: string;
-
-  constructor(
-    private readonly httpService: HttpService,
-    configService: ConfigService,
-  ) {
-    this.serviceUrl = (
-      configService.get<string>('ML_SERVICE_URL') ?? 'http://127.0.0.1:8001'
-    ).replace(/\/+$/, '');
-  }
+  constructor(private readonly prisma: PrismaService) {}
 
   async estimate(input: EstimateRentDto): Promise<RentEstimateResult> {
-    let response: RentEstimateResult;
-    try {
-      const result = await this.httpService.axiosRef.post<RentEstimateResult>(
-        `${this.serviceUrl}/predict`,
-        {
-          city: input.city,
-          area: input.area,
-          bedrooms: input.bedrooms,
-          bathrooms: input.bathrooms,
-          size_marla: input.sizeMarla,
-          furnished: input.furnished,
-          listed_rent:
-            input.listedRent && input.listedRent > 0
-              ? input.listedRent
-              : undefined,
+    const city = input.city.trim();
+    const area = input.area.trim();
+    const candidates = await this.prisma.listing.findMany({
+      where: {
+        publicationStatus: ListingPublicationStatus.PUBLISHED,
+        availability: ListingAvailability.AVAILABLE,
+        rentalDuration: {
+          in: [RentalDuration.MONTHLY, RentalDuration.LONG_TERM],
         },
-        { timeout: 5000 },
-      );
-      response = result.data;
-    } catch (error) {
-      if (this.hasClientErrorStatus(error)) {
-        throw new BadGatewayException(
-          'The rent estimation service rejected the listing details.',
-        );
+        ...(input.propertyType ? { type: input.propertyType } : {}),
+        city: { contains: city, mode: 'insensitive' },
+      },
+      orderBy: { updatedAt: 'desc' },
+      take: 500,
+      select: {
+        rent: true,
+        area: true,
+        bedrooms: true,
+        bathrooms: true,
+        sqft: true,
+        furnishedStatus: true,
+      },
+    });
+
+    const matchedFilters: string[] = [];
+    const narrow = <T>(
+      rows: T[],
+      predicate: (row: T) => boolean,
+      label: string,
+    ) => {
+      const filtered = rows.filter(predicate);
+      if (filtered.length >= 3) {
+        matchedFilters.push(label);
+        return filtered;
       }
-      this.logger.warn('ML rent estimator is unavailable');
+      return rows;
+    };
+    let comparables = narrow(
+      candidates,
+      (row) => row.area.toLowerCase().includes(area.toLowerCase()),
+      'area',
+    );
+    comparables = narrow(
+      comparables,
+      (row) => Math.abs(row.bedrooms - input.bedrooms) <= 1,
+      'bedrooms within one',
+    );
+    comparables = narrow(
+      comparables,
+      (row) => Math.abs(row.bathrooms - input.bathrooms) <= 1,
+      'bathrooms within one',
+    );
+    comparables = narrow(
+      comparables,
+      (row) =>
+        row.furnishedStatus === (input.furnished ? 'FURNISHED' : 'UNFURNISHED'),
+      'furnishing',
+    );
+    const targetSqft = input.sizeMarla * 272.25;
+    comparables = narrow(
+      comparables,
+      (row) => row.sqft >= targetSqft * 0.6 && row.sqft <= targetSqft * 1.4,
+      'similar size',
+    );
+
+    if (comparables.length < 3) {
       throw new ServiceUnavailableException(
-        'Rent estimation is temporarily unavailable. Please try again later.',
+        'Rentra needs at least 3 comparable published listings in this city before it can suggest a rent.',
       );
     }
 
-    if (
-      !Number.isFinite(response?.fair_rent) ||
-      response.fair_rent <= 0 ||
-      !Number.isFinite(response?.confidence_range?.lower) ||
-      !Number.isFinite(response?.confidence_range?.upper) ||
-      response.confidence_range.lower > response.confidence_range.upper ||
-      ![null, 'Fair', 'Good deal', 'Overpriced'].includes(response?.badge)
-    ) {
-      this.logger.warn('ML rent estimator returned an invalid response');
-      throw new ServiceUnavailableException(
-        'Rent estimation is temporarily unavailable. Please try again later.',
-      );
-    }
-    return response;
+    const rents = comparables.map((row) => row.rent).sort((a, b) => a - b);
+    const middle = Math.floor(rents.length / 2);
+    const median =
+      rents.length % 2
+        ? rents[middle]
+        : Math.round((rents[middle - 1] + rents[middle]) / 2);
+    const percentile = (fraction: number) =>
+      rents[Math.floor((rents.length - 1) * fraction)];
+    const badge = input.listedRent
+      ? input.listedRent * 100 > median * 115
+        ? 'Overpriced'
+        : input.listedRent * 10 < median * 9
+          ? 'Good deal'
+          : 'Fair'
+      : null;
+    return {
+      fair_rent: median,
+      badge,
+      confidence_range: { lower: percentile(0.25), upper: percentile(0.75) },
+      matched_filters: matchedFilters,
+      sample_size: rents.length,
+      notice: `Compared with ${rents.length} currently published Rentra listings in ${city}${input.propertyType ? ` for ${input.propertyType.toLowerCase().replaceAll('_', ' ')}` : ''}. The range is the sample's 25th–75th percentile; only filters with at least 3 matches were applied (${matchedFilters.length ? matchedFilters.join(', ') : 'city/type only'}). This is a platform sample, not a market valuation or guarantee.`,
+    };
   }
 
   async estimateForListing(input: EstimateRentDto) {
@@ -95,39 +135,15 @@ export class RentEstimateService {
       (input.listedRent !== undefined &&
         (!Number.isInteger(input.listedRent) || input.listedRent < 0))
     ) {
-      this.logger.warn(
-        'Listing rent estimate skipped because its details are outside the model input bounds',
-      );
       return null;
     }
 
     try {
       const estimate = await this.estimate(input);
-      return {
-        estimatedRent: Math.round(estimate.fair_rent),
-        priceBadge: estimate.badge,
-      };
+      return { estimatedRent: estimate.fair_rent, priceBadge: estimate.badge };
     } catch (error) {
-      if (!(error instanceof ServiceUnavailableException)) throw error;
-      this.logger.warn(
-        'Listing saved without a rent estimate because the ML service is unavailable',
-      );
-      return null;
+      if (error instanceof ServiceUnavailableException) return null;
+      throw error;
     }
-  }
-
-  private hasClientErrorStatus(error: unknown): boolean {
-    if (typeof error !== 'object' || error === null || !('response' in error)) {
-      return false;
-    }
-    const response = error.response;
-    return (
-      typeof response === 'object' &&
-      response !== null &&
-      'status' in response &&
-      typeof response.status === 'number' &&
-      response.status >= 400 &&
-      response.status < 500
-    );
   }
 }

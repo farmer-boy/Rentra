@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronRight, Monitor, Moon, Sun, UserRound, LockKeyhole, Shield, Bell } from 'lucide-react';
+import { ChevronRight, Monitor, Moon, Sun, UserRound, LockKeyhole, Shield, Bell, Menu, X } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
 import { useTheme } from '../../context/useTheme';
@@ -15,6 +15,7 @@ export default function SettingsPage() {
   const [searchParams] = useSearchParams();
   const { user, updateUser } = useAuthStore();
   const { themeMode, setThemeMode } = useTheme();
+  const [settingsMenuOpen, setSettingsMenuOpen] = useState(false);
   const handleBackToHome = () => {
     const roles = user?.roles ?? (user?.role ? [user.role] : []);
     navigate(roles.includes('ADMIN') ? '/admin' : '/dashboard');
@@ -138,7 +139,7 @@ export default function SettingsPage() {
               </div>
             </div>
             {profileLoading && <p className="text-xs text-gray-500">Loading account information...</p>}
-            <button onClick={() => void saveProfile()} disabled={profileSaving || profileLoading} className="px-3 md:px-4 py-1.5 md:py-2 bg-green-500 hover:bg-green-600 text-primary-contrast  text-[11px] md:text-[12px] font-semibold rounded-lg transition-colors disabled:opacity-50">
+            <button onClick={() => void saveProfile()} disabled={profileSaving || profileLoading} className="px-3 md:px-4 py-1.5 md:py-2 bg-primary hover:bg-primary-hover text-primary-contrast text-[11px] md:text-[12px] font-semibold rounded-lg transition-colors disabled:opacity-50">
               {profileSaving ? 'Saving...' : 'Save Changes'}
             </button>
             {profileError && <p role="alert" className="text-xs text-red-600">{profileError}</p>}
@@ -263,10 +264,13 @@ export default function SettingsPage() {
     <div className="min-h-screen bg-bg text-text">
       <header className="fixed inset-x-0 top-0 z-50 flex h-16 items-center justify-between border-b border-border bg-surface px-4 md:px-7">
         <button type="button" onClick={handleBackToHome} className="flex items-center gap-2.5" aria-label="Back to dashboard">
-          <span className="grid h-9 w-9 place-items-center rounded-lg bg-[rgb(var(--rentra-admin-sidebar-bg))] p-1"><img src="/rentra-mark-offwhite.png" alt="" className="h-full w-full object-contain" /></span>
+          <span className="grid h-9 w-9 place-items-center"><img src="/logo.svg" alt="" className="h-full w-full rounded-lg object-contain" /></span>
           <span className="text-lg font-bold text-text">Rentra</span>
         </button>
         <div className="flex items-center gap-2.5">
+          <button type="button" onClick={() => setSettingsMenuOpen((open) => !open)} className="grid h-9 w-9 place-items-center rounded-lg border border-border bg-surface2 text-text transition hover:bg-surface3 md:hidden" aria-label={settingsMenuOpen ? 'Close settings menu' : 'Open settings menu'} aria-expanded={settingsMenuOpen} aria-controls="settings-navigation">
+            {settingsMenuOpen ? <X size={19} /> : <Menu size={19} />}
+          </button>
           <div className="grid h-9 w-9 place-items-center overflow-hidden rounded-full border border-border bg-[rgb(var(--rentra-admin-sidebar-active))] text-xs font-bold text-[rgb(var(--rentra-admin-sidebar-active-foreground))]">
             {user?.avatarUrl ? <img src={user.avatarUrl} alt="Profile" className="h-full w-full object-cover" /> : user?.fullName?.split(' ').map((part) => part[0]).join('').toUpperCase() || 'U'}
           </div>
@@ -283,27 +287,31 @@ export default function SettingsPage() {
 
           <div className="flex flex-col md:flex-row gap-3 md:gap-6">
             {/* Left Sidebar */}
-            <div className="fixed inset-y-16 left-0 z-40 hidden w-64 flex-shrink-0 md:block">
-              <div className="h-full overflow-y-auto border-r text-[11px] md:text-[12px]" style={{ backgroundColor: 'rgb(var(--rentra-admin-sidebar-bg))', borderColor: 'rgb(var(--rentra-admin-sidebar-border))' }}>
+            {settingsMenuOpen && <button type="button" className="fixed inset-x-0 bottom-0 top-16 z-30 bg-black/55 md:hidden" onClick={() => setSettingsMenuOpen(false)} aria-label="Close settings menu" />}
+            <div id="settings-navigation" className={`fixed inset-y-16 left-0 z-40 w-[min(17rem,85vw)] flex-shrink-0 md:block md:w-64 ${settingsMenuOpen ? 'block' : 'hidden'}`}>
+              <div className="settings-sidebar-shell h-full overflow-y-auto border-r text-[11px] md:text-[12px]">
                 <div className="flex items-center gap-3 border-b px-4 py-5" style={{ borderColor: 'rgb(var(--rentra-admin-sidebar-border))' }}>
-                  <img src="/rentra-mark-offwhite.png" alt="" className="h-9 w-9 rounded-lg bg-[rgb(var(--rentra-admin-sidebar-active))] p-1 object-contain" />
-                  <span className="text-lg font-bold" style={{ color: 'var(--text)' }}>Settings</span>
+                  <img src="/logo.svg" alt="" className="h-9 w-9 rounded-lg object-contain" />
+                  <span className="text-lg font-bold text-[#f3f4f1]">Settings</span>
                 </div>
                 {[{ id: 'profile-info', label: 'Profile information', icon: <UserRound size={17} /> }, { id: 'display', label: 'Display', icon: <Monitor size={17} /> }, { id: 'general', label: 'General preferences', icon: <Sun size={17} /> }, { id: 'syncing', label: 'Syncing options', icon: <ChevronRight size={17} /> }, { id: 'account-management', label: 'Account management', icon: <UserRound size={17} /> }].map((item) => (
-                  <button key={item.id} onClick={() => { setActiveSection('account-preferences'); setActiveSubMenu(item.id as AccountSubMenu); }} className={`flex w-full items-center gap-3 border-b px-3 py-3 text-left text-[10px] font-semibold transition-colors md:px-4 md:text-[12px] ${activeSection === 'account-preferences' && activeSubMenu === item.id ? 'bg-[rgb(var(--rentra-admin-sidebar-active))] text-[rgb(var(--rentra-admin-sidebar-active-foreground))]' : 'text-text hover:bg-[rgb(var(--rentra-admin-sidebar-hover))]'}`} style={{ borderColor: 'rgb(var(--rentra-admin-sidebar-border))' }}>
+                  <button key={item.id} onClick={() => { setActiveSection('account-preferences'); setActiveSubMenu(item.id as AccountSubMenu); setSettingsMenuOpen(false); }} className={`settings-sidebar-item ${activeSection === 'account-preferences' && activeSubMenu === item.id ? 'settings-sidebar-item-current' : ''}`}>
                     {item.icon}<span>{item.label}</span>
                   </button>
                 ))}
 
-                <button onClick={() => setActiveSection('sign-in-security')} className={`flex w-full items-center gap-3 border-b px-3 py-3 text-left text-[10px] font-semibold tracking-wide transition-colors md:px-4 md:text-[12px] ${activeSection === 'sign-in-security' ? 'bg-[rgb(var(--rentra-admin-sidebar-active))] text-[rgb(var(--rentra-admin-sidebar-active-foreground))]' : 'text-text hover:bg-[rgb(var(--rentra-admin-sidebar-hover))]'}`} style={{ borderColor: 'rgb(var(--rentra-admin-sidebar-border))' }}><LockKeyhole size={17} />
+                <button onClick={() => { setActiveSection('sign-in-security'); setSettingsMenuOpen(false); }} className={`settings-sidebar-item ${activeSection === 'sign-in-security' ? 'settings-sidebar-item-current' : ''}`}>
+                  <LockKeyhole size={17} />
                   SIGN IN & SECURITY
                 </button>
 
-                <button onClick={() => setActiveSection('data-privacy')} className={`flex w-full items-center gap-3 border-b px-3 py-3 text-left text-[10px] font-semibold tracking-wide transition-colors md:px-4 md:text-[12px] ${activeSection === 'data-privacy' ? 'bg-[rgb(var(--rentra-admin-sidebar-active))] text-[rgb(var(--rentra-admin-sidebar-active-foreground))]' : 'text-text hover:bg-[rgb(var(--rentra-admin-sidebar-hover))]'}`} style={{ borderColor: 'rgb(var(--rentra-admin-sidebar-border))' }}><Shield size={17} />
+                <button onClick={() => { setActiveSection('data-privacy'); setSettingsMenuOpen(false); }} className={`settings-sidebar-item ${activeSection === 'data-privacy' ? 'settings-sidebar-item-current' : ''}`}>
+                  <Shield size={17} />
                   DATA PRIVACY
                 </button>
 
-                <button onClick={() => setActiveSection('notifications')} className={`flex w-full items-center gap-3 px-3 py-3 text-left text-[10px] font-semibold tracking-wide transition-colors md:px-4 md:text-[12px] ${activeSection === 'notifications' ? 'bg-[rgb(var(--rentra-admin-sidebar-active))] text-[rgb(var(--rentra-admin-sidebar-active-foreground))]' : 'text-text hover:bg-[rgb(var(--rentra-admin-sidebar-hover))]'}`}><Bell size={17} />
+                <button onClick={() => { setActiveSection('notifications'); setSettingsMenuOpen(false); }} className={`settings-sidebar-item ${activeSection === 'notifications' ? 'settings-sidebar-item-current' : ''}`}>
+                  <Bell size={17} />
                   NOTIFICATIONS
                 </button>
               </div>

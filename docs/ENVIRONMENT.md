@@ -19,11 +19,9 @@ Never copy real `.env` values into documentation, screenshots, logs, or version 
 | `ADMIN_EMAIL` | Recipient for contact-form notifications | Backend; optional |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER` | SMS delivery | Optional; credentials are server secrets |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Image upload service | Optional; secret stays backend-side |
-| `ML_SERVICE_URL` | Fair-rent model service URL | Optional; sample defaults to local port 8001 |
-| `AI_SERVICE_URL` | Private deterministic AI service URL | Configure only if confirmed by backend source/config |
 | `EXPO_PUBLIC_API_URL` | Mobile API base URL | Public build-time URL, not a credential |
 
-Payment variables appear in `.env.example`, but the code comments state provider adapters are not implemented/configured; presence of credentials alone does not enable safe checkout. Local service default ports are not proof of production availability.
+The active local assistant and comparable-rent guidance require no AI-provider key. The optional recommendation-ranking model uses the existing Python FastAPI service and NestJS sends only numeric, anonymized feature vectors. Configure `RENTRA_AI_SERVICE_URL` in the backend as the base URL of that FastAPI service and set the same private `RENTRA_AI_INTERNAL_TOKEN` in both processes. `RENTRA_RECOMMENDATION_MODEL_PATH` optionally overrides the Python model artifact path; by default it is `packages/ai-service/data/recommendation-model.joblib`. The model artifact is ignored by Git and must be persisted separately if the service filesystem is ephemeral. If the service is absent, misconfigured, or has no trained artifact, recommendations continue using NestJS rule-based ranking. Training stays inactive until the database has enough real, explicitly attributed interactions. The standalone `apps/ml-service` fair-rent demo uses generated sample data and is not used for recommendation ranking. Payment variables appear in `.env.example`, but provider adapters are not fully implemented/configured; presence of credentials alone does not enable safe checkout.
 
 ## Safe configuration steps
 

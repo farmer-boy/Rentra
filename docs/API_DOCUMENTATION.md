@@ -283,7 +283,69 @@ Source: [`apps/backend/src/modules/recommendations/ai.controller.ts`](../apps/ba
 
 Source: [`apps/backend/src/modules/recommendations/recommendations.controller.ts`](../apps/backend/src/modules/recommendations/recommendations.controller.ts)
 
-- `GET /api/recommendations`
+- `GET /api/recommendations` — optional authentication; returns rule-based ranked listings. Authenticated responses are recorded as recommendation exposures for evaluation.
+- `GET /api/recommendations/preferences` — authenticated; returns the caller's preference summary.
+- `GET /api/recommendations/interactions?limit=50` — authenticated; returns only the caller's views, favorites and feedback.
+- `POST /api/recommendations/:listingId/interactions` — authenticated; body: `{"type":"VIEWED|FAVORITED|INTERESTED|NOT_INTERESTED"}`. The user ID always comes from the token.
+
+## Recommendation evaluation (admin only)
+
+### Recommendation model operations (admin only)
+
+- `GET /api/admin/analytics/recommendations/model` reports whether the internal FastAPI service and model are active, plus database exposure/user/batch counts and minimum data thresholds.
+- `POST /api/admin/analytics/recommendations/model/train` prepares labels from recommendation exposures, later feedback, favorites, and attributed clicks, then asks the private ML service to train. No user identifiers or free-text fields are sent to Python. Unclicked exposures are not treated as negative examples. The endpoint returns `INSUFFICIENT_DATA` until real data satisfies thresholds.
+
+Both routes require a bearer token for an `ADMIN` account. Example status response when no exposure data exists:
+
+```json
+{
+  "configured": false,
+  "modelActive": false,
+  "dataStatus": "INSUFFICIENT_DATA",
+  "observedExposures": 0,
+  "uniqueUsers": 0,
+  "recommendationBatches": 0,
+  "minimums": { "labelledExamples": 100, "uniqueUsers": 10, "positiveExamples": 25, "negativeExamples": 25, "recommendationBatches": 10 },
+  "accuracyClaimed": false
+}
+```
+
+Authenticated `GET /api/recommendations` responses identify `strategy` as `ML_LOGISTIC_REGRESSION` only when a valid model ranking was returned; otherwise it reports `RULE_BASED`. The numeric score is a relative 0–100 ranking score and is not a model accuracy percentage.
+
+Source: [`apps/backend/src/modules/admin/admin.controller.ts`](../apps/backend/src/modules/admin/admin.controller.ts)
+
+- `GET /api/admin/analytics/recommendations?days=30&k=5` — requires an administrator bearer token. `days` is 1–365 and `k` is 1–20.
+
+Example response shape (counts and rates depend on the live database):
+
+```json
+{
+  "totals": {
+    "recommendationsGenerated": 120,
+    "propertiesViewedFromRecommendations": 32,
+    "interestedProperties": 14,
+    "favoritedProperties": 9,
+    "rejectedRecommendations": 3,
+    "scoredRecommendations": 120
+  },
+  "metrics": {
+    "precisionAtK": 0.4,
+    "recallAtK": 0.67,
+    "clickThroughRate": 0.2667,
+    "interestedRate": 0.1167,
+    "favoriteConversionRate": 0.075,
+    "notInterestedRate": 0.025,
+    "averageMatchScore": 61.25,
+    "labelCoverageAtK": 0.5
+  },
+  "dataStatus": "MEASURED",
+  "dataSource": "LIVE_DATABASE",
+  "isSimulated": false,
+  "accuracyClaimed": false
+}
+```
+
+The sample values above are illustrative only, not reported project results. Precision counts explicitly confirmed relevant top-K results (Interested or Favorited) over top-K exposures; `labelCoverageAtK` shows the proportion with explicit positive or negative feedback. Recall is measured among relevant properties actually served in the selected period, not every relevant property in the full inventory. Match scores are explainable rule-based ranking scores, not machine-learning accuracy. Metrics are `null` or `INSUFFICIENT_DATA` when the database has too little evidence.
 
 ## `listings`
 
@@ -384,49 +446,12 @@ Payload field names are defined in the linked controller DTOs; endpoints without
 
 - Payment initiation resolves amount and payer on the server. Real payment completion depends on provider adapter/signature verification, which is not established by schema presence alone.
 - Admin user verification submission route may reject direct verification; use the identity/host/property submission workflow.
-- Optional integrations (OAuth, email/SMS, uploads, ML/AI) require server configuration.
+- Optional integrations (OAuth, email/SMS, and uploads) require server configuration. The active AI-assisted routes use local backend rules and the Rentra database; they do not require a separate provider.
 
-## AI and ML service endpoints
+## AI-assisted API behavior
 
-These services are not exposed under `/api`; they are separate FastAPI applications.
+The active `POST /api/ai/*` routes are NestJS controller operations, not proxies to a FastAPI server. All require a bearer JWT, an allowed role, and the DTO's `consent: true` field. They use explainable local rules/templates and selected Rentra database data. They do not call an external model provider or analyze photo pixels. Listing risk is advisory and must not approve/reject a property automatically.
 
-### Deterministic local AI service
+The active rent estimate `POST /api/listings/estimate-rent` accepts `city`, `area`, `bedrooms`, `bathrooms`, `sizeMarla`, `furnished`, and optional `listedRent`. The backend compares the input with currently available published Rentra listings, requiring at least three comparables. It returns a median (`fair_rent`), an interquartile range (`confidence_range`), optional relative badge, and a notice describing its Rentra-only sample. The range is descriptive, not a statistical confidence guarantee or independent market valuation. If there are too few listings, it returns a service error instead of synthetic estimates.
 
-The source at `packages/ai-service/app/main.py` provides:
-
-- `GET http://127.0.0.1:8000/health`
-- `POST http://127.0.0.1:8000/assist/search/parse`
-- `POST http://127.0.0.1:8000/assist/listing/copy`
-- `POST http://127.0.0.1:8000/assist/listing/scan`
-- `POST http://127.0.0.1:8000/assist/rent/guidance`
-- `POST http://127.0.0.1:8000/assist/maintenance/triage`
-- `POST http://127.0.0.1:8000/assist/agreement/explain`
-- `POST http://127.0.0.1:8000/assist/chat/draft`
-- `POST http://127.0.0.1:8000/assist/reviews/summary`
-- `POST http://127.0.0.1:8000/assist/recommendations/explain`
-- `POST http://127.0.0.1:8000/assist/admin/risk`
-
-The NestJS service forwards the corresponding operations through `/api/ai/*`. AI requests require JWT authentication and role guards. Request bodies include a `consent` boolean for operations implemented through `AiConsentDto`.
-
-### Fair-rent ML service
-
-The source at `apps/ml-service/main.py` provides:
-
-- `GET http://127.0.0.1:8001/health`
-- `POST http://127.0.0.1:8001/predict`
-
-`POST /predict` fields:
-
-```json
-{
-  "city": "Lahore",
-  "area": "DHA",
-  "bedrooms": 3,
-  "bathrooms": 2,
-  "size_marla": 5,
-  "furnished": true,
-  "listed_rent": 100000
-}
-```
-
-`listed_rent` is optional. The service returns `fair_rent`, `badge`, `confidence_range` and a synthetic-data notice. The backend route `POST /api/listings/estimate-rent` accepts camelCase DTO fields (`city`, `area`, `bedrooms`, `bathrooms`, `sizeMarla`, `furnished`, `listedRent`) and forwards normalized snake_case fields to the ML service.
+`apps/ml-service` exposes a separate optional FastAPI demo at `/health` and `/predict`; its checked-in training data is synthetic and it is not called by the active API. `packages/ai-service` is also an older standalone assistant not called by the active API. Neither service should be presented as active production AI integration.

@@ -10,6 +10,7 @@ __pycache__/
 .venv/
 *.egg-info/
 .neon
+packages/ai-service/data/recommendation-model.joblib
 node_modules
 
 # pnpm local store

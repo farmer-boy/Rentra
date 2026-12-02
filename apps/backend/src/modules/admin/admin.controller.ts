@@ -33,6 +33,9 @@ import { ModerationActionDto } from '../reports/dto/moderation-action.dto';
 import { InvestigationNoteDto } from '../audit/dto/investigation-note.dto';
 import { AdminListQueryDto } from './dto/admin-list-query.dto';
 import { SendUserNoticeDto } from './dto/send-user-notice.dto';
+import { RecommendationEvaluationService } from '../recommendations/recommendation-evaluation.service';
+import { RecommendationEvaluationQueryDto } from '../recommendations/dto/recommendation-evaluation-query.dto';
+import { RecommendationMlService } from '../recommendations/recommendation-ml.service';
 
 @ApiTags('Admin')
 @Controller('admin')
@@ -43,6 +46,8 @@ export class AdminController {
   constructor(
     private readonly adminService: AdminService,
     private readonly disputesService: DisputesService,
+    private readonly recommendationEvaluationService: RecommendationEvaluationService,
+    private readonly recommendationMlService: RecommendationMlService,
   ) {}
 
   // User Management Endpoints
@@ -285,6 +290,38 @@ export class AdminController {
   }
 
   // Dashboard Endpoints
+  @Get('analytics/recommendations')
+  @ApiOperation({
+    summary: 'Get privacy-preserving recommendation evaluation metrics',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Aggregate recommendation metrics for the requested period',
+  })
+  async getRecommendationMetrics(
+    @Query() query: RecommendationEvaluationQueryDto,
+  ) {
+    return this.recommendationEvaluationService.getPlatformMetrics(query);
+  }
+
+  @Get('analytics/recommendations/model')
+  @ApiOperation({
+    summary: 'Get recommendation ML model status and training-data readiness',
+  })
+  async getRecommendationModelStatus() {
+    return this.recommendationMlService.getStatus();
+  }
+
+  @Post('analytics/recommendations/model/train')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Train the recommendation ML model from eligible database interactions',
+  })
+  async trainRecommendationModel() {
+    return this.recommendationMlService.trainFromDatabase();
+  }
+
   @Get('dashboard/stats')
   @ApiOperation({ summary: 'Get dashboard statistics' })
   @ApiResponse({ status: 200, description: 'Dashboard statistics' })

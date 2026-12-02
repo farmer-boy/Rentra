@@ -7,6 +7,7 @@ export interface FairRentEstimateInput {
   bathrooms: number;
   sizeMarla: number;
   furnished: boolean;
+  propertyType?: string;
   listedRent?: number;
 }
 

@@ -74,6 +74,7 @@ export class PropertiesService {
         ? await this.rentEstimateService.estimateForListing({
             city: dto.city,
             area: dto.area,
+            propertyType: dto.type,
             bedrooms: dto.bedrooms,
             bathrooms: dto.bathrooms,
             sizeMarla,
@@ -676,6 +677,7 @@ export class PropertiesService {
         ? await this.rentEstimateService.estimateForListing({
             city: dto.city ?? current.city ?? '',
             area: dto.area ?? current.area ?? '',
+            propertyType: dto.type ?? current.propertyType,
             bedrooms: dto.bedrooms ?? current.bedrooms,
             bathrooms: dto.bathrooms ?? current.bathrooms,
             sizeMarla: nextSizeMarla,

@@ -45,7 +45,7 @@ export default function Contact() {
       <nav className="fixed top-0 left-0 right-0 z-50 backdrop-blur-md transition bg-bg/90 border-border border-b">
         <div className="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
           <Link to="/" className="flex items-center gap-3 hover:opacity-80 transition group">
-            <img src="/logo.jpg" alt="Rentra logo" className="w-10 h-10 rounded-lg object-cover shadow-lg transition group-hover:shadow-primary/50" style={{filter: 'drop-shadow(0 4px 6px rgb(var(--rentra-shadow) / 10%)) drop-shadow(0 0 8px rgb(var(--rentra-shadow) / 5%))'}} />
+            <img src="/logo.svg" alt="Rentra logo" className="w-10 h-10 rounded-lg object-contain shadow-lg transition group-hover:shadow-primary/50" style={{filter: 'drop-shadow(0 4px 6px rgb(var(--rentra-shadow) / 10%)) drop-shadow(0 0 8px rgb(var(--rentra-shadow) / 5%))'}} />
             <div>
               <div className="text-xl font-bold text-green-500">Rentra</div>
               <div className="text-[10px] text-green-400/70 font-semibold tracking-wider">RENT WITH CLARITY</div>

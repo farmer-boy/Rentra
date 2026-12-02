@@ -306,7 +306,7 @@ export default function Register() {
                 title="Go to home"
               >
                 <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-lg border border-border bg-surface2">
-                  <img src="/logo.jpg" alt="Rentra" className="h-full w-full object-contain" style={{filter: 'drop-shadow(0 8px 12px rgb(var(--rentra-shadow) / 15%))'}} />
+                  <img src="/logo.svg" alt="Rentra" className="h-full w-full object-contain" style={{filter: 'drop-shadow(0 8px 12px rgb(var(--rentra-shadow) / 15%))'}} />
                 </div>
                 <h2 className="text-2xl font-bold text-text">Rentra</h2>
               </button>

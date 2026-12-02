@@ -4,11 +4,13 @@ import { useNavigate } from 'react-router-dom';
 import StatCard from '../../components/ui/StatCard';
 import Card from '../../components/ui/Card';
 import Pill from '../../components/ui/Pill';
-import { Bot, Lightbulb, Star, FileText, CreditCard, Home } from 'lucide-react';
+import { Bot, Lightbulb, Star, FileText, CreditCard, Home, Sparkles, Heart, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { usersAPI } from '../../api/users';
 import { agreementsAPI } from '../../api/agreements';
 import { disputesAPI } from '../../api/disputes';
 import { reportsAPI } from '../../api/reports';
+import { recommendationsAPI, type RecommendationResponse } from '../../api/recommendations';
+import { favoritesAPI } from '../../api/favorites';
 import { useTimeGreeting } from '../../utils/useTimeGreeting';
 
 interface Profile {
@@ -44,6 +46,32 @@ export default function TenantDashboard() {
   const [fakeReportCount, setFakeReportCount] = useState<number | null>(null);
   const [fakeReportsLoading, setFakeReportsLoading] = useState(true);
   const [fakeReportsError, setFakeReportsError] = useState(false);
+  const [recommendations, setRecommendations] = useState<RecommendationResponse | null>(null);
+  const [recommendationsError, setRecommendationsError] = useState(false);
+  const [recommendationAction, setRecommendationAction] = useState<string | null>(null);
+  const [recommendationActionError, setRecommendationActionError] = useState(false);
+
+  const updateRecommendation = async (
+    listingId: string,
+    type: 'FAVORITED' | 'INTERESTED' | 'NOT_INTERESTED',
+    currentlyFavorited = false,
+  ) => {
+    setRecommendationAction(listingId);
+    setRecommendationActionError(false);
+    try {
+      if (type === 'FAVORITED' && currentlyFavorited) {
+        await favoritesAPI.remove(listingId);
+      } else {
+        await recommendationsAPI.recordInteraction(listingId, type);
+      }
+      const refreshed = await recommendationsAPI.list({ page: 1, limit: 3 });
+      setRecommendations(refreshed);
+    } catch {
+      setRecommendationActionError(true);
+    } finally {
+      setRecommendationAction(null);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -60,6 +88,10 @@ export default function TenantDashboard() {
     void refreshProfile();
     const profileTimer = window.setInterval(() => void refreshProfile(), 15_000);
     if (user?.id) {
+      recommendationsAPI.list({ page: 1, limit: 3 })
+        .then((response) => { if (active) setRecommendations(response); })
+        .catch(() => { if (active) setRecommendationsError(true); });
+
       agreementsAPI.mine<DashboardAgreement>()
         .then((records) => {
           if (!active) return;
@@ -141,6 +173,76 @@ export default function TenantDashboard() {
           </button>
         ))}
       </div>
+
+      <Card className="mb-3">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2 text-sm font-bold text-text">
+              <Sparkles size={16} className="text-primary" />
+              Recommended for you
+            </div>
+            <p className="mt-1 text-xs text-text-muted">
+              {recommendations?.personalized
+                ? 'Ranked from your recent property searches and activity.'
+                : 'Available listings to help you get started.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/dashboard/listings')}
+            className="text-xs font-semibold text-primary hover:underline"
+          >
+            Browse all →
+          </button>
+        </div>
+        {recommendationsError ? (
+          <p role="alert" className="py-3 text-xs text-red-500">Recommendations are unavailable right now.</p>
+        ) : !recommendations ? (
+          <p className="py-3 text-xs text-text-muted">Finding properties that fit your preferences…</p>
+        ) : recommendations.items.length === 0 ? (
+          <p className="py-3 text-xs text-text-muted">No available listings match your recent preferences yet. Try adjusting your search filters.</p>
+        ) : (
+          <>
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+            {recommendations.items.map(({ property, score, reasons, userInteraction }) => (
+              <article
+                key={property.id}
+                className="rounded-xl border border-border p-3 transition-colors hover:bg-surface-2"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    void recommendationsAPI.recordInteraction(property.id, 'VIEWED').catch(() => undefined);
+                    navigate(`/dashboard/listings/${property.id}`);
+                  }}
+                  className="w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                <div className="flex items-start justify-between gap-2">
+                  <span className="line-clamp-1 text-xs font-bold text-text">{property.title}</span>
+                  <span className="shrink-0 text-xs font-bold text-primary">{score === null ? 'Suggested' : `${score}% match`}</span>
+                </div>
+                <p className="mt-1 text-xs text-text-muted">{[property.area, property.city].filter(Boolean).join(', ') || 'Location not specified'}</p>
+                <p className="mt-1 text-xs font-semibold text-text">Rs {Number(property.price).toLocaleString()} / month</p>
+                <p className="mt-2 line-clamp-2 text-[11px] text-text-muted">{reasons.join(' · ')}</p>
+                </button>
+                <div className="mt-3 flex flex-wrap gap-2 border-t border-border pt-2">
+                  <button type="button" disabled={recommendationAction === property.id} aria-pressed={Boolean(userInteraction?.favorited)} onClick={() => void updateRecommendation(property.id, 'FAVORITED', Boolean(userInteraction?.favorited))} className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[11px] text-text hover:bg-surface-2 disabled:opacity-50">
+                    <Heart size={13} fill={userInteraction?.favorited ? 'currentColor' : 'none'} /> {userInteraction?.favorited ? 'Saved' : 'Save'}
+                  </button>
+                  <button type="button" disabled={recommendationAction === property.id} aria-pressed={userInteraction?.feedback === 'INTERESTED'} onClick={() => void updateRecommendation(property.id, 'INTERESTED')} className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[11px] text-text hover:bg-surface-2 disabled:opacity-50">
+                    <ThumbsUp size={13} /> Interested
+                  </button>
+                  <button type="button" disabled={recommendationAction === property.id} aria-pressed={userInteraction?.feedback === 'NOT_INTERESTED'} onClick={() => void updateRecommendation(property.id, 'NOT_INTERESTED')} className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[11px] text-text hover:bg-surface-2 disabled:opacity-50">
+                    <ThumbsDown size={13} /> Not interested
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+          {recommendationActionError && <p role="alert" className="mt-2 text-xs text-red-500">Your recommendation feedback could not be saved. Please try again.</p>}
+          </>
+        )}
+      </Card>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
         <Card>

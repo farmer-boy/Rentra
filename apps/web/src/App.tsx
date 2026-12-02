@@ -1,17 +1,17 @@
 import { BrowserRouter, Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Toaster } from 'react-hot-toast';
 
 // Context
 import { ThemeProvider } from './context/ThemeContext';
 
 // Auth
-import Login from './pages/auth/Login';
-import Register from './pages/auth/Register';
-import PasswordRecovery from './pages/auth/PasswordRecovery';
-import VerifyEmail from './pages/auth/VerifyEmail';
-import HomePage from './pages/home/HomePage';
-import Contact from './pages/contact/Contact';
+const Login = lazy(() => import('./pages/auth/Login'));
+const Register = lazy(() => import('./pages/auth/Register'));
+const PasswordRecovery = lazy(() => import('./pages/auth/PasswordRecovery'));
+const VerifyEmail = lazy(() => import('./pages/auth/VerifyEmail'));
+const HomePage = lazy(() => import('./pages/home/HomePage'));
+const Contact = lazy(() => import('./pages/contact/Contact'));
 
 // Layout
 import DashboardLayout from './components/layout/DashboardLayout';
@@ -19,62 +19,62 @@ import AdminLayout from './components/layout/AdminLayout';
 import ProtectedRoute from './components/layout/ProtectedRoute';
 
 // Shared
-import SettingsPage from './pages/settings/SettingsPage';
+const SettingsPage = lazy(() => import('./pages/settings/SettingsPage'));
 
 // Tenant Pages
-import TenantDashboard from './pages/tenant/TenantDashboard';
-import BrowseListings from './pages/tenant/BrowseListings';
-import ListingDetails from './pages/tenant/ListingDetails';
+const TenantDashboard = lazy(() => import('./pages/tenant/TenantDashboard'));
+const BrowseListings = lazy(() => import('./pages/tenant/BrowseListings'));
+const ListingDetails = lazy(() => import('./pages/tenant/ListingDetails'));
 import PublicListingsLayout from './components/layout/PublicListingsLayout';
-import SavedListings from './pages/tenant/SavedListings';
-import SavedSearches from './pages/tenant/SavedSearches';
-import TenantRentalRequests from './pages/tenant/RentalRequests';
-import TenantBookings from './pages/tenant/Bookings';
-import AIDetector from './pages/tenant/AIDetector';
-import RentEstimator from './pages/tenant/RentEstimator';
-import Agreements from './pages/tenant/Agreements';
-import Payments from './pages/tenant/Payments';
-import Disputes from './pages/tenant/Disputes';
-import MaintenanceRequests from './pages/tenant/MaintenanceRequests';
-import Profile from './pages/tenant/Profile';
-import ReviewsAndRatings from './pages/tenant/ReviewsAndRatings';
-import PostProperty from './pages/tenant/PostProperty';
+const SavedListings = lazy(() => import('./pages/tenant/SavedListings'));
+const SavedSearches = lazy(() => import('./pages/tenant/SavedSearches'));
+const TenantRentalRequests = lazy(() => import('./pages/tenant/RentalRequests'));
+const TenantBookings = lazy(() => import('./pages/tenant/Bookings'));
+const AIDetector = lazy(() => import('./pages/tenant/AIDetector'));
+const RentEstimator = lazy(() => import('./pages/tenant/RentEstimator'));
+const Agreements = lazy(() => import('./pages/tenant/Agreements'));
+const Payments = lazy(() => import('./pages/tenant/Payments'));
+const Disputes = lazy(() => import('./pages/tenant/Disputes'));
+const MaintenanceRequests = lazy(() => import('./pages/tenant/MaintenanceRequests'));
+const Profile = lazy(() => import('./pages/tenant/Profile'));
+const ReviewsAndRatings = lazy(() => import('./pages/tenant/ReviewsAndRatings'));
+const PostProperty = lazy(() => import('./pages/tenant/PostProperty'));
 
 // Landlord Pages
-import LandlordProfile from './pages/landlord/Profile';
-import LandlordPostProperty from './pages/landlord/PostProperty';
-import MyProperties from './pages/landlord/MyProperties';
-import MyTenants from './pages/landlord/MyTenants';
-import PendingApplications from './pages/landlord/PendingApplications';
-import LandlordAgreements from './pages/landlord/Agreements';
-import PaymentsReceived from './pages/landlord/PaymentsReceived';
-import IncomeReport from './pages/landlord/IncomeReport';
-import LandlordMaintenanceRequests from './pages/landlord/MaintenanceRequests';
-import LandlordFakeDetector from './pages/landlord/FakeDetector';
-import LandlordDashboard from './pages/landlord/LandlordDashboard';
-import LandlordBookings from './pages/landlord/Bookings';
-import LandlordAvailability from './pages/landlord/Availability';
-import LandlordVerification from './pages/landlord/Verification';
-import RentraBoost from './pages/landlord/RentraBoost';
-import ChatPage from './pages/messages/ChatPage';
+const LandlordProfile = lazy(() => import('./pages/landlord/Profile'));
+const LandlordPostProperty = lazy(() => import('./pages/landlord/PostProperty'));
+const MyProperties = lazy(() => import('./pages/landlord/MyProperties'));
+const MyTenants = lazy(() => import('./pages/landlord/MyTenants'));
+const PendingApplications = lazy(() => import('./pages/landlord/PendingApplications'));
+const LandlordAgreements = lazy(() => import('./pages/landlord/Agreements'));
+const PaymentsReceived = lazy(() => import('./pages/landlord/PaymentsReceived'));
+const IncomeReport = lazy(() => import('./pages/landlord/IncomeReport'));
+const LandlordMaintenanceRequests = lazy(() => import('./pages/landlord/MaintenanceRequests'));
+const LandlordFakeDetector = lazy(() => import('./pages/landlord/FakeDetector'));
+const LandlordDashboard = lazy(() => import('./pages/landlord/LandlordDashboard'));
+const LandlordBookings = lazy(() => import('./pages/landlord/Bookings'));
+const LandlordAvailability = lazy(() => import('./pages/landlord/Availability'));
+const LandlordVerification = lazy(() => import('./pages/landlord/Verification'));
+const RentraBoost = lazy(() => import('./pages/landlord/RentraBoost'));
+const ChatPage = lazy(() => import('./pages/messages/ChatPage'));
 
 // Admin Pages
-import AdminDashboard from './pages/admin/AdminDashboard';
-import AdminProfile from './pages/admin/Profile';
-import AdminAllUsers from './pages/admin/AllUsers';
-import AdminUserDetails from './pages/admin/AdminUserDetails';
-import AdminAllDisputes from './pages/admin/AllDisputes';
-import AdminPlatformAnalytics from './pages/admin/PlatformAnalytics';
-import AdminMessages from './pages/admin/Messages';
-import AdminResourcePage from './pages/admin/AdminResourcePage';
-import VerificationQueue from './pages/admin/VerificationQueue';
-import NotificationsPage from './pages/notifications/NotificationsPage';
-import SupportPage from './pages/support/SupportPage';
-import SupportTickets from './pages/admin/SupportTickets';
-import Viewings from './pages/dashboard/Viewings';
-import AreaInsights from './pages/dashboard/AreaInsights';
-import CompareListings from './pages/tenant/CompareListings';
-import RentraAI from './pages/dashboard/RentraAI';
+const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
+const AdminProfile = lazy(() => import('./pages/admin/Profile'));
+const AdminAllUsers = lazy(() => import('./pages/admin/AllUsers'));
+const AdminUserDetails = lazy(() => import('./pages/admin/AdminUserDetails'));
+const AdminAllDisputes = lazy(() => import('./pages/admin/AllDisputes'));
+const AdminPlatformAnalytics = lazy(() => import('./pages/admin/PlatformAnalytics'));
+const AdminMessages = lazy(() => import('./pages/admin/Messages'));
+const AdminResourcePage = lazy(() => import('./pages/admin/AdminResourcePage'));
+const VerificationQueue = lazy(() => import('./pages/admin/VerificationQueue'));
+const NotificationsPage = lazy(() => import('./pages/notifications/NotificationsPage'));
+const SupportPage = lazy(() => import('./pages/support/SupportPage'));
+const SupportTickets = lazy(() => import('./pages/admin/SupportTickets'));
+const Viewings = lazy(() => import('./pages/dashboard/Viewings'));
+const AreaInsights = lazy(() => import('./pages/dashboard/AreaInsights'));
+const CompareListings = lazy(() => import('./pages/tenant/CompareListings'));
+const RentraAI = lazy(() => import('./pages/dashboard/RentraAI'));
 import { useAuthStore } from './store/authStore';
 
 function NotFoundPage() {
@@ -167,6 +167,7 @@ function AppContent() {
           },
         }}
       />
+      <Suspense fallback={<main role="status" className="flex min-h-[50vh] items-center justify-center bg-[var(--bg)] p-6 text-sm text-[var(--text-muted)]">Loading Rentra…</main>}>
       <Routes>
         {/* Public */}
         <Route path="/" element={<HomeEntry />} />
@@ -311,6 +312,7 @@ function AppContent() {
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

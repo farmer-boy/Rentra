@@ -10,8 +10,9 @@ The implementation consists of:
 - Expo/React Native mobile application in `apps/mobile`
 - NestJS REST API in `apps/backend`
 - PostgreSQL database managed through Prisma in `packages/database`
-- Deterministic local assistant in `packages/ai-service`
-- Fair-rent estimator in `apps/ml-service`
+- Local rules/template assistant and Rentra-listing comparisons in the NestJS API
+- Personalized scikit-learn recommendation ranking in `packages/ai-service`, activated only after real interaction data meets training and evaluation thresholds; NestJS rule-based fallback remains available
+- Optional standalone rent-estimation demo in `apps/ml-service` (synthetic data; not used by active rent guidance)
 
 ## 2. Unified account model
 
@@ -28,7 +29,7 @@ Rentra/
 ├── apps/mobile/        Expo/React Native client
 ├── apps/ml-service/    FastAPI fair-rent model
 ├── packages/database/  Prisma schema, migrations and seed
-├── packages/ai-service/Deterministic FastAPI assistant
+├── packages/ai-service/Legacy standalone FastAPI rules demo (not used by active API)
 ├── packages/shared/    Shared workspace package
 ├── docker/             PostgreSQL Compose setup
 ├── docs/               Technical and FYP documentation
@@ -37,25 +38,25 @@ Rentra/
 
 ## 4. System modules
 
-| Module | Responsibility |
-|---|---|
-| Authentication | Registration, verification codes, login, refresh/logout, email verification and password recovery |
-| Users | Profiles, landlord profile and account operations |
-| Listings and properties | Listing/property CRUD, search, media, amenities, availability and location data |
-| Rental requests and bookings | Tenant applications and landlord/booking decisions |
-| Viewings | Viewing appointment creation and response |
-| Agreements | Agreement state, presence, amendments and termination |
-| Payments | Payment records, receipts, refunds and provider callback endpoints |
-| Deposit ledger | Deposit receipt, return and deduction records |
-| Favorites/saved searches | Saved listings and reusable searches |
-| Messages/notifications | Conversations, message operations and in-app notifications |
-| Reviews/trust | Review eligibility, submission, summaries and trust-score records |
-| Verification | User/host/property submissions and admin decisions |
-| Reports/disputes | Report queues and dispute lifecycle |
-| Support/maintenance | Support ticket threads and maintenance requests |
-| Recommendations/AI | Listing recommendations and local assistant operations |
-| Boost | Listing promotion catalog and orders |
-| Admin | User, listing, data, moderation and dashboard operations |
+| Module                       | Responsibility                                                                                    |
+| ---------------------------- | ------------------------------------------------------------------------------------------------- |
+| Authentication               | Registration, verification codes, login, refresh/logout, email verification and password recovery |
+| Users                        | Profiles, landlord profile and account operations                                                 |
+| Listings and properties      | Listing/property CRUD, search, media, amenities, availability and location data                   |
+| Rental requests and bookings | Tenant applications and landlord/booking decisions                                                |
+| Viewings                     | Viewing appointment creation and response                                                         |
+| Agreements                   | Agreement state, presence, amendments and termination                                             |
+| Payments                     | Payment records, receipts, refunds and provider callback endpoints                                |
+| Deposit ledger               | Deposit receipt, return and deduction records                                                     |
+| Favorites/saved searches     | Saved listings and reusable searches                                                              |
+| Messages/notifications       | Conversations, message operations and in-app notifications                                        |
+| Reviews/trust                | Review eligibility, submission, summaries and trust-score records                                 |
+| Verification                 | User/host/property submissions and admin decisions                                                |
+| Reports/disputes             | Report queues and dispute lifecycle                                                               |
+| Support/maintenance          | Support ticket threads and maintenance requests                                                   |
+| Recommendations/AI           | Listing recommendations and local assistant operations                                            |
+| Boost                        | Listing promotion catalog and orders                                                              |
+| Admin                        | User, listing, data, moderation and dashboard operations                                          |
 
 ## 5. Web application
 
@@ -79,11 +80,11 @@ Prisma uses PostgreSQL and the schema in `packages/database/prisma/schema.prisma
 
 Migration SQL is stored in `packages/database/prisma/migrations`. The schema and migration history must be reconciled before a reproducible production deployment.
 
-## 9. AI integration
+## 9. AI and data-assisted features
 
-`packages/ai-service` exposes local deterministic FastAPI rules. It does not call a hosted generative LLM, inspect image pixels or perform independent market valuation.
+The active assistant endpoints are implemented in the NestJS backend (`apps/backend/src/modules/recommendations/ai.controller.ts` and `ai.service.ts`). They provide private search parsing, listing copy drafts, metadata completeness checks, rent guidance from published Rentra listings, activity-based recommendations with reasons, agreement field summaries, unsent reply drafts, maintenance triage, review-tag aggregates, and admin review checklists. Processing stays in Rentra's backend/database; no external model provider is called. These are explainable rule/template and descriptive-statistics features, not generative AI or computer vision. Human review is required for recommendations, safety triage, and moderation signals.
 
-`apps/ml-service` trains a scikit-learn Gradient Boosting model for rent estimates. The checked-in CSV and model are based on synthetic placeholder rent data and must be replaced with verified real data before real-world use.
+`apps/backend/src/modules/rent-estimate/rent-estimate.service.ts` now compares a listing with at least three available published Rentra comparables before producing a median and quartile range. If the sample is too small, the app omits the estimate rather than using invented training records. `apps/ml-service` remains a standalone scikit-learn demonstration trained on synthetic placeholder data and is not used by the active assistant or listing-save path. `packages/ai-service` is an older standalone rules service and is not called by the current API.
 
 ## 10. Main workflows
 
@@ -129,4 +130,4 @@ See [Setup Guide](docs/SETUP_GUIDE.md), [Environment Configuration](docs/ENVIRON
 - Web build: passed
 - Mobile typecheck: passed
 - No test coverage percentage was verified
-- External credentials, real payment processing and production AI/ML deployment were not verified
+- External credentials and real payment processing were not verified; the active assistant is local rules/data analysis, while the separate ML demo is synthetic and not part of production rent guidance

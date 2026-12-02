@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import {
@@ -42,6 +43,7 @@ const ACTIVE_HOSTEL_BOOKING_STATUSES = [
 
 @Injectable()
 export class ListingsService {
+  private readonly logger = new Logger(ListingsService.name);
   constructor(
     private prisma: PrismaService,
     private locationsService: LocationsService,
@@ -68,6 +70,7 @@ export class ListingsService {
         ? await this.rentEstimateService.estimateForListing({
             city: dto.city,
             area: dto.area,
+            propertyType: dto.propertyType,
             bedrooms: dto.bedrooms,
             bathrooms: dto.bathrooms,
             sizeMarla,
@@ -181,13 +184,41 @@ export class ListingsService {
     return this.findById(listing.id);
   }
 
-  async findAll(query: ListingQueryDto = new ListingQueryDto()) {
+  async findAll(
+    query: ListingQueryDto = new ListingQueryDto(),
+    userId?: string,
+  ) {
     if (
       query.minSqft !== undefined &&
       query.maxSqft !== undefined &&
       query.minSqft > query.maxSqft
     ) {
       throw new BadRequestException('minSqft cannot be greater than maxSqft');
+    }
+
+    if (userId && this.hasSearchCriteria(query)) {
+      try {
+        await this.prisma.listingSearchHistory.create({
+          data: {
+            userId,
+            query: query.hostel?.trim() || null,
+            city: query.city?.trim() || null,
+            country: query.country?.trim() || null,
+            province: query.province?.trim() || null,
+            area: query.area?.trim() || null,
+            blockSector: query.blockSector?.trim() || null,
+            minRent: query.minRent,
+            maxRent: query.maxRent,
+            propertyType: query.propertyType,
+            bedrooms: query.bedrooms,
+            furnishedStatus: query.furnishedStatus,
+          },
+        });
+      } catch (error) {
+        this.logger.warn(
+          `Could not record search history for user ${userId}: ${error instanceof Error ? error.message : 'unknown error'}`,
+        );
+      }
     }
 
     const where: Prisma.ListingWhereInput = {
@@ -308,6 +339,45 @@ export class ListingsService {
         totalPages: Math.ceil(total / query.limit),
       },
     };
+  }
+
+  getSearchHistory(userId: string, limit = 50) {
+    return this.prisma.listingSearchHistory.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      take: Math.min(Math.max(limit, 1), 100),
+    });
+  }
+
+  async clearSearchHistory(userId: string) {
+    const result = await this.prisma.listingSearchHistory.deleteMany({
+      where: { userId },
+    });
+    return { deletedCount: result.count };
+  }
+
+  private hasSearchCriteria(query: ListingQueryDto) {
+    return Boolean(
+      query.city ||
+      query.country ||
+      query.province ||
+      query.area ||
+      query.blockSector ||
+      query.propertyType ||
+      query.minRent !== undefined ||
+      query.maxRent !== undefined ||
+      query.bedrooms !== undefined ||
+      query.furnishedStatus ||
+      query.availability ||
+      query.rentalDuration ||
+      query.amenities?.length ||
+      query.hostel ||
+      query.roomType ||
+      query.sharingCapacity !== undefined ||
+      query.availableBeds !== undefined ||
+      query.minBedPrice !== undefined ||
+      query.maxBedPrice !== undefined,
+    );
   }
 
   async findFeatured() {
@@ -616,25 +686,27 @@ export class ListingsService {
     };
   }
 
-  async recordView(listingId: string, sessionId?: string) {
+  async recordView(listingId: string, sessionId?: string, userId?: string) {
     const listing = await this.prisma.listing.findUnique({
       where: { id: listingId },
       select: { id: true },
     });
     if (!listing) throw new NotFoundException('Listing not found');
 
-    if (sessionId) {
+    if (sessionId || userId) {
       const recentView = await this.prisma.propertyView.findFirst({
         where: {
           listingId,
-          sessionId,
+          ...(userId ? { userId } : { sessionId }),
           viewedAt: { gte: new Date(Date.now() - 30 * 60 * 1000) },
         },
       });
       if (recentView) return recentView;
     }
 
-    return this.prisma.propertyView.create({ data: { listingId, sessionId } });
+    return this.prisma.propertyView.create({
+      data: { listingId, sessionId, userId },
+    });
   }
 
   async update(id: string, landlordId: string, dto: UpdateListingDto) {
@@ -659,6 +731,7 @@ export class ListingsService {
         ? await this.rentEstimateService.estimateForListing({
             city: dto.city ?? current.city,
             area: dto.area ?? current.area,
+            propertyType: dto.propertyType ?? current.type,
             bedrooms: dto.bedrooms ?? current.bedrooms,
             bathrooms: dto.bathrooms ?? current.bathrooms,
             sizeMarla: nextSizeMarla,

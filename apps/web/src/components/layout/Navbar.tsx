@@ -142,7 +142,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onMenuClick, sidebarOpen = false
       >
         <div className="flex items-center justify-center w-6 h-6 overflow-hidden rounded" style={{ backgroundColor: 'var(--surface2)' }}>
           <img 
-            src="/logo.jpg" 
+            src="/logo.svg"
             alt="Rentra logo"
             className="object-contain w-full h-full" 
             style={{filter: 'drop-shadow(0 4px 6px rgb(var(--rentra-shadow) / 10%)) drop-shadow(0 0 8px rgb(var(--rentra-shadow) / 5%))'}}

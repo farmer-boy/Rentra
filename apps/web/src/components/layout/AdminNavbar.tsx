@@ -83,7 +83,7 @@ export default function AdminNavbar({ onMenuClick, sidebarOpen }: AdminNavbarPro
         aria-label="Rentra admin dashboard"
       >
         <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg bg-surface2">
-          <img src="/logo.jpg" alt="Rentra logo" className="h-full w-full object-contain" />
+          <img src="/logo.svg" alt="Rentra logo" className="h-full w-full object-contain" />
         </span>
         <span className="rounded-md bg-surface2 px-2.5 py-1 text-[11px] font-extrabold leading-none tracking-wide text-text">ADMIN</span>
       </button>

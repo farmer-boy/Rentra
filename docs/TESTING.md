@@ -16,16 +16,21 @@ pnpm build
 
 Inspect `package.json` files before relying on optional scripts; the root `lint`/`build` delegate through Turbo. No test coverage percentage is documented because no measured coverage artifact was verified.
 
-## Results observed during documentation audit
+## Results observed during local verification
 
-- Backend test suite: **62 passed, 0 failed, 0 skipped**, duration approximately 41.35 seconds.
-- Backend build (`pnpm --filter @rentra/backend build`): passed.
-- Web build (`pnpm --filter web build`): passed; one bundle-size warning reported the main chunk at approximately 1,090.65 kB.
-- Mobile typecheck (`pnpm --filter mobile typecheck`): passed.
+Verified on **2026-12-02** in the current workspace:
+
+- Backend test suite: **78 passed, 0 failed, 0 skipped**. These unit/API tests use controlled fixtures and do not exercise the production database.
+- Backend TypeScript check (`tsc -p tsconfig.build.json --noEmit`): passed.
+- Web TypeScript project check and production bundle: passed. Route-level code splitting produced a main JavaScript chunk of approximately **408.45 kB** (**127.24 kB gzipped**); large dashboard screens and Leaflet load in separate chunks.
+- ESLint: all **223 backend TypeScript files** and the web source passed after formatting and a hook-dependency fix.
+- Python recommendation-model unit tests: **3 passed**.
+- Local recommendation-model training: **TRAINED**, using **1,401 labeled recommendation-exposure examples** from **10 distinct tenant accounts** across **543 recommendation batches** (1,138 training examples; 263 chronologically held-out evaluation examples). Held-out ROC AUC was **0.9211**, average precision **0.9364**, Precision@5 **0.3777**, Recall@5 **1.0000**, and nDCG@5 **0.6265**. The rule-based baseline had the same Precision@5/Recall@5 and nDCG@5 **0.5959**. These are local offline ranking metrics for this dataset, not a general accuracy guarantee.
+- An authenticated tenant recommendation smoke check returned `ML_LOGISTIC_REGRESSION`, `personalized: true`, and three properties. The trained artifact is git-ignored, so it remains local until trained/persisted in the target environment.
+- Prisma schema validation passed; the configured local database reported **58 migrations found and no pending migrations**.
 - No measured coverage report was found.
-- No dedicated Playwright/Cypress browser test suite was identified.
-- Database migration status was not re-executed in this verification pass; migration records and PostgreSQL availability must be checked on the target environment.
+- No dedicated Playwright/Cypress browser test suite or production environment was verified in this pass.
 
 ## Limits
 
-These results describe this workspace at documentation time, not every developer machine or production deployment. Fix workspace permissions/locked processes, then rerun commands and update this report with exact output.
+These results describe this local workspace, not every developer machine or the production deployment. External email, OAuth, map tile/geocoding availability, and deployed database behavior were not verified end to end in this pass.

@@ -33,7 +33,7 @@ FR-08 Payment records and provider verification/refund flows are modeled; live c
 FR-09 Users can exchange messages, receive in-app notifications, submit maintenance/support requests and participate in disputes/reports as allowed.
 FR-10 Reviews and trust records are supported with eligibility and moderation rules in service code.
 FR-11 Admins can inspect users/listings/verification and moderate reports, disputes and support according to admin API permissions; all documented admin operations must be confirmed against controller implementation.
-FR-12 Local AI tools provide deterministic assistance; fair rent estimation is a separate ML integration.
+FR-12 Local AI-assisted tools provide explainable parsing, recommendations, triage and summaries; rent guidance compares current published Rentra listings and does not rely on the separate synthetic-data ML demo.
 
 ## 6. Non-functional requirements
 
@@ -46,7 +46,7 @@ FR-12 Local AI tools provide deterministic assistance; fair rent estimation is a
 
 ## 7. Constraints and assumptions
 
-PostgreSQL and Node services must be reachable; external delivery/storage/OAuth/payment services need credentials and setup. The ML seed data is synthetic; estimates are not verified market valuations. Email/SMS delivery and payments are not guaranteed by UI presence. Application behavior can differ from this document after code changes.
+PostgreSQL and Node services must be reachable; external delivery/storage/OAuth/payment services need credentials and setup. The active rent guidance compares Rentra asking listings and is not an independent market valuation. A separate experimental ML demo uses synthetic data and is not used in active rent guidance. Email/SMS delivery and payments are not guaranteed by UI presence. Application behavior can differ from this document after code changes.
 
 ## 8. Hardware/software
 

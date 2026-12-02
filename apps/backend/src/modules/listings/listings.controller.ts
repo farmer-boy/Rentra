@@ -25,6 +25,7 @@ import { ListingsService } from './listings.service';
 import { AmenitiesDto } from './dto/amenities.dto';
 import { CreateListingDto } from './dto/create-listing.dto';
 import { ListingQueryDto } from './dto/listing-query.dto';
+import { SearchHistoryQueryDto } from './dto/search-history-query.dto';
 import { PropertyImageDto } from './dto/property-image.dto';
 import { UpdateAvailabilityDto } from './dto/update-availability.dto';
 import { UpdateHostelBedStatusDto } from './dto/update-hostel-bed-status.dto';
@@ -62,13 +63,37 @@ export class ListingsController {
   @UseGuards(OptionalJwtAuthGuard)
   @ApiOperation({ summary: 'Search and filter published properties' })
   @ApiResponse({ status: 200, description: 'Paginated property results' })
-  async getAllListings(@Query() query: ListingQueryDto) {
-    const listings = await this.listingsService.findAll(query);
+  async getAllListings(
+    @Query() query: ListingQueryDto,
+    @CurrentUser() user?: JwtPayload,
+  ) {
+    const listings = await this.listingsService.findAll(query, user?.sub);
     return {
       message: 'All listings',
       data: listings.items,
       pagination: listings.pagination,
     };
+  }
+
+  @Get('search-history')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Get the signed-in user's recent listing searches" })
+  getSearchHistory(
+    @CurrentUser() user: JwtPayload,
+    @Query() query: SearchHistoryQueryDto,
+  ) {
+    return this.listingsService.getSearchHistory(user.sub, query.limit);
+  }
+
+  @Delete('search-history')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Clear the signed-in user's listing search history",
+  })
+  clearSearchHistory(@CurrentUser() user: JwtPayload) {
+    return this.listingsService.clearSearchHistory(user.sub);
   }
 
   @Get('featured')
@@ -166,12 +191,14 @@ export class ListingsController {
   }
 
   @Post(':id/view')
+  @UseGuards(OptionalJwtAuthGuard)
   @ApiOperation({ summary: 'Record a property view' })
   async recordPropertyView(
     @Param('id') id: string,
+    @CurrentUser() user?: JwtPayload,
     @Body('sessionId') sessionId?: string,
   ) {
-    return this.listingsService.recordView(id, sessionId);
+    return this.listingsService.recordView(id, sessionId, user?.sub);
   }
 
   @Patch(':id')

@@ -177,7 +177,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ navSections, onNavigate, isExp
             {isExpanded && (
               <div
                 className="text-[10px] font-mono uppercase tracking-widest mb-2 px-1"
-                style={{ color: 'rgb(var(--rentra-admin-sidebar-active))' }}
+                style={{ color: '#d9bd83' }}
               >
                 {section.title}
               </div>
