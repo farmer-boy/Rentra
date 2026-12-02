@@ -20,8 +20,14 @@ import {
 } from '@prisma/client';
 import { createHmac, randomInt } from 'crypto';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import {
+  UploadService,
+  type UploadedVerificationDocument,
+  type VerificationDocumentFile,
+} from '../listings/upload.service';
 import { AuditService } from '../audit/audit.service';
 import { TrustScoreService } from '../trust-score/trust-score.service';
+import { inspectMp4H264 } from './mp4-inspection';
 import { CreateVerificationSubmissionDto } from './dto/create-verification-submission.dto';
 import { CreatePropertyVerificationDto } from './dto/create-property-verification.dto';
 import { ReviewVerificationDto } from './dto/review-verification.dto';
@@ -32,6 +38,22 @@ const PHONE_CODE_ATTEMPT_LIMIT = 5;
 const PHONE_CODE_SEND_LIMIT = 3;
 const PHONE_CODE_SEND_WINDOW_MS = 15 * 60 * 1000;
 const PENDING_PROPERTY_QUEUE_PREFIX = 'property:';
+const PRIVATE_DOCUMENT_MARKER = 'rentra-private-verification-v1:';
+const PRIVATE_DOCUMENT_TTL_SECONDS = 5 * 60;
+
+type VerificationDocumentType =
+  | 'CNIC_FRONT'
+  | 'CNIC_BACK'
+  | 'CNIC_SELFIE'
+  | 'IDENTITY_VIDEO'
+  | 'OWNERSHIP_PROOF'
+  | 'UTILITY_BILL'
+  | 'AUTHORIZATION_LETTER'
+  | 'OWNER_CNIC';
+
+type StoredVerificationDocument = UploadedVerificationDocument & {
+  version: 1;
+};
 
 @Injectable()
 export class VerificationService {
@@ -39,6 +61,7 @@ export class VerificationService {
     private readonly prisma: PrismaService,
     private readonly trustScoreService: TrustScoreService,
     private readonly auditService: AuditService,
+    private readonly uploadService: UploadService,
   ) {}
 
   async sendPhoneCode(userId: string) {
@@ -176,35 +199,57 @@ export class VerificationService {
   async submitUserVerification(
     userId: string,
     dto: CreateVerificationSubmissionDto,
+    files: VerificationDocumentFile[] = [],
   ) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: {
         id: true,
+        fullName: true,
         roles: true,
-        landlordProfile: { select: { id: true } },
       },
     });
     if (!user) throw new NotFoundException('User not found');
     await this.assertContactVerified(userId);
-    if (dto.kind === 'HOST' && !user.landlordProfile) {
-      throw new ForbiddenException(
-        'Create a landlord profile before submitting host verification',
-      );
-    }
     await this.assertSubmissionAllowed(userId, dto.kind);
 
+    const documentFields = this.validateAccountDocuments(dto, files);
+    const uploadedDocuments: UploadedVerificationDocument[] = [];
+
     try {
-      return await this.prisma.$transaction(async (transaction) => {
-        const submission = await transaction.verificationSubmission.create({
+      for (const [documentType, file] of documentFields) {
+        uploadedDocuments.push(
+          await this.uploadService.uploadVerificationDocument(
+            userId,
+            documentType,
+            file,
+          ),
+        );
+      }
+      const submission = await this.prisma.$transaction(async (transaction) => {
+        if (dto.kind === 'HOST') {
+          await transaction.landlordProfile.upsert({
+            where: { userId },
+            create: { userId, displayName: user.fullName },
+            update: {},
+          });
+        }
+        const created = await transaction.verificationSubmission.create({
           data: {
             userId,
             kind: dto.kind,
             activeKey: `${userId}:${dto.kind}`,
-            ...(dto.details && {
-              details: dto.details as Prisma.InputJsonValue,
-            }),
-            evidenceUrls: this.validateEvidenceUrls(dto.evidenceUrls),
+            ...(dto.kind === 'HOST'
+              ? {
+                  details: {
+                    propertyAddress: dto.propertyAddress!.trim(),
+                    isOwner: dto.isOwner,
+                  } as Prisma.InputJsonValue,
+                }
+              : {}),
+            evidenceUrls: uploadedDocuments.map((document) =>
+              this.encodePrivateDocument(document),
+            ),
           },
           select: {
             id: true,
@@ -226,9 +271,15 @@ export class VerificationService {
           action: `${dto.kind}_VERIFICATION_SUBMITTED`,
           newStatus: VerificationStatus.PENDING,
         });
-        return submission;
+        return created;
       });
+      return submission;
     } catch (error) {
+      await Promise.allSettled(
+        uploadedDocuments.map((document) =>
+          this.uploadService.deleteVerificationDocument(document),
+        ),
+      );
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
@@ -245,6 +296,7 @@ export class VerificationService {
     userId: string,
     propertyId: string,
     dto: CreatePropertyVerificationDto,
+    files: VerificationDocumentFile[] = [],
   ) {
     await this.assertContactVerified(userId);
     const property = await this.prisma.property.findUnique({
@@ -252,6 +304,9 @@ export class VerificationService {
       select: {
         id: true,
         ownerId: true,
+        address: true,
+        city: true,
+        area: true,
         verificationStatus: true,
         images: { select: { altText: true } },
       },
@@ -268,6 +323,7 @@ export class VerificationService {
         'Property verification needs 5 to 15 photos.',
       );
     }
+    const documentFields = this.validatePropertyDocuments(dto, files);
     const existing = await this.prisma.verificationSubmission.findFirst({
       where: {
         propertyId,
@@ -282,7 +338,17 @@ export class VerificationService {
       );
     }
 
+    const uploadedDocuments: UploadedVerificationDocument[] = [];
     try {
+      for (const [documentType, file] of documentFields) {
+        uploadedDocuments.push(
+          await this.uploadService.uploadVerificationDocument(
+            userId,
+            documentType,
+            file,
+          ),
+        );
+      }
       return await this.prisma.$transaction(async (transaction) => {
         const submission = await transaction.verificationSubmission.create({
           data: {
@@ -290,10 +356,16 @@ export class VerificationService {
             propertyId,
             kind: VerificationKind.PROPERTY,
             activeKey: `${propertyId}:PROPERTY`,
-            ...(dto.details && {
-              details: dto.details as Prisma.InputJsonValue,
-            }),
-            evidenceUrls: this.validateEvidenceUrls(dto.evidenceUrls),
+            details: {
+              ...(dto.details ?? {}),
+              propertyAddress: property.address,
+              city: property.city,
+              area: property.area,
+              isOwner: dto.isOwner,
+            } as Prisma.InputJsonValue,
+            evidenceUrls: uploadedDocuments.map((document) =>
+              this.encodePrivateDocument(document),
+            ),
           },
           select: { id: true, kind: true, status: true, submittedAt: true },
         });
@@ -312,6 +384,11 @@ export class VerificationService {
         return submission;
       });
     } catch (error) {
+      await Promise.allSettled(
+        uploadedDocuments.map((document) =>
+          this.uploadService.deleteVerificationDocument(document),
+        ),
+      );
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
@@ -362,7 +439,7 @@ export class VerificationService {
           kind: true,
           status: true,
           submittedAt: true,
-          user: { select: { id: true, fullName: true } },
+          user: { select: { id: true, fullName: true, email: true } },
           property: { select: { id: true, title: true } },
         },
       }),
@@ -386,7 +463,7 @@ export class VerificationService {
           id: true,
           title: true,
           createdAt: true,
-          owner: { select: { id: true, fullName: true } },
+          owner: { select: { id: true, fullName: true, email: true } },
         },
       }),
     ]);
@@ -520,7 +597,61 @@ export class VerificationService {
     });
     if (!submission)
       throw new NotFoundException('Verification submission not found');
-    return submission;
+
+    const storedEvidenceUrls = submission.evidenceUrls ?? [];
+    const storedDocuments = storedEvidenceUrls
+      .map((value) => this.decodePrivateDocument(value))
+      .filter((value): value is StoredVerificationDocument => value !== null);
+    const legacyEvidenceUrls = storedEvidenceUrls.filter(
+      (value) => !this.decodePrivateDocument(value),
+    );
+    const expiresAt = Math.floor(Date.now() / 1000) + PRIVATE_DOCUMENT_TTL_SECONDS;
+    const documents = storedDocuments.map((document) => ({
+      documentType: document.documentType,
+      mimeType: document.mimeType,
+      url: this.uploadService.createVerificationDocumentUrl(document, expiresAt),
+      expiresAt: new Date(expiresAt * 1000).toISOString(),
+    }));
+
+    let duplicatePropertyAddressAccounts: Array<{
+      fullName: string;
+      email: string;
+    }> = [];
+    const propertyAddress =
+      typeof submission.details === 'object' && submission.details !== null &&
+      !Array.isArray(submission.details) &&
+      'propertyAddress' in submission.details &&
+      typeof submission.details.propertyAddress === 'string'
+        ? submission.details.propertyAddress.trim().toLocaleLowerCase()
+        : '';
+    if (submission.kind === VerificationKind.HOST && propertyAddress) {
+      const otherHostSubmissions = await this.prisma.verificationSubmission.findMany({
+        where: {
+          userId: { not: submission.userId },
+          kind: VerificationKind.HOST,
+          status: { in: [VerificationStatus.PENDING, VerificationStatus.APPROVED] },
+        },
+        select: { details: true, user: { select: { fullName: true, email: true } } },
+      });
+      duplicatePropertyAddressAccounts = otherHostSubmissions
+        .filter((candidate) => {
+          const details = candidate.details;
+          return (
+            typeof details === 'object' && details !== null && !Array.isArray(details) &&
+            'propertyAddress' in details &&
+            typeof details.propertyAddress === 'string' &&
+            details.propertyAddress.trim().toLocaleLowerCase() === propertyAddress
+          );
+        })
+        .map((candidate) => candidate.user);
+    }
+
+    return {
+      ...submission,
+      evidenceUrls: legacyEvidenceUrls,
+      documents,
+      duplicatePropertyAddressAccounts,
+    };
   }
 
   async reviewSubmission(
@@ -528,6 +659,10 @@ export class VerificationService {
     submissionId: string,
     dto: ReviewVerificationDto,
   ) {
+    const reviewNotes = dto.reviewNotes?.trim() ?? '';
+    if (dto.decision === VerificationStatus.REJECTED && !reviewNotes) {
+      throw new BadRequestException('A reason is required to reject verification');
+    }
     if (submissionId.startsWith(PENDING_PROPERTY_QUEUE_PREFIX)) {
       return this.reviewPendingProperty(
         adminId,
@@ -573,7 +708,7 @@ export class VerificationService {
           status: nextStatus,
           activeKey: null,
           reviewerId: adminId,
-          reviewNotes: dto.reviewNotes.trim(),
+          reviewNotes: reviewNotes || null,
           reviewedAt: new Date(),
         },
       });
@@ -618,7 +753,7 @@ export class VerificationService {
           action: `PROPERTY_VERIFICATION_${nextStatus}`,
           previousStatus: VerificationStatus.PENDING,
           newStatus: nextStatus,
-          reason: dto.reviewNotes.trim(),
+          reason: reviewNotes || undefined,
         });
       } else {
         await this.auditService.record(transaction, {
@@ -629,7 +764,7 @@ export class VerificationService {
           action: `${submission.kind}_VERIFICATION_${nextStatus}`,
           previousStatus: VerificationStatus.PENDING,
           newStatus: nextStatus,
-          reason: dto.reviewNotes.trim(),
+          reason: reviewNotes || undefined,
         });
         if (nextStatus === VerificationStatus.REJECTED) {
           await transaction.property.updateMany({
@@ -656,7 +791,7 @@ export class VerificationService {
           userId: submission.userId,
           type: NotificationType.VERIFICATION,
           title: `${submission.kind === VerificationKind.PROPERTY ? 'Property' : submission.kind === VerificationKind.HOST ? 'Landlord' : 'Identity'} verification ${nextStatus.toLowerCase()}`,
-          message: dto.reviewNotes.trim(),
+          message: reviewNotes || `Your ${submission.kind.toLowerCase()} verification was approved.`,
           data: {
             submissionId: submission.id,
             propertyId: submission.propertyId,
@@ -919,6 +1054,10 @@ export class VerificationService {
     queueId: string,
     dto: ReviewVerificationDto,
   ) {
+    const reviewNotes = dto.reviewNotes?.trim() ?? '';
+    if (dto.decision === VerificationStatus.REJECTED && !reviewNotes) {
+      throw new BadRequestException('A reason is required to reject verification');
+    }
     const property = await this.prisma.property.findUnique({
       where: { id: propertyId },
       select: {
@@ -984,7 +1123,7 @@ export class VerificationService {
         action: `PROPERTY_VERIFICATION_${nextStatus}`,
         previousStatus: property.verificationStatus,
         newStatus: nextStatus,
-        reason: dto.reviewNotes.trim(),
+        reason: reviewNotes || undefined,
       });
     });
     return { id: queueId, kind: VerificationKind.PROPERTY, status: nextStatus };
@@ -998,6 +1137,138 @@ export class VerificationService {
       );
     }
     return evidenceUrls;
+  }
+
+  private validateAccountDocuments(
+    dto: CreateVerificationSubmissionDto,
+    files: VerificationDocumentFile[],
+  ): Array<[VerificationDocumentType, VerificationDocumentFile]> {
+    let required: VerificationDocumentType[];
+    if (dto.kind === VerificationKind.IDENTITY) {
+      required = ['CNIC_FRONT', 'CNIC_BACK', 'CNIC_SELFIE'];
+    } else {
+      if (typeof dto.isOwner !== 'boolean') {
+        throw new BadRequestException(
+          'Tell us whether you are the property owner before submitting host verification',
+        );
+      }
+      if (!dto.propertyAddress?.trim()) {
+        throw new BadRequestException(
+          'Enter the property address for host verification',
+        );
+      }
+      required = ['OWNERSHIP_PROOF', 'UTILITY_BILL'];
+      if (!dto.isOwner) {
+        required.push('AUTHORIZATION_LETTER', 'OWNER_CNIC');
+      }
+    }
+
+    const allowedFields = new Set<VerificationDocumentType>(required);
+    if (dto.kind === VerificationKind.IDENTITY) {
+      allowedFields.add('IDENTITY_VIDEO');
+    }
+    const filesByType = new Map<VerificationDocumentType, VerificationDocumentFile>();
+    for (const file of files) {
+      const documentType = file.fieldname as VerificationDocumentType;
+      if (!allowedFields.has(documentType)) {
+        throw new BadRequestException(
+          `Unexpected verification document field: ${file.fieldname}`,
+        );
+      }
+      if (documentType === 'IDENTITY_VIDEO') {
+        if (file.mimetype !== 'video/mp4') {
+          throw new BadRequestException('The identity video must be an MP4 file');
+        }
+        inspectMp4H264(file.buffer);
+      }
+      if (filesByType.has(documentType)) {
+        throw new BadRequestException(
+          `Upload only one file for ${documentType.replaceAll('_', ' ').toLowerCase()}`,
+        );
+      }
+      filesByType.set(documentType, file);
+    }
+
+    const missing = required.filter((documentType) => !filesByType.has(documentType));
+    if (missing.length) {
+      throw new BadRequestException(
+        `Upload the required documents: ${missing.map((value) => value.replaceAll('_', ' ').toLowerCase()).join(', ')}`,
+      );
+    }
+    return [
+      ...required.map((documentType) => [documentType, filesByType.get(documentType)!] as [VerificationDocumentType, VerificationDocumentFile]),
+      ...([...filesByType.entries()].filter(([documentType]) => documentType === 'IDENTITY_VIDEO')),
+    ];
+  }
+
+  private validatePropertyDocuments(
+    dto: CreatePropertyVerificationDto,
+    files: VerificationDocumentFile[],
+  ): Array<[VerificationDocumentType, VerificationDocumentFile]> {
+    if (typeof dto.isOwner !== 'boolean') {
+      throw new BadRequestException(
+        'Tell us whether you own this property before submitting verification',
+      );
+    }
+    const required: VerificationDocumentType[] = [
+      'OWNERSHIP_PROOF',
+      'UTILITY_BILL',
+      ...(!dto.isOwner ? ['AUTHORIZATION_LETTER', 'OWNER_CNIC'] as const : []),
+    ];
+    const allowed = new Set<VerificationDocumentType>(required);
+    const filesByType = new Map<VerificationDocumentType, VerificationDocumentFile>();
+    for (const file of files) {
+      const documentType = file.fieldname as VerificationDocumentType;
+      if (!allowed.has(documentType)) {
+        throw new BadRequestException(
+          `Unexpected property verification document field: ${file.fieldname}`,
+        );
+      }
+      if (filesByType.has(documentType)) {
+        throw new BadRequestException(
+          `Upload only one file for ${documentType.replaceAll('_', ' ').toLowerCase()}`,
+        );
+      }
+      filesByType.set(documentType, file);
+    }
+    const missing = required.filter((documentType) => !filesByType.has(documentType));
+    if (missing.length) {
+      throw new BadRequestException(
+        `Upload the required property documents: ${missing.map((value) => value.replaceAll('_', ' ').toLowerCase()).join(', ')}`,
+      );
+    }
+    return required.map((documentType) => [documentType, filesByType.get(documentType)!]);
+  }
+
+  private encodePrivateDocument(
+    document: UploadedVerificationDocument,
+  ): string {
+    return `${PRIVATE_DOCUMENT_MARKER}${JSON.stringify({
+      ...document,
+      version: 1,
+    } satisfies StoredVerificationDocument)}`;
+  }
+
+  private decodePrivateDocument(value: string): StoredVerificationDocument | null {
+    if (!value.startsWith(PRIVATE_DOCUMENT_MARKER)) return null;
+    try {
+      const document: unknown = JSON.parse(value.slice(PRIVATE_DOCUMENT_MARKER.length));
+      if (
+        typeof document !== 'object' || document === null ||
+        !('publicId' in document) || typeof document.publicId !== 'string' ||
+        !document.publicId.startsWith('rentra/verification/') ||
+        !('resourceType' in document) ||
+        (document.resourceType !== 'image' && document.resourceType !== 'raw' && document.resourceType !== 'video') ||
+        !('format' in document) || typeof document.format !== 'string' ||
+        !('mimeType' in document) || typeof document.mimeType !== 'string' ||
+        !('documentType' in document) || typeof document.documentType !== 'string'
+      ) {
+        return null;
+      }
+      return document as StoredVerificationDocument;
+    } catch {
+      return null;
+    }
   }
 
   private hashPhoneCode(userId: string, code: string) {

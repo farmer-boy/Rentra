@@ -16,6 +16,13 @@ function createService(
       ...trustScore,
     } as any,
     { record: async () => undefined } as any,
+    {
+      uploadVerificationDocument: async () => {
+        throw new Error('Unexpected verification document upload in this test');
+      },
+      deleteVerificationDocument: async () => undefined,
+      createVerificationDocumentUrl: () => 'https://private.example.invalid/document',
+    } as any,
   );
 }
 
@@ -95,6 +102,126 @@ test('phone verification sends a one-time code and never returns it to the clien
   }
 });
 
+test('identity verification rejects submissions missing any required documents', async () => {
+  const service = createService({
+    user: {
+      findUnique: async ({ select }: { select?: Record<string, unknown> }) =>
+        select?.emailVerifiedAt
+          ? { emailVerifiedAt: new Date() }
+          : { id: 'user-1', fullName: 'Tenant', roles: ['TENANT'] },
+    },
+    verificationSubmission: { findFirst: async () => null },
+  });
+  await assert.rejects(
+    service.submitUserVerification('user-1', { kind: 'IDENTITY' }, []),
+    /Upload the required documents: cnic front, cnic back, cnic selfie/,
+  );
+});
+
+test('host verification requires ownership choice and a rejection reason is mandatory', async () => {
+  const service = createService({
+    user: {
+      findUnique: async ({ select }: { select?: Record<string, unknown> }) =>
+        select?.emailVerifiedAt
+          ? { emailVerifiedAt: new Date() }
+          : { id: 'user-1', fullName: 'Tenant', roles: ['TENANT'] },
+    },
+    verificationSubmission: { findFirst: async () => null },
+  });
+  await assert.rejects(
+    service.submitUserVerification('user-1', { kind: 'HOST' }, []),
+    /Tell us whether you are the property owner/,
+  );
+  await assert.rejects(
+    service.reviewSubmission('admin-1', 'submission-1', { decision: 'REJECTED' }),
+    /A reason is required to reject verification/,
+  );
+});
+
+test('non-owner host verification requires authorization letter and owner CNIC', async () => {
+  const service = createService({
+    user: {
+      findUnique: async ({ select }: { select?: Record<string, unknown> }) =>
+        select?.emailVerifiedAt
+          ? { emailVerifiedAt: new Date() }
+          : { id: 'tenant-1', fullName: 'Tenant', roles: ['TENANT'] },
+    },
+    verificationSubmission: { findFirst: async () => null },
+  });
+
+  await assert.rejects(
+    service.submitUserVerification(
+      'tenant-1',
+      { kind: 'HOST', propertyAddress: 'House 1, Lahore', isOwner: false },
+      [],
+    ),
+    /ownership proof, utility bill, authorization letter, owner cnic/,
+  );
+});
+
+test('identity video is optional but invalid MP4 content is rejected server-side', async () => {
+  const service = createService({
+    user: {
+      findUnique: async ({ select }: { select?: Record<string, unknown> }) =>
+        select?.emailVerifiedAt
+          ? { emailVerifiedAt: new Date() }
+          : { id: 'user-1', fullName: 'Tenant', roles: ['TENANT'] },
+    },
+    verificationSubmission: { findFirst: async () => null },
+  });
+
+  await assert.rejects(
+    service.submitUserVerification('user-1', { kind: 'IDENTITY' }, [
+      { fieldname: 'IDENTITY_VIDEO', mimetype: 'video/mp4', originalname: 'id.mp4', buffer: Buffer.alloc(64) },
+    ]),
+    /valid MP4 file/,
+  );
+});
+
+test('admin rejection stores its reason and host approval grants landlord capability after both checks pass', async () => {
+  let storedReviewReason = '';
+  let assignedLandlordRole = false;
+  const prisma = {
+    verificationSubmission: {
+      findUnique: async () => ({
+        id: 'host-1', userId: 'user-1', propertyId: null,
+        kind: 'HOST', status: 'PENDING', evidenceUrls: [], details: null,
+        user: { id: 'user-1', fullName: 'Tenant', email: 'tenant@example.test' },
+        property: null,
+      }),
+    },
+    $transaction: async (callback: (transaction: any) => Promise<unknown>) =>
+      callback({
+        verificationSubmission: {
+          updateMany: async ({ data }: { data: { reviewNotes: string | null } }) => {
+            storedReviewReason = data.reviewNotes ?? '';
+            return { count: 1 };
+          },
+          findFirst: async () => ({ status: 'APPROVED' }),
+        },
+        user: {
+          findUnique: async () => ({ roles: ['TENANT'] }),
+          update: async ({ data }: { data: { roles: string[] } }) => {
+            assignedLandlordRole = data.roles.includes('LANDLORD');
+          },
+        },
+        landlordProfile: {
+          findUnique: async () => ({ isVerified: false }),
+          update: async () => undefined,
+        },
+        property: { updateMany: async () => ({ count: 0 }) },
+        notification: { create: async () => undefined },
+      }),
+  };
+  const service = createService(prisma);
+  await service.reviewSubmission('admin-1', 'host-1', {
+    decision: 'REJECTED', reviewNotes: 'Please replace the unclear utility bill.',
+  });
+  assert.equal(storedReviewReason, 'Please replace the unclear utility bill.');
+  await service.reviewSubmission('admin-1', 'host-1', { decision: 'APPROVED' });
+  assert.equal(assignedLandlordRole, true);
+});
+
 test('property approval is blocked until both identity and host verification are approved', async () => {
   let transactionStarted = false;
   const service = createService({
@@ -151,6 +278,24 @@ test('a user cannot submit verification for a property owned by someone else', a
   await assert.rejects(
     service.submitPropertyVerification('user-1', 'property-1', {}),
     /You can only verify your own property/,
+  );
+});
+
+test('property verification requires private ownership proof and a utility bill', async () => {
+  const service = createService({
+    user: { findUnique: async () => ({ emailVerifiedAt: new Date() }) },
+    property: {
+      findUnique: async () => ({
+        id: 'property-1', ownerId: 'user-1', address: 'House 1', city: 'Lahore', area: 'DHA',
+        verificationStatus: 'UNVERIFIED', images: Array.from({ length: 5 }, () => ({ altText: null })),
+      }),
+    },
+    verificationSubmission: { findFirst: async () => null },
+  });
+
+  await assert.rejects(
+    service.submitPropertyVerification('user-1', 'property-1', { isOwner: true }, []),
+    /Upload the required property documents: ownership proof, utility bill/,
   );
 });
 

@@ -28,7 +28,6 @@ interface VerificationOverview {
   properties: PropertyVerification[];
 }
 
-const normalizedUrls = (value: string) => value.split(/\r?\n/).map((url) => url.trim()).filter(Boolean);
 const statusClass = (status: string) => status === 'APPROVED'
   ? 'verification-approved-badge'
   : status === 'PENDING'
@@ -54,7 +53,11 @@ export default function LandlordVerification() {
   const [profile, setProfile] = useState<CurrentUserProfile | null>(null);
   const [overview, setOverview] = useState<VerificationOverview | null>(null);
   const [kind, setKind] = useState<'HOST' | 'IDENTITY'>('HOST');
-  const [evidence, setEvidence] = useState('');
+  const [accountFiles, setAccountFiles] = useState<Record<string, File>>({});
+  const [propertyFiles, setPropertyFiles] = useState<Record<string, Record<string, File>>>({});
+  const [propertyOwnerStatus, setPropertyOwnerStatus] = useState<Record<string, boolean>>({});
+  const [propertyAddress, setPropertyAddress] = useState('');
+  const [isOwner, setIsOwner] = useState(true);
   const [phoneCode, setPhoneCode] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -107,20 +110,39 @@ export default function LandlordVerification() {
   }, [navigate, updateUser, user?.id, user?.role, user?.roles]);
 
   const submitUserVerification = async () => {
-    const urls = normalizedUrls(evidence);
-    if (urls.length > 10 || urls.some((url) => {
-      try { return new URL(url).protocol !== 'https:'; } catch { return true; }
-    })) {
-      setError('Evidence must contain at most 10 valid HTTPS links, one per line.');
+    const fields = kind === 'IDENTITY'
+      ? ['CNIC_FRONT', 'CNIC_BACK', 'CNIC_SELFIE']
+      : ['OWNERSHIP_PROOF', 'UTILITY_BILL', ...(isOwner ? [] : ['AUTHORIZATION_LETTER', 'OWNER_CNIC'])];
+    const missing = fields.filter((field) => !accountFiles[field]);
+    if (missing.length) {
+      setError(`Please upload: ${missing.map((field) => field.replaceAll('_', ' ').toLowerCase()).join(', ')}.`);
+      return;
+    }
+    if (kind === 'HOST' && !propertyAddress.trim()) {
+      setError('Enter the property address shown on your utility bill.');
       return;
     }
     setSaving(true);
     setError('');
     setNotice('');
     try {
-      await verificationAPI.submitUser({ kind, evidenceUrls: urls });
+      const body = new FormData();
+      body.set('kind', kind);
+      if (kind === 'HOST') {
+        body.set('propertyAddress', propertyAddress.trim());
+        body.set('isOwner', String(isOwner));
+      }
+      fields.forEach((field) => {
+        const file = accountFiles[field];
+        if (file) body.append(field, file);
+      });
+      if (kind === 'IDENTITY' && accountFiles.IDENTITY_VIDEO) {
+        body.append('IDENTITY_VIDEO', accountFiles.IDENTITY_VIDEO);
+      }
+      await verificationAPI.submitUser(body);
       setNotice(`${kind === 'HOST' ? 'Host' : 'Identity'} verification was submitted for review.`);
-      setEvidence('');
+      const submittedFields = kind === 'IDENTITY' ? [...fields, 'IDENTITY_VIDEO'] : fields;
+      setAccountFiles((current) => Object.fromEntries(Object.entries(current).filter(([field]) => !submittedFields.includes(field))));
       setReload((value) => value + 1);
     } catch (cause) {
       setError(toApiError(cause).message || 'Verification could not be submitted.');
@@ -130,20 +152,24 @@ export default function LandlordVerification() {
   };
 
   const submitProperty = async (propertyId: string) => {
-    const urls = normalizedUrls(evidence);
-    if (urls.length > 10 || urls.some((url) => {
-      try { return new URL(url).protocol !== 'https:'; } catch { return true; }
-    })) {
-      setError('Evidence must contain at most 10 valid HTTPS links, one per line.');
+    const isOwner = propertyOwnerStatus[propertyId] ?? true;
+    const files = propertyFiles[propertyId] ?? {};
+    const fields = ['OWNERSHIP_PROOF', 'UTILITY_BILL', ...(isOwner ? [] : ['AUTHORIZATION_LETTER', 'OWNER_CNIC'])];
+    const missing = fields.filter((field) => !files[field]);
+    if (missing.length) {
+      setError(`Please upload: ${missing.map((field) => field.replaceAll('_', ' ').toLowerCase()).join(', ')}.`);
       return;
     }
     setSaving(true);
     setError('');
     setNotice('');
     try {
-      await verificationAPI.submitProperty(propertyId, { evidenceUrls: urls });
+      const body = new FormData();
+      body.set('isOwner', String(isOwner));
+      fields.forEach((field) => body.append(field, files[field]));
+      await verificationAPI.submitProperty(propertyId, body);
       setNotice('Property verification was submitted for review.');
-      setEvidence('');
+      setPropertyFiles((current) => ({ ...current, [propertyId]: {} }));
       setReload((value) => value + 1);
     } catch (cause) {
       setError(toApiError(cause).message || 'Property verification could not be submitted.');
@@ -189,6 +215,22 @@ export default function LandlordVerification() {
   const latestSubmission = (submissionKind: string) =>
     overview?.submissions.find((submission) => submission.kind === submissionKind);
 
+  const accountFields = kind === 'IDENTITY'
+    ? [
+        ['CNIC_FRONT', 'CNIC front'],
+        ['CNIC_BACK', 'CNIC back'],
+        ['CNIC_SELFIE', 'Selfie holding your CNIC'],
+        ['IDENTITY_VIDEO', 'Optional identity video (MP4, 20–90 seconds)'],
+      ]
+    : [
+        ['OWNERSHIP_PROOF', 'Ownership proof (registry, fard, or allotment letter)'],
+        ['UTILITY_BILL', 'Utility bill showing the property address'],
+        ...(!isOwner ? [
+          ['AUTHORIZATION_LETTER', 'Authorization letter / power of attorney'],
+          ['OWNER_CNIC', "Property owner's CNIC copy"],
+        ] : []),
+      ];
+
   return (
     <div className="mx-auto max-w-4xl space-y-5">
       <header><h1 className="text-2xl font-extrabold">Landlord verification</h1><p className="mt-1 text-sm text-gray-500">Submit both identity and host verification. Your landlord workspace unlocks after both are approved.</p></header>
@@ -227,14 +269,64 @@ export default function LandlordVerification() {
                 </div>;
               })}
             </div>
-            <label className="block text-sm font-semibold">Secure evidence links <span className="font-normal text-gray-500">(HTTPS, one per line; at most 10)</span>
-              <textarea rows={3} value={evidence} onChange={(event) => setEvidence(event.target.value)} className="mt-1 w-full rounded-lg border bg-surface px-3 py-2 text-sm" placeholder="https://…" />
-            </label>
             <div className="flex flex-wrap items-center gap-3">
               <label className="text-sm font-semibold">Submission type
                 <select value={kind} onChange={(event) => setKind(event.target.value as 'HOST' | 'IDENTITY')} className="ml-2 rounded-lg border bg-surface px-3 py-2 text-sm"><option value="HOST">Host</option><option value="IDENTITY">Identity</option></select>
               </label>
-              <button type="button" disabled={saving || !profile.emailVerified || latestSubmission(kind)?.status === 'PENDING' || latestSubmission(kind)?.status === 'APPROVED'} onClick={() => void submitUserVerification()} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-primary-contrast disabled:opacity-50">{saving ? 'Submitting…' : `Submit ${kind.toLowerCase()} verification`}</button>
+            </div>
+            {kind === 'HOST' && (
+              <div className="space-y-3 rounded-lg border p-4">
+                <label className="block text-sm font-semibold">Property address
+                  <input value={propertyAddress} onChange={(event) => setPropertyAddress(event.target.value)} maxLength={500} className="mt-1 w-full rounded-lg border bg-surface px-3 py-2 text-sm" placeholder="Address shown on the utility bill" />
+                </label>
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={isOwner} onChange={(event) => setIsOwner(event.target.checked)} />
+                  I am the property owner
+                </label>
+              </div>
+            )}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {accountFields.map(([field, label]) => (
+                <div key={field} className="rounded-lg border p-3">
+                  <label className="block text-sm font-semibold" htmlFor={`verification-${field}`}>{label} {field !== 'IDENTITY_VIDEO' && <span className="text-red-600">*</span>}</label>
+                  <input
+                    id={`verification-${field}`}
+                    type="file"
+                    accept={field === 'IDENTITY_VIDEO' ? 'video/mp4,.mp4' : 'image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf'}
+                    disabled={saving}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (!file) return;
+                      const isVideo = field === 'IDENTITY_VIDEO';
+                      if (file.size > (isVideo ? 100 : 5) * 1024 * 1024) {
+                        setError(`${label} must be ${isVideo ? '100' : '5'} MB or smaller.`);
+                        event.target.value = '';
+                        return;
+                      }
+                      if (isVideo ? file.type !== 'video/mp4' : !['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(file.type)) {
+                        setError(`${label} must be a JPG, PNG, WebP, or PDF.`);
+                        event.target.value = '';
+                        return;
+                      }
+                      setError('');
+                      setAccountFiles((current) => ({ ...current, [field]: file }));
+                    }}
+                    className="mt-2 block w-full text-xs file:mr-3 file:rounded-md file:border-0 file:bg-surface2 file:px-3 file:py-2 file:font-semibold"
+                  />
+                  {accountFiles[field] && (
+                    <div className="mt-2 flex items-center justify-between gap-2 text-xs">
+                      <span className="truncate" title={accountFiles[field].name}>{accountFiles[field].name}</span>
+                      <button type="button" disabled={saving} onClick={() => setAccountFiles((current) => { const next = { ...current }; delete next[field]; return next; })} className="shrink-0 font-semibold text-red-700">Remove</button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-gray-500">Documents are limited to 5 MB each; the optional MP4 identity video can be up to 100 MB. Original files are stored privately and are only viewable by Rentra administrators. We do not extract or store your CNIC number.</p>
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="button" disabled={saving || !profile.emailVerified || latestSubmission(kind)?.status === 'PENDING' || latestSubmission(kind)?.status === 'APPROVED'} onClick={() => void submitUserVerification()} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-primary-contrast disabled:opacity-50">{saving ? 'Uploading and submitting…' : `Submit ${kind.toLowerCase()} verification`}</button>
+              {!profile.emailVerified && <span className="text-xs text-amber-700">Verify your email before submitting.</span>}
+              {latestSubmission(kind)?.status === 'REJECTED' && <span className="text-xs font-semibold text-red-700">Update the documents above, then resubmit.</span>}
             </div>
           </Card>
 
@@ -243,13 +335,45 @@ export default function LandlordVerification() {
             <p className="text-sm text-gray-500">Property review is separate from host verification. The backend requires host and identity approvals before it can approve a property.</p>
             {overview.properties.length === 0 ? <p className="text-sm text-gray-500">No properties are associated with this account yet.</p> : overview.properties.map((property) => {
               const submission = overview.submissions.find((item) => item.propertyId === property.id);
-              return <div key={property.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+              const isOwner = propertyOwnerStatus[property.id] ?? true;
+              const documents = propertyFiles[property.id] ?? {};
+              const fields = [
+                ['OWNERSHIP_PROOF', 'Ownership document (registry, fard, or allotment letter)'],
+                ['UTILITY_BILL', 'Utility bill'],
+                ...(!isOwner ? [
+                  ['AUTHORIZATION_LETTER', 'Authorization letter / power of attorney'],
+                  ['OWNER_CNIC', "Property owner's CNIC copy"],
+                ] : []),
+              ];
+              return <div key={property.id} className="space-y-3 rounded-lg border p-4">
                 <div><p className="font-semibold">{property.title}</p><p className="text-xs text-gray-500">Verification: {property.verificationStatus.replaceAll('_', ' ')}</p>{submission?.reviewNotes && <p className="mt-2 text-xs"><strong>{reviewLabel(submission.status)}:</strong> <span className={reviewTextClass(submission.status)}>{submission.reviewNotes}</span></p>}</div>
-                <button type="button" disabled={saving || property.verificationStatus === 'PENDING' || property.verificationStatus === 'APPROVED' || !profile.emailVerified} onClick={() => void submitProperty(property.id)} className="rounded-lg border px-3 py-2 text-xs font-semibold disabled:opacity-50">Submit property evidence</button>
+                {property.verificationStatus !== 'PENDING' && property.verificationStatus !== 'APPROVED' && <>
+                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={isOwner} onChange={(event) => setPropertyOwnerStatus((current) => ({ ...current, [property.id]: event.target.checked }))} />I am the owner of this property</label>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {fields.map(([field, label]) => (
+                      <div key={field} className="rounded-lg border p-3">
+                        <label htmlFor={`verification-${property.id}-${field}`} className="block text-sm font-semibold">{label}</label>
+                        <input id={`verification-${property.id}-${field}`} type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf" disabled={saving} onChange={(event) => {
+                          const file = event.target.files?.[0];
+                          if (!file) return;
+                          if (file.size > 5 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(file.type)) {
+                            setError(`${label} must be a JPG, PNG, WebP, or PDF up to 5 MB.`);
+                            event.target.value = '';
+                            return;
+                          }
+                          setError('');
+                          setPropertyFiles((current) => ({ ...current, [property.id]: { ...current[property.id], [field]: file } }));
+                        }} className="mt-2 block w-full text-xs" />
+                        {documents[field] && <p className="mt-2 truncate text-xs" title={documents[field].name}>{documents[field].name}</p>}
+                      </div>
+                    ))}
+                  </div>
+                  <button type="button" disabled={saving || !profile.emailVerified} onClick={() => void submitProperty(property.id)} className="rounded-lg border px-3 py-2 text-xs font-semibold disabled:opacity-50">Submit private property documents</button>
+                </>}
               </div>;
             })}
           </Card>
-          <p className="text-xs text-gray-500">Never enter CNIC numbers or upload identity documents into this page. It accepts secure evidence links only; sensitive document handling depends on the separate verified backend process.</p>
+          <p className="text-xs text-gray-500">Property ownership documents are kept for admin verification and are never displayed on public listings.</p>
         </>
       )}
     </div>

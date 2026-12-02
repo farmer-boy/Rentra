@@ -1,14 +1,20 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
-  ArrayMaxSize,
-  IsArray,
+  IsBoolean,
   IsObject,
   IsOptional,
-  IsUrl,
-  MaxLength,
 } from 'class-validator';
 
 export class CreatePropertyVerificationDto {
+  @ApiPropertyOptional({ description: 'Whether the applicant owns this property' })
+  @IsOptional()
+  @Transform(({ value }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
+  isOwner?: boolean;
+
   @ApiPropertyOptional({
     description: 'Property evidence details visible only to administrators',
     type: Object,
@@ -16,12 +22,4 @@ export class CreatePropertyVerificationDto {
   @IsOptional()
   @IsObject()
   details?: Record<string, unknown>;
-
-  @ApiPropertyOptional({ type: [String] })
-  @IsOptional()
-  @IsArray()
-  @ArrayMaxSize(10)
-  @IsUrl({ protocols: ['https'], require_protocol: true }, { each: true })
-  @MaxLength(2048, { each: true })
-  evidenceUrls?: string[];
 }

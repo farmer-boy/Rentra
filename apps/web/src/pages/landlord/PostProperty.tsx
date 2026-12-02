@@ -65,7 +65,6 @@ interface PropertyForm {
   longitude: string;
   rules: string;
   amenities: string;
-  evidenceUrls: string;
 }
 
 interface ExistingImage {
@@ -132,7 +131,6 @@ const emptyForm = (): PropertyForm => ({
   longitude: '',
   rules: '',
   amenities: '',
-  evidenceUrls: '',
 });
 
 const inputClass =
@@ -171,7 +169,6 @@ const toForm = (property: EditableProperty): PropertyForm => ({
   longitude: property.longitude == null ? '' : String(property.longitude),
   rules: property.rules ?? '',
   amenities: property.amenities?.map((item) => item.amenity?.name).filter(Boolean).join(', ') ?? '',
-  evidenceUrls: '',
 });
 
 export default function LandlordPostProperty() {
@@ -182,6 +179,8 @@ export default function LandlordPostProperty() {
   const [form, setForm] = useState<PropertyForm>(emptyForm);
   const [step, setStep] = useState(0);
   const [files, setFiles] = useState<File[]>([]);
+  const [verificationFiles, setVerificationFiles] = useState<Record<string, File>>({});
+  const [verificationIsOwner, setVerificationIsOwner] = useState(true);
   const [photoTags, setPhotoTags] = useState<Record<string, string>>({});
   const [existingImages, setExistingImages] = useState<ExistingImage[]>([]);
   const [initialImages, setInitialImages] = useState<ExistingImage[]>([]);
@@ -391,15 +390,6 @@ export default function LandlordPostProperty() {
       const count = existingImages.length + files.length;
       if (count < MIN_IMAGES) errors.push(`at least ${MIN_IMAGES} property photos`);
       if (count > MAX_IMAGES) errors.push(`no more than ${MAX_IMAGES} property photos`);
-      const evidence = form.evidenceUrls.split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
-      if (evidence.length > 10) errors.push('no more than 10 verification links');
-      if (evidence.some((url) => {
-        try {
-          return new URL(url).protocol !== 'https:';
-        } catch {
-          return true;
-        }
-      })) errors.push('valid HTTPS evidence links');
     }
     return errors;
   };
@@ -461,12 +451,23 @@ export default function LandlordPostProperty() {
       const count = existingImages.length + files.length;
       if (count < MIN_IMAGES) errors.push(`at least ${MIN_IMAGES} photos`);
       if (count > MAX_IMAGES) errors.push(`no more than ${MAX_IMAGES} photos`);
+      if (verificationStatus !== 'PENDING' && verificationStatus !== 'APPROVED') {
+        const requiredEvidence = [
+          'OWNERSHIP_PROOF',
+          'UTILITY_BILL',
+          ...(!verificationIsOwner ? ['AUTHORIZATION_LETTER', 'OWNER_CNIC'] : []),
+        ];
+        const missingEvidence = requiredEvidence.filter((field) => !verificationFiles[field]);
+        if (missingEvidence.length) {
+          errors.push(`property verification documents (${missingEvidence.join(', ')})`);
+        }
+      }
     }
     if (errors.length) {
       const missingDetails = [...new Set(errors)];
       setSubmitError(`Please complete or correct: ${missingDetails.join(', ')}.`);
       toast.error(`Please complete: ${missingDetails.join(', ')}.`);
-      setStep(errors.some((item) => ['country', 'province', 'city', 'area / neighborhood', 'street address'].includes(item)) ? 1 : errors.some((item) => item.includes('rent') || item.includes('deposit') || item.includes('area')) ? 2 : errors.some((item) => item.includes('photos') || item.includes('verification link') || item.includes('HTTPS')) ? 3 : 0);
+      setStep(errors.some((item) => ['country', 'province', 'city', 'area / neighborhood', 'street address'].includes(item)) ? 1 : errors.some((item) => item.includes('rent') || item.includes('deposit') || item.includes('area')) ? 2 : errors.some((item) => item.includes('photos') || item.includes('verification documents')) ? 3 : 0);
       return;
     }
 
@@ -538,9 +539,18 @@ export default function LandlordPostProperty() {
       }
 
       if (submitForVerification && savedProperty.verificationStatus !== 'PENDING') {
-        await verificationAPI.submitProperty(savedProperty.id, {
-          evidenceUrls: form.evidenceUrls.split(/\r?\n/).map((value) => value.trim()).filter(Boolean),
+        const verificationBody = new FormData();
+        verificationBody.set('isOwner', String(verificationIsOwner));
+        const documentTypes = [
+          'OWNERSHIP_PROOF',
+          'UTILITY_BILL',
+          ...(!verificationIsOwner ? ['AUTHORIZATION_LETTER', 'OWNER_CNIC'] : []),
+        ];
+        documentTypes.forEach((documentType) => {
+          const document = verificationFiles[documentType];
+          if (document) verificationBody.append(documentType, document);
         });
+        await verificationAPI.submitProperty(savedProperty.id, verificationBody);
       } else if (submitForVerification && savedProperty.verificationStatus === 'PENDING') {
         toast('A property verification submission is already pending.');
       }
@@ -700,7 +710,7 @@ export default function LandlordPostProperty() {
 
       {step === 3 && (
         <Card className="space-y-4 p-5">
-          <h2 className="text-lg font-bold">Amenities, images, and verification evidence</h2>
+          <h2 className="text-lg font-bold">Amenities, images, and property verification</h2>
           <p className="text-sm text-gray-600">Add at least 5 and no more than 15 photos to continue. Current count: {existingImages.length + files.length}/{MAX_IMAGES}.</p>
           <label className="block text-sm font-medium">Amenities <span className="font-normal text-gray-500">(comma-separated names)</span>
             <input className={inputClass} value={form.amenities} onChange={(event) => update('amenities', event.target.value)} placeholder={AMENITY_SUGGESTIONS.join(', ')} />
@@ -724,9 +734,49 @@ export default function LandlordPostProperty() {
               ))}
             </div>
           )}
-          <label className="block text-sm font-medium">Verification evidence links <span className="font-normal text-gray-500">(optional; HTTPS only, up to 10)</span>
-            <textarea className={inputClass} rows={3} value={form.evidenceUrls} onChange={(event) => update('evidenceUrls', event.target.value)} placeholder="Paste one secure evidence URL per line" />
-          </label>
+          <section className="space-y-3 rounded-lg border p-4">
+            <div>
+              <h3 className="font-semibold">Private ownership evidence</h3>
+              <p className="text-sm text-gray-600">Required when submitting this property for admin verification. Documents are private and are not shown on the public listing.</p>
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={verificationIsOwner} onChange={(event) => setVerificationIsOwner(event.target.checked)} disabled={submitting} />
+              I am the owner of this property
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {[
+                ['OWNERSHIP_PROOF', 'Ownership document (registry, fard, or allotment letter)', true],
+                ['UTILITY_BILL', 'Utility bill showing this property address', true],
+                ...(!verificationIsOwner ? [
+                  ['AUTHORIZATION_LETTER', 'Authorization letter / power of attorney', true],
+                  ['OWNER_CNIC', "Property owner's CNIC copy", true],
+                ] : []),
+              ].map(([field, label]) => (
+                <div key={String(field)} className="rounded-lg border p-3">
+                  <label htmlFor={`property-verification-${field}`} className="block text-sm font-semibold">{label}</label>
+                  <input
+                    id={`property-verification-${field}`}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf"
+                    disabled={submitting}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (!file) return;
+                      if (file.size > 5 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(file.type)) {
+                        toast.error('Choose a JPG, PNG, WebP, or PDF file up to 5 MB.');
+                        event.target.value = '';
+                        return;
+                      }
+                      setVerificationFiles((current) => ({ ...current, [String(field)]: file }));
+                    }}
+                    className="mt-2 block w-full text-xs file:mr-3 file:rounded-md file:border-0 file:bg-surface2 file:px-3 file:py-2 file:font-semibold"
+                  />
+                  {verificationFiles[String(field)] && <p className="mt-2 truncate text-xs" title={verificationFiles[String(field)].name}>{verificationFiles[String(field)].name}</p>}
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-gray-500">Proof of ownership and the utility bill are required. If you are not the owner, upload the authorization letter and the owner’s CNIC as well.</p>
+          </section>
           {verificationStatus === 'PENDING' && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800  ">A property verification submission is already pending. You can save changes, but cannot create a duplicate submission.</p>}
           <p className="text-xs text-gray-500">Phone verification is optional. A verified email is required when submitting verification evidence. This form does not collect or store CNIC or identity-document contents.</p>
         </Card>
@@ -764,7 +814,6 @@ export default function LandlordPostProperty() {
               const errors = validationErrors();
               if (errors.length) {
                 setSubmitError(`Please complete or correct: ${errors.join(', ')}.`);
-                if (errors.some((error) => error.includes('verification link') || error.includes('HTTPS'))) toast.error('Fix the verification evidence links before continuing.');
                 if (step === 3 && errors.some((error) => error.includes('property photos'))) toast.error(`Add ${Math.max(0, MIN_IMAGES - existingImages.length - files.length)} more photo(s) to continue.`);
                 return;
               }
@@ -774,7 +823,7 @@ export default function LandlordPostProperty() {
           ) : (
             <>
               <button type="button" disabled={submitting} onClick={() => void saveProperty(false)} className="rounded-lg border px-4 py-2 text-sm font-semibold disabled:opacity-50">{submitting ? 'Saving…' : propertyId ? 'Save changes' : 'Create property'}</button>
-              <button type="button" disabled={submitting || verificationStatus === 'PENDING'} onClick={() => void saveProperty(true)} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-primary-contrast disabled:opacity-50">{submitting ? 'Submitting…' : 'Save and submit for verification'}</button>
+              <button type="button" disabled={submitting || verificationStatus === 'PENDING' || verificationStatus === 'APPROVED'} onClick={() => void saveProperty(true)} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-primary-contrast disabled:opacity-50">{submitting ? 'Submitting…' : verificationStatus === 'APPROVED' ? 'Property verified' : 'Save and submit for verification'}</button>
             </>
           )}
         </div>

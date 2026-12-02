@@ -3,13 +3,14 @@ import { useSearchParams } from 'react-router-dom';
 import { verificationAPI } from '../../api/verification';
 import { toApiError } from '../../api/api-error';
 import Card from '../../components/ui/Card';
+import toast from 'react-hot-toast';
 
 interface VerificationItem {
   id: string;
   kind: string;
   status: string;
   submittedAt: string;
-  user?: { id: string; fullName: string };
+  user?: { id: string; fullName: string; email?: string };
   property?: AdminPropertyPreview;
 }
 
@@ -54,6 +55,8 @@ interface AdminPropertyPreview {
 interface VerificationDetail extends VerificationItem {
   details?: unknown;
   evidenceUrls?: string[];
+  documents?: Array<{ documentType: string; mimeType: string; url: string; expiresAt: string }>;
+  duplicatePropertyAddressAccounts?: Array<{ fullName: string; email: string }>;
   reviewNotes?: string | null;
   user?: VerificationItem['user'] & {
     email?: string;
@@ -65,6 +68,12 @@ interface VerificationDetail extends VerificationItem {
 
 type VerificationQueueKind = 'ALL' | 'USER' | 'PROPERTY';
 
+const isHostNonOwnerSubmission = (details: unknown) =>
+  typeof details === 'object' && details !== null && 'isOwner' in details && details.isOwner === false;
+
+const requiresDocumentChecklist = (submission: VerificationDetail | null) =>
+  Boolean(submission && (submission.kind !== 'PROPERTY' || !submission.id.startsWith('property:')));
+
 export default function VerificationQueue({ kind }: { kind: VerificationQueueKind }) {
   const [searchParams] = useSearchParams();
   const requestedPropertyId = searchParams.get('propertyId');
@@ -73,6 +82,9 @@ export default function VerificationQueue({ kind }: { kind: VerificationQueueKin
   const [selectedImage, setSelectedImage] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [rejectReason, setRejectReason] = useState('');
+  const [reviewChecks, setReviewChecks] = useState<Record<string, boolean>>({});
+  const [reviewing, setReviewing] = useState(false);
   const queueItems = items.filter((item) =>
     kind === 'ALL' || (kind === 'PROPERTY'
       ? item.kind === 'PROPERTY'
@@ -92,7 +104,11 @@ export default function VerificationQueue({ kind }: { kind: VerificationQueueKin
   }, []);
 
   useEffect(() => { void loadQueue(); }, [loadQueue]);
-  useEffect(() => { setSelectedImage(0); }, [selected?.id]);
+  useEffect(() => {
+    setSelectedImage(0);
+    setRejectReason('');
+    setReviewChecks({});
+  }, [selected?.id]);
 
   useEffect(() => {
     if (!requestedPropertyId || selected) return;
@@ -118,16 +134,66 @@ export default function VerificationQueue({ kind }: { kind: VerificationQueueKin
 
   const reviewSubmission = async (decision: 'APPROVED' | 'REJECTED') => {
     if (!selected) return;
-    const reviewNotes = window.prompt(`Reason/notes for ${decision.toLowerCase()}:`);
-    if (!reviewNotes?.trim()) return;
+    if (decision === 'REJECTED' && !rejectReason.trim()) {
+      setError('Enter a reason before rejecting this submission.');
+      return;
+    }
+    if (decision === 'APPROVED' && requiresDocumentChecklist(selected) && !checklist.every((item) => reviewChecks[item.id])) {
+      setError('Complete the verification checklist before approving.');
+      return;
+    }
+    if (decision === 'APPROVED' && requiresDocumentChecklist(selected) && !selected.documents?.length) {
+      setError('Required private documents are missing. Reject the submission with a reason so the applicant can resubmit.');
+      return;
+    }
+    setReviewing(true);
     try {
-      await verificationAPI.review(selected.id, { decision, reviewNotes });
+      await verificationAPI.review(selected.id, {
+        decision,
+        ...(decision === 'REJECTED' ? { reviewNotes: rejectReason.trim() } : {}),
+      });
+      toast.success(`Verification ${decision.toLowerCase()}.`);
       setSelected(null);
       await loadQueue();
     } catch (cause) {
       setError(toApiError(cause).message || 'The verification decision could not be saved. The submission may already have been reviewed.');
+      toast.error(toApiError(cause).message || 'The verification decision could not be saved.');
+    } finally {
+      setReviewing(false);
     }
   };
+
+  const checklist = selected?.kind === 'IDENTITY'
+    ? [
+        { id: 'name', label: 'Account name matches the name on the CNIC' },
+        { id: 'selfie', label: 'Selfie appears to show the applicant holding the CNIC' },
+        { id: 'validity', label: 'CNIC appears valid, unexpired, and unaltered' },
+        { id: 'duplicate-cnic', label: 'CNIC checked manually for duplicate accounts' },
+      ]
+    : selected?.kind === 'HOST'
+      ? [
+          { id: 'ownership', label: 'Ownership document matches the submitted property address' },
+          { id: 'bill', label: 'Utility bill shows the submitted property address' },
+          ...(isHostNonOwnerSubmission(selected?.details)
+            ? [
+                { id: 'authorization', label: 'Authorization letter / power of attorney is valid' },
+                { id: 'owner-cnic', label: "Property owner's CNIC copy is legible and matches the authorization" },
+              ]
+            : []),
+          { id: 'duplicate-address', label: 'Property address checked for duplicate accounts' },
+        ]
+      : selected?.kind === 'PROPERTY' && !selected.id.startsWith('property:')
+        ? [
+            { id: 'ownership', label: 'Ownership document matches the property address' },
+            { id: 'bill', label: 'Utility bill shows the property address' },
+            ...(isHostNonOwnerSubmission(selected.details)
+              ? [
+                  { id: 'authorization', label: 'Authorization letter / power of attorney is valid' },
+                  { id: 'owner-cnic', label: "Property owner's CNIC copy matches the authorization" },
+                ]
+              : []),
+          ]
+      : [];
 
   const property = selected?.property;
   const listing = property?.listings?.[0];
@@ -185,6 +251,7 @@ export default function VerificationQueue({ kind }: { kind: VerificationQueueKin
                     <span className="mt-1 block text-xs text-gray-500">
                       {item.status} · {new Date(item.submittedAt).toLocaleString()} · Click to review
                     </span>
+                    {item.user?.email && <span className="mt-1 block text-xs text-gray-500">{item.user.email}</span>}
                   </button>
                 </li>
               ))}
@@ -244,16 +311,63 @@ export default function VerificationQueue({ kind }: { kind: VerificationQueueKin
                   ))}</ul>
                 </div>
               )}
+              {!!selected.documents?.length && (
+                <section className="space-y-3 rounded-xl border border-border p-4">
+                  <div>
+                    <h3 className="font-semibold">Private verification documents</h3>
+                    <p className="text-xs text-gray-500">Admin-only signed links expire in 5 minutes. Reopen this submission to refresh them.</p>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {selected.documents.map((document) => (
+                      <article key={document.documentType} className="overflow-hidden rounded-lg border">
+                        <div className="border-b bg-gray-50 px-3 py-2 text-sm font-semibold">{document.documentType.replaceAll('_', ' ').toLowerCase()}</div>
+                        {document.mimeType.startsWith('image/') ? (
+                          <a href={document.url} target="_blank" rel="noreferrer" className="block bg-gray-100">
+                            <img src={document.url} alt={document.documentType.replaceAll('_', ' ').toLowerCase()} className="h-56 w-full object-contain" />
+                          </a>
+                        ) : document.mimeType === 'video/mp4' ? (
+                          <video src={document.url} controls preload="metadata" className="h-56 w-full bg-black object-contain" />
+                        ) : (
+                          <iframe title={document.documentType.replaceAll('_', ' ').toLowerCase()} src={document.url} className="h-56 w-full" />
+                        )}
+                        <a href={document.url} target="_blank" rel="noreferrer" className="block p-3 text-xs font-semibold text-blue-700 underline">Open document</a>
+                      </article>
+                    ))}
+                  </div>
+                </section>
+              )}
+              {selected.kind === 'HOST' && !!selected.duplicatePropertyAddressAccounts?.length && (
+                <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                  This property address appears in another verification submission: {selected.duplicatePropertyAddressAccounts.map((account) => `${account.fullName} (${account.email})`).join(', ')}. Review manually before deciding.
+                </div>
+              )}
               {selected.kind === 'PROPERTY' && !selected.evidenceUrls?.length && <p className="rounded-lg border border-dashed border-border p-4 text-sm text-text-muted">No verification evidence links were submitted for this property.</p>}
-              {selected.kind !== 'PROPERTY' && !selected.evidenceUrls?.length && (
+              {selected.kind !== 'PROPERTY' && !selected.evidenceUrls?.length && !selected.documents?.length && (
                 <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
-                  No evidence links were submitted. Ask the landlord to provide proof before approving this verification.
+                  This submission has no verification documents. Ask the applicant to resubmit before approving.
                 </p>
               )}
+              {requiresDocumentChecklist(selected) && selected.status === 'PENDING' && (
+                <section className="space-y-2 rounded-xl border border-border p-4">
+                  <h3 className="font-semibold">Administrator review checklist</h3>
+                  {checklist.map((item) => (
+                    <label key={item.id} className="flex items-start gap-2 text-sm">
+                      <input type="checkbox" checked={Boolean(reviewChecks[item.id])} onChange={(event) => setReviewChecks((current) => ({ ...current, [item.id]: event.target.checked }))} className="mt-0.5" />
+                      <span>{item.label}</span>
+                    </label>
+                  ))}
+                  {selected.kind === 'IDENTITY' && <p className="text-xs text-gray-500">The CNIC number is not extracted or stored by Rentra; check duplicates visually using your approved admin process.</p>}
+                </section>
+              )}
               {selected.status === 'PENDING' && (
-                <div className="flex flex-wrap gap-2 border-t border-gray-200  pt-4">
-                  <button type="button" onClick={() => void reviewSubmission('APPROVED')} className="rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-primary-contrast">Approve</button>
-                  <button type="button" onClick={() => void reviewSubmission('REJECTED')} className="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-primary-contrast">Reject</button>
+                <div className="space-y-3 border-t border-gray-200 pt-4">
+                  <label className="block text-sm font-semibold">Rejection reason <span className="font-normal text-gray-500">(required only to reject)</span>
+                    <textarea value={rejectReason} onChange={(event) => setRejectReason(event.target.value)} maxLength={1000} rows={3} className="mt-1 w-full rounded-lg border bg-surface px-3 py-2 text-sm" placeholder="Explain what needs to be corrected" />
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" disabled={reviewing || (requiresDocumentChecklist(selected) && (!selected.documents?.length || !checklist.every((item) => reviewChecks[item.id])))} onClick={() => void reviewSubmission('APPROVED')} className="rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-primary-contrast disabled:opacity-50">{reviewing ? 'Saving…' : 'Approve'}</button>
+                    <button type="button" disabled={reviewing || !rejectReason.trim()} onClick={() => void reviewSubmission('REJECTED')} className="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-primary-contrast disabled:opacity-50">Reject</button>
+                  </div>
                 </div>
               )}
             </div>

@@ -2,14 +2,14 @@ import api from './client';
 
 export interface VerificationReviewInput {
   decision: 'APPROVED' | 'REJECTED';
-  reviewNotes: string;
+  reviewNotes?: string;
 }
 
 export const verificationAPI = {
   mine: async () => (await api.get('/verification/me')).data,
-  submitUser: async (body: Record<string, unknown>) =>
+  submitUser: async (body: FormData) =>
     (await api.post('/verification/submissions', body)).data,
-  submitProperty: async (propertyId: string, body: Record<string, unknown>) =>
+  submitProperty: async (propertyId: string, body: FormData) =>
     (await api.post(`/verification/properties/${propertyId}`, body)).data,
   sendPhoneCode: async () => (await api.post('/verification/phone/send')).data,
   confirmPhone: async (code: string) =>
