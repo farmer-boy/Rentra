@@ -25,6 +25,25 @@ export interface AdminDisputesResponse<T = Dispute> {
   };
 }
 
+export interface AdminAnalyticsResponse {
+  range: { from: string; to: string; groupBy: 'day' | 'week' | 'month' | 'year'; timezone: 'UTC' };
+  kpis: Record<string, { value: number; previous: number; changePercent: number | null }>;
+  timeSeries: {
+    users: { total: Array<{ bucket: string; count: number }>; tenants: Array<{ bucket: string; count: number }>; landlords: Array<{ bucket: string; count: number }> };
+    listings: Array<{ bucket: string; count: number }>;
+    agreements: Record<string, Array<{ bucket: string; count: number }>>;
+    rentalRequests: Array<{ bucket: string; count: number }>;
+    cumulativeUsers: Array<{ bucket: string; count: number }>;
+  };
+  breakdowns: {
+    usersByRole: Array<{ name: string; count: number }>;
+    listingsByType: Array<{ name: string; count: number }>;
+    topCities: Array<{ name: string; count: number }>;
+    verificationPipeline: Array<{ name: string; count: number }>;
+  };
+  notes: Record<string, string>;
+}
+
 export type AdminUserRecord = Pick<
   User,
   'id' | 'email' | 'fullName' | 'phone' | 'roles' | 'isSuspended' | 'createdAt' | 'updatedAt'
@@ -138,6 +157,9 @@ export const adminAPI = {
     const response = await api.get('/admin/dashboard/stats');
     return response.data;
   },
+
+  getAnalytics: async (filters: { from?: string; to?: string; groupBy?: 'day' | 'week' | 'month' | 'year' }): Promise<AdminAnalyticsResponse> =>
+    (await api.get('/admin/analytics', { params: filters, timeout: 45000 })).data,
 
   getDashboardActivity: async () =>
     (await api.get('/admin/dashboard/activity')).data,

@@ -36,6 +36,8 @@ import { SendUserNoticeDto } from './dto/send-user-notice.dto';
 import { RecommendationEvaluationService } from '../recommendations/recommendation-evaluation.service';
 import { RecommendationEvaluationQueryDto } from '../recommendations/dto/recommendation-evaluation-query.dto';
 import { RecommendationMlService } from '../recommendations/recommendation-ml.service';
+import { AdminAnalyticsService } from './admin-analytics.service';
+import { AdminAnalyticsQueryDto } from './dto/admin-analytics-query.dto';
 
 @ApiTags('Admin')
 @Controller('admin')
@@ -48,6 +50,7 @@ export class AdminController {
     private readonly disputesService: DisputesService,
     private readonly recommendationEvaluationService: RecommendationEvaluationService,
     private readonly recommendationMlService: RecommendationMlService,
+    private readonly adminAnalyticsService: AdminAnalyticsService,
   ) {}
 
   // User Management Endpoints
@@ -290,6 +293,12 @@ export class AdminController {
   }
 
   // Dashboard Endpoints
+  @Get('analytics')
+  @ApiOperation({ summary: 'Get privacy-preserving platform activity analytics' })
+  async getAnalytics(@Query() query: AdminAnalyticsQueryDto) {
+    return this.adminAnalyticsService.getAnalytics(query);
+  }
+
   @Get('analytics/recommendations')
   @ApiOperation({
     summary: 'Get privacy-preserving recommendation evaluation metrics',

@@ -10,9 +10,10 @@
     "start": "node dist/main",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
-    "test": "node --require ./test/register-ts.cjs --test test/admin.service.spec.ts test/payments.service.spec.ts test/reviews.service.spec.ts test/trust-score.service.spec.ts test/reports.service.spec.ts test/disputes.service.spec.ts test/verification.service.spec.ts test/rental-requests.service.spec.ts test/boost.service.spec.ts test/rent-estimate.service.spec.ts test/listing-search-history.service.spec.ts test/recommendations.service.spec.ts test/recommendation-evaluation.service.spec.ts test/recommendation-evaluation.api.e2e-spec.ts test/recommendations.api.e2e-spec.ts",
+    "test": "node --require ./test/register-ts.cjs --test test/admin.service.spec.ts test/admin-analytics.utils.spec.ts test/payments.service.spec.ts test/reviews.service.spec.ts test/trust-score.service.spec.ts test/reports.service.spec.ts test/disputes.service.spec.ts test/verification.service.spec.ts test/rental-requests.service.spec.ts test/boost.service.spec.ts test/rent-estimate.service.spec.ts test/listing-search-history.service.spec.ts test/recommendations.service.spec.ts test/recommendation-evaluation.service.spec.ts test/recommendation-evaluation.api.e2e-spec.ts test/recommendations.api.e2e-spec.ts",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\"",
     "seed": "ts-node ../../packages/database/seed.ts",
+    "analytics:seed:local": "ts-node scripts/seed-admin-analytics.ts",
     "admin:bootstrap": "ts-node scripts/promote-first-admin.ts"
   },
   "dependencies": {

@@ -64,7 +64,7 @@ const AdminProfile = lazy(() => import('./pages/admin/Profile'));
 const AdminAllUsers = lazy(() => import('./pages/admin/AllUsers'));
 const AdminUserDetails = lazy(() => import('./pages/admin/AdminUserDetails'));
 const AdminAllDisputes = lazy(() => import('./pages/admin/AllDisputes'));
-const AdminPlatformAnalytics = lazy(() => import('./pages/admin/PlatformAnalytics'));
+const AdminPlatformAnalytics = lazy(() => import('./pages/admin/Analytics'));
 const AdminMessages = lazy(() => import('./pages/admin/Messages'));
 const AdminResourcePage = lazy(() => import('./pages/admin/AdminResourcePage'));
 const VerificationQueue = lazy(() => import('./pages/admin/VerificationQueue'));
