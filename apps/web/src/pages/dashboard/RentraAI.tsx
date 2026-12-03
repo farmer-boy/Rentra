@@ -6,7 +6,7 @@ import { ApiError } from '../../api/api-error';
 import { adminAPI } from '../../api/admin';
 import { listingsAPI } from '../../api/listings';
 
-type ListingOption = { id: string; title: string; city?: string; type?: string; status?: string };
+type ListingOption = { id: string; title: string; city?: string; type?: string; status?: string; publicationStatus?: string };
 type SearchPreviewListing = {
   id: string;
   title: string;
@@ -60,6 +60,7 @@ export default function RentraAI({ admin = false }: { admin?: boolean }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [listingOptions, setListingOptions] = useState<ListingOption[]>([]);
+  const [listingTypeFilter, setListingTypeFilter] = useState('ALL');
   const [listingOptionsLoading, setListingOptionsLoading] = useState(false);
   const [listingOptionsError, setListingOptionsError] = useState('');
 
@@ -79,12 +80,22 @@ export default function RentraAI({ admin = false }: { admin?: boolean }) {
         if (admin || hasAdminRole) {
           const page = await adminAPI.getAllListings({ page: 1, limit: 100 });
           options = page.items.map((item) => ({ id: item.id, title: item.title, city: item.city, type: item.type, status: item.publicationStatus }));
-        } else if (hasLandlordRole) {
-          const page = await listingsAPI.getMyListingsPage<ListingOption>({ page: 1, limit: 100 });
-          options = page.data;
         } else {
-          const page = await listingsAPI.getAll<ListingOption>({ page: 1, limit: 100 });
-          options = page.data;
+          // Load public inventory for tenant-facing checks, including accounts
+          // that also carry the landlord role.
+          const publicPage = await listingsAPI.getAll<ListingOption>({ page: 1, limit: 100 });
+          options = publicPage.data.map((listing) => ({
+            ...listing,
+            status: listing.publicationStatus ?? listing.status ?? 'PUBLISHED',
+          }));
+
+          // Landlords can also inspect their own drafts and unpublished listings.
+          if (hasLandlordRole) {
+            const ownPage = await listingsAPI.getMyListingsPage<ListingOption>({ page: 1, limit: 100 });
+            const byId = new Map(options.map((listing) => [listing.id, listing]));
+            ownPage.data.forEach((listing) => byId.set(listing.id, listing));
+            options = [...byId.values()];
+          }
         }
         if (!cancelled) setListingOptions(options);
       } catch {
@@ -99,6 +110,10 @@ export default function RentraAI({ admin = false }: { admin?: boolean }) {
     void loadListings();
     return () => { cancelled = true; };
   }, [admin, hasAdminRole, hasLandlordRole, selected, user?.id]);
+  const listingTypes = [...new Set(listingOptions.map((listing) => listing.type).filter((type): type is string => Boolean(type)))].sort();
+  const visibleListingOptions = listingTypeFilter === 'ALL'
+    ? listingOptions
+    : listingOptions.filter((listing) => listing.type === listingTypeFilter);
   const run = async () => {
     if (!consented) { setError('Tick the local processing consent box first.'); return; }
     setBusy(true); setError(''); setResult(null);
@@ -187,14 +202,20 @@ export default function RentraAI({ admin = false }: { admin?: boolean }) {
         {selected === 'search' && field('What are you looking for?', query, setQuery, '2 bedroom furnished flat in Lahore under Rs. 60,000')}
         {selected === 'copy' && <div className="grid gap-3 sm:grid-cols-2">{field('Listing title', title, setTitle, 'Bright apartment near ...')}{field('City', city, setCity, 'Lahore')}{field('Area', area, setArea, 'Gulberg')}<label className="block text-sm">Property type<select className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3" value={propertyType} onChange={(event) => setPropertyType(event.target.value)}>{['APARTMENT','FLAT','HOUSE','PORTION','ROOM','HOSTEL','HOTEL','PG','SHARED_ROOM','STUDIO','FARMHOUSE','GUEST_HOUSE','OTHER'].map((type) => <option key={type} value={type}>{type.replaceAll('_', ' ')}</option>)}</select></label></div>}
         {['scan', 'risk'].includes(selected) && <div className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block text-sm">Property type<select aria-label="Filter listings by property type" className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3" value={listingTypeFilter} onChange={(event) => { setListingTypeFilter(event.target.value); setListingId(''); }}>
+            <option value="ALL">All property types</option>
+            {listingTypes.map((type) => <option key={type} value={type}>{type.replaceAll('_', ' ')}</option>)}
+          </select></label>
           <label className="block text-sm">Choose a listing<select aria-label="Choose a listing to scan" className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3" value={listingId} onChange={(event) => setListingId(event.target.value)}>
             <option value="">{listingOptionsLoading ? 'Loading listings…' : 'Select a listing'}</option>
-            {listingOptions.map((listing) => <option key={listing.id} value={listing.id}>{listing.title}{listing.city ? ` · ${listing.city}` : ''}{listing.status ? ` · ${listing.status}` : ''}</option>)}
+            {visibleListingOptions.map((listing) => <option key={listing.id} value={listing.id}>{listing.title}{listing.city ? ` · ${listing.city}` : ''}{listing.status ? ` · ${listing.status}` : ''}</option>)}
           </select></label>
+          </div>
           {listingId && <p className="break-all text-xs text-text-muted">Listing ID: <code>{listingId}</code></p>}
           {listingOptionsError && <p role="status" className="text-xs text-amber-700">{listingOptionsError}</p>}
           {field('Or paste a listing ID', listingId, setListingId, 'Listing ID')}
-          {!listingOptionsLoading && !listingOptionsError && listingOptions.length === 0 && <p className="text-xs text-text-muted">No listings were returned for this account.</p>}
+          {!listingOptionsLoading && !listingOptionsError && visibleListingOptions.length === 0 && <p className="text-xs text-text-muted">No listings match this property type.</p>}
         </div>}
         {selected === 'rent' && <div className="grid gap-3 sm:grid-cols-2">{field('City', city, setCity, 'Lahore')}{field('Area (optional)', area, setArea, 'Gulberg')}{field('Asking rent (optional)', rent, setRent, '60000')}<label className="block text-sm">Bedrooms (optional)<input type="number" min="0" max="30" className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3" value={bedrooms} onChange={(event) => setBedrooms(event.target.value)} placeholder="e.g. 3" /></label><label className="block text-sm">Property type<select className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3" value={propertyType} onChange={(event) => setPropertyType(event.target.value)}>{['APARTMENT','FLAT','HOUSE','PORTION','ROOM','HOSTEL','HOTEL','PG','SHARED_ROOM','STUDIO','FARMHOUSE','GUEST_HOUSE'].map((type) => <option key={type} value={type}>{type.replaceAll('_', ' ')}</option>)}</select></label></div>}
         {selected === 'agreement' && field('Agreement ID', agreementId, setAgreementId, 'Paste agreement ID')}

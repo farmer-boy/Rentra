@@ -695,7 +695,7 @@ export class RecommendationsService {
   private async getUserHistorySignals(userId: string): Promise<HistorySignals> {
     const [favorites, views, bookings, savedSearches, searches, feedback] =
       await Promise.all([
-        this.prisma.favorite.findMany({
+        this.readOptionalHistory('favorites', () => this.prisma.favorite.findMany({
           where: { userId },
           orderBy: { createdAt: 'desc' },
           take: 30,
@@ -719,8 +719,8 @@ export class RecommendationsService {
               },
             },
           },
-        }),
-        this.prisma.propertyView.findMany({
+        })),
+        this.readOptionalHistory('property views', () => this.prisma.propertyView.findMany({
           where: { userId },
           orderBy: { viewedAt: 'desc' },
           take: 30,
@@ -744,8 +744,8 @@ export class RecommendationsService {
               },
             },
           },
-        }),
-        this.prisma.booking.findMany({
+        })),
+        this.readOptionalHistory('bookings', () => this.prisma.booking.findMany({
           where: {
             tenantId: userId,
             status: { in: [BookingStatus.CONFIRMED, BookingStatus.COMPLETED] },
@@ -771,14 +771,14 @@ export class RecommendationsService {
               },
             },
           },
-        }),
-        this.prisma.savedSearch.findMany({
+        })),
+        this.readOptionalHistory('saved searches', () => this.prisma.savedSearch.findMany({
           where: { userId },
           orderBy: { createdAt: 'desc' },
           take: 20,
           select: { createdAt: true, filtersJson: true },
-        }),
-        this.prisma.listingSearchHistory.findMany({
+        })),
+        this.readOptionalHistory('listing search history', () => this.prisma.listingSearchHistory.findMany({
           where: { userId },
           orderBy: { createdAt: 'desc' },
           take: 100,
@@ -792,8 +792,8 @@ export class RecommendationsService {
             furnishedStatus: true,
             createdAt: true,
           },
-        }),
-        this.prisma.recommendationFeedback.findMany({
+        })),
+        this.readOptionalHistory('recommendation feedback', () => this.prisma.recommendationFeedback.findMany({
           where: { userId },
           orderBy: { updatedAt: 'desc' },
           take: 100,
@@ -810,7 +810,7 @@ export class RecommendationsService {
               },
             },
           },
-        }),
+        })),
       ]);
 
     const city = new Map<string, number>();
@@ -1036,6 +1036,24 @@ export class RecommendationsService {
     this.normalizeSignalMap(signals.bedrooms);
     this.normalizeSignalMap(signals.furnishedStatus);
     return signals;
+  }
+
+  private async readOptionalHistory<T>(
+    source: string,
+    read: () => Promise<T[]>,
+  ): Promise<T[]> {
+    try {
+      return await read();
+    } catch (error) {
+      const code =
+        error instanceof Prisma.PrismaClientKnownRequestError
+          ? error.code
+          : 'unavailable';
+      this.logger.warn(
+        `Recommendation preference source ${source} could not be read (${code}); continuing with other available signals.`,
+      );
+      return [];
+    }
   }
 
   private emptySignals(): HistorySignals {

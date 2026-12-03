@@ -51,7 +51,7 @@ export class AiController {
   }
 
   @Post('recommendations')
-  @Roles('TENANT')
+  @Roles('TENANT', 'LANDLORD', 'ADMIN')
   recommendations(@CurrentUser() user: JwtPayload, @Body() dto: AiConsentDto) {
     return this.ai.personalizedRecommendations(user.sub, dto.consent);
   }

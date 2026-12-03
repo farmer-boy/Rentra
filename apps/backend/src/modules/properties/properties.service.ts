@@ -135,6 +135,7 @@ export class PropertiesService {
           address: dto.address.trim(),
           latitude: dto.latitude,
           longitude: dto.longitude,
+          nearbyLandmarks: (dto.nearbyLandmarks ?? []) as unknown as Prisma.InputJsonValue,
           locationId: location.id,
           listings: {
             create: {
@@ -160,6 +161,7 @@ export class PropertiesService {
               listingMode: this.toListingMode(dto.rentalMode),
               latitude: dto.latitude,
               longitude: dto.longitude,
+              nearbyLandmarks: (dto.nearbyLandmarks ?? []) as unknown as Prisma.InputJsonValue,
               status: listingStatus,
               publicationStatus: this.toPublicationStatus(status),
               availability: dto.availability ?? ListingAvailability.AVAILABLE,
@@ -732,6 +734,9 @@ export class PropertiesService {
       ...(dto.area !== undefined && { area: dto.area.trim() }),
       ...(dto.latitude !== undefined && { latitude: dto.latitude }),
       ...(dto.longitude !== undefined && { longitude: dto.longitude }),
+      ...(dto.nearbyLandmarks !== undefined && {
+        nearbyLandmarks: dto.nearbyLandmarks as unknown as Prisma.InputJsonValue,
+      }),
       ...(locationId && { location: { connect: { id: locationId } } }),
       ...(dto.availability !== undefined && { availability: dto.availability }),
       ...(nextStatus !== current.status && { status: nextStatus }),
@@ -801,6 +806,9 @@ export class PropertiesService {
             }),
             ...(dto.latitude !== undefined && { latitude: dto.latitude }),
             ...(dto.longitude !== undefined && { longitude: dto.longitude }),
+            ...(dto.nearbyLandmarks !== undefined && {
+              nearbyLandmarks: dto.nearbyLandmarks as unknown as Prisma.InputJsonValue,
+            }),
             ...(locationId && { locationId }),
             ...(dto.availability !== undefined && {
               availability: dto.availability,
@@ -942,6 +950,7 @@ export class PropertiesService {
           listingMode: this.toListingMode(property.rentalMode),
           latitude: property.latitude,
           longitude: property.longitude,
+          nearbyLandmarks: property.nearbyLandmarks as Prisma.InputJsonValue,
           status,
           publicationStatus: photosDiffer
             ? ListingPublicationStatus.UNPUBLISHED
@@ -1302,7 +1311,7 @@ export class PropertiesService {
       },
       listings: {
         take: 1,
-        select: { id: true, status: true, publicationStatus: true },
+        select: { id: true, status: true, publicationStatus: true, nearbyLandmarks: true },
       },
       images: { orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] },
       amenities: {

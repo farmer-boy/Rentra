@@ -49,6 +49,7 @@ function createService(
     feedback?: Array<Record<string, unknown>>;
     favorites?: Array<Record<string, unknown>>;
     views?: Array<Record<string, unknown>>;
+    feedbackReadFails?: boolean;
     mlClient?: {
       rank: (
         features: Array<Record<string, number>>,
@@ -81,7 +82,10 @@ function createService(
       },
     },
     recommendationFeedback: {
-      findMany: async () => options.feedback ?? [],
+      findMany: async () => {
+        if (options.feedbackReadFails) throw new Error('feedback table unavailable');
+        return options.feedback ?? [];
+      },
       findUnique: async () => null,
       upsert: async ({
         create,
@@ -215,6 +219,22 @@ void test('new users receive non-personalized recent-listing fallback recommenda
   assert.deepEqual(result.items[0].reasons, [
     'Recent eligible listing; no preference match data yet',
   ]);
+});
+
+void test('recommendations keep working when one optional history source is unavailable', async () => {
+  const { service } = createService({
+    listings: [listing()],
+    feedbackReadFails: true,
+  });
+
+  const result = await service.findAll(
+    Object.assign(new RecommendationQueryDto(), { page: 1, limit: 10 }),
+    'tenant-with-partial-history',
+  );
+
+  assert.equal(result.items.length, 1);
+  assert.equal(result.items[0].property.id, 'listing-1');
+  assert.equal(result.personalized, false);
 });
 
 void test('uses ML ranking for users with preference or explicit query data', async () => {

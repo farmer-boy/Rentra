@@ -8,6 +8,10 @@ import {
   IsLongitude,
   IsOptional,
   IsString,
+  IsArray,
+  ArrayMaxSize,
+  ValidateNested,
+  IsNumber,
   Max,
   MaxLength,
   Min,
@@ -19,6 +23,38 @@ import {
   PropertyType,
   RentalDuration,
 } from '@prisma/client';
+
+export enum NearbyLandmarkCategory {
+  SCHOOL = 'SCHOOL',
+  HOSPITAL = 'HOSPITAL',
+  PHARMACY = 'PHARMACY',
+  GROCERY = 'GROCERY',
+  SHOPPING = 'SHOPPING',
+  PUBLIC_TRANSPORT = 'PUBLIC_TRANSPORT',
+  MOSQUE = 'MOSQUE',
+  PARK = 'PARK',
+  BANK = 'BANK',
+  OTHER = 'OTHER',
+}
+
+export class NearbyLandmarkDto {
+  @ApiProperty({ enum: NearbyLandmarkCategory })
+  @IsEnum(NearbyLandmarkCategory)
+  category!: NearbyLandmarkCategory;
+
+  @ApiProperty({ example: 'City General Hospital', maxLength: 120 })
+  @IsString()
+  @MaxLength(120)
+  name!: string;
+
+  @ApiPropertyOptional({ example: 1.2, minimum: 0, maximum: 100 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  distanceKm?: number;
+}
 
 export class CreatePropertyDto {
   @ApiProperty({ example: 'Bright two-bedroom apartment', maxLength: 120 })
@@ -196,4 +232,12 @@ export class CreatePropertyDto {
   @Min(-180)
   @Max(180)
   longitude?: number;
+
+  @ApiPropertyOptional({ type: [NearbyLandmarkDto], description: 'Nearby places such as schools, hospitals, and shops. Maximum 12.' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(12)
+  @ValidateNested({ each: true })
+  @Type(() => NearbyLandmarkDto)
+  nearbyLandmarks?: NearbyLandmarkDto[];
 }

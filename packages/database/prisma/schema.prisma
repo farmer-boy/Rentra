@@ -553,6 +553,7 @@ model Property {
   address            String
   latitude           Float?
   longitude          Float?
+  nearbyLandmarks    Json?
   locationId         String?
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
@@ -675,6 +676,7 @@ model Listing {
   availableFrom     DateTime?
   latitude          Float?
   longitude         Float?
+  nearbyLandmarks   Json?
   status            ListingStatus            @default(PENDING)
   publicationStatus ListingPublicationStatus @default(PUBLISHED)
   availability      ListingAvailability      @default(AVAILABLE)

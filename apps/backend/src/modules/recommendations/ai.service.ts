@@ -439,10 +439,16 @@ export class AiService {
   async rentGuidance(dto: AiRentGuidanceDto) {
     this.consent(dto.consent);
     const searchCity = canonicalCity(dto.city);
+    const requestedTypes: PropertyType[] =
+      dto.propertyType === PropertyType.APARTMENT ||
+      dto.propertyType === PropertyType.FLAT
+        ? [PropertyType.APARTMENT, PropertyType.FLAT]
+        : [dto.propertyType];
     const listings = await this.prisma.listing.findMany({
       where: {
         publicationStatus: ListingPublicationStatus.PUBLISHED,
         availability: 'AVAILABLE',
+        type: { in: requestedTypes },
         city: { contains: searchCity, mode: 'insensitive' },
         ...(dto.rentalDuration ? { rentalDuration: dto.rentalDuration } : {}),
         agreements: {
@@ -456,16 +462,13 @@ export class AiService {
       take: 500,
       select: { rent: true, area: true, type: true, bedrooms: true },
     });
-    const requestedTypes: PropertyType[] =
-      dto.propertyType === PropertyType.APARTMENT ||
-      dto.propertyType === PropertyType.FLAT
-        ? [PropertyType.APARTMENT, PropertyType.FLAT]
-        : [dto.propertyType];
     const sameType = listings.filter((item) =>
       requestedTypes.includes(item.type),
     );
-    const typeFallback = sameType.length < 3 && listings.length >= 3;
-    const typeScope = typeFallback || sameType.length === 0 ? listings : sameType;
+    // Never mix other property types into rent guidance. Relaxing bedroom or
+    // area filters can be explained, but the user's selected property type is
+    // a hard constraint (FLAT and APARTMENT are equivalent for this purpose).
+    const typeScope = sameType;
     const bedroomMatches = dto.bedrooms === undefined
       ? typeScope
       : typeScope.filter((item) => item.bedrooms === dto.bedrooms);
@@ -489,17 +492,13 @@ export class AiService {
       median === null || dto.rent === undefined || median === 0
         ? null
         : Math.round(((dto.rent - median) / median) * 1000) / 10;
-    const scopeType = typeFallback
-      ? 'mixed property types (no matching listing type was available)'
-      : `${dto.propertyType.toLowerCase().replaceAll('_', ' ')} listings`;
+    const scopeType = `${dto.propertyType.toLowerCase().replaceAll('_', ' ')} listings`;
     const relaxedDetails = [
       dto.bedrooms !== undefined &&
       bedroomMatches.length < 3
         ? `the ${dto.bedrooms}-bedroom filter was relaxed` : '',
       dto.area && !usedAreaFilter
         ? `fewer than 3 matches were found in ${dto.area}, so the wider city sample is used` : '',
-      typeFallback
-        ? `fewer than 3 ${dto.propertyType.toLowerCase().replaceAll('_', ' ')} comparables were found, so a broader mixed-type city reference is used` : '',
     ].filter(Boolean);
     let utilitiesNote =
       'Utilities can vary with usage and provider billing. Check whether the listing includes utilities and confirm recent bills.';
@@ -509,7 +508,9 @@ export class AiService {
     return {
       summary:
         median === null
-          ? `Only ${values.length} eligible listing(s) were found for ${searchCity}; at least 3 are needed to show a rent range. Try removing the area/bedroom filter or selecting another property type.`
+          ? values.length === 0
+            ? `No available published ${scopeType} were found in ${searchCity}. Other property types are excluded; try another area or city.`
+            : `Only ${values.length} matching ${scopeType} were found in ${searchCity}; at least 3 are needed to show a rent range. Other property types are excluded. Try removing the area/bedroom filter or selecting another property type.`
           : `Among ${values.length} available published Rentra ${scopeType}${usedAreaFilter ? ` in ${dto.area}` : ` in ${dto.city}`}, asking rents range from PKR ${values[0].toLocaleString()} to PKR ${values[values.length - 1].toLocaleString()}, with a median of PKR ${median.toLocaleString()} per ${period}.${relaxedDetails.length ? ` ${relaxedDetails.join('; ')}.` : ''} This is a platform sample, not the entire local market.`,
       rentRange: enoughComparables
         ? {
@@ -526,7 +527,7 @@ export class AiService {
       comparisonScope: {
         city: searchCity,
         ...(usedAreaFilter ? { area: dto.area } : {}),
-        propertyType: typeFallback ? 'MIXED_CITY_REFERENCE' : requestedTypes,
+        propertyType: requestedTypes,
         ...(dto.bedrooms !== undefined &&
         bedroomMatches.length >= 3
           ? { bedrooms: dto.bedrooms } : {}),

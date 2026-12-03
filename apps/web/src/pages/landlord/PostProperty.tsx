@@ -30,6 +30,13 @@ const PROPERTY_TYPES = [
 
 const RENTAL_MODES = ['DAILY', 'NIGHTLY', 'WEEKLY', 'MONTHLY', 'LONG_TERM'] as const;
 const AMENITY_SUGGESTIONS = ['Wi-Fi', 'Parking', 'Air conditioning', 'Kitchen', 'Heating', 'Laundry', 'Security'];
+const LANDMARK_CATEGORIES = [
+  ['SCHOOL', 'School / university'], ['HOSPITAL', 'Hospital / clinic'],
+  ['PHARMACY', 'Pharmacy'], ['GROCERY', 'Grocery / market'],
+  ['SHOPPING', 'Shopping centre'], ['PUBLIC_TRANSPORT', 'Public transport'],
+  ['MOSQUE', 'Mosque'], ['PARK', 'Park'], ['BANK', 'Bank / ATM'], ['OTHER', 'Other'],
+] as const;
+type NearbyLandmark = { category: string; name: string; distanceKm: string };
 const STEPS = ['Property', 'Location', 'Pricing', 'Facilities', 'Preview'];
 const MIN_IMAGES = 5;
 const MAX_IMAGES = 15;
@@ -65,6 +72,7 @@ interface PropertyForm {
   longitude: string;
   rules: string;
   amenities: string;
+  nearbyLandmarks: NearbyLandmark[];
 }
 
 interface ExistingImage {
@@ -101,6 +109,7 @@ interface EditableProperty extends PropertyRecord {
     } | null;
   } | null;
   listings?: Array<{ id: string; publicationStatus?: string }>;
+  nearbyLandmarks?: NearbyLandmark[] | null;
 }
 
 const emptyForm = (): PropertyForm => ({
@@ -131,6 +140,7 @@ const emptyForm = (): PropertyForm => ({
   longitude: '',
   rules: '',
   amenities: '',
+  nearbyLandmarks: [],
 });
 
 const inputClass =
@@ -169,6 +179,13 @@ const toForm = (property: EditableProperty): PropertyForm => ({
   longitude: property.longitude == null ? '' : String(property.longitude),
   rules: property.rules ?? '',
   amenities: property.amenities?.map((item) => item.amenity?.name).filter(Boolean).join(', ') ?? '',
+  nearbyLandmarks: Array.isArray(property.nearbyLandmarks)
+    ? property.nearbyLandmarks.map((item) => ({
+        category: item.category,
+        name: item.name,
+        distanceKm: item.distanceKm == null ? '' : String(item.distanceKm),
+      }))
+    : [],
 });
 
 export default function LandlordPostProperty() {
@@ -508,6 +525,14 @@ export default function LandlordPostProperty() {
         address: form.address.trim(),
         ...(form.latitude.trim() && form.longitude.trim() && { latitude: Number(form.latitude), longitude: Number(form.longitude) }),
         rules: form.rules.trim(),
+        nearbyLandmarks: form.nearbyLandmarks
+          .filter((landmark) => landmark.name.trim())
+          .slice(0, 12)
+          .map((landmark) => ({
+            category: landmark.category,
+            name: landmark.name.trim(),
+            ...(landmark.distanceKm !== '' && { distanceKm: Number(landmark.distanceKm) }),
+          })),
       };
 
       savedProperty = propertyId
@@ -715,6 +740,18 @@ export default function LandlordPostProperty() {
           <label className="block text-sm font-medium">Amenities <span className="font-normal text-gray-500">(comma-separated names)</span>
             <input className={inputClass} value={form.amenities} onChange={(event) => update('amenities', event.target.value)} placeholder={AMENITY_SUGGESTIONS.join(', ')} />
           </label>
+          <section className="space-y-3 rounded-lg border p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div><h3 className="font-semibold">Nearby places</h3><p className="text-sm text-gray-600">Help renters find schools, healthcare, shops, and other useful places. Add up to 12; distance is optional.</p></div>
+              <button type="button" disabled={submitting || form.nearbyLandmarks.length >= 12} onClick={() => update('nearbyLandmarks', [...form.nearbyLandmarks, { category: 'SCHOOL', name: '', distanceKm: '' }])} className="rounded-lg border px-3 py-2 text-sm font-semibold disabled:opacity-50">Add a place</button>
+            </div>
+            {form.nearbyLandmarks.map((landmark, index) => <div key={index} className="grid items-end gap-2 sm:grid-cols-[1fr_1.4fr_0.7fr_auto]">
+              <label className="block text-sm">Place type<select className={inputClass} value={landmark.category} onChange={(event) => update('nearbyLandmarks', form.nearbyLandmarks.map((item, row) => row === index ? { ...item, category: event.target.value } : item))}>{LANDMARK_CATEGORIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+              <label className="block text-sm">Place name<input className={inputClass} maxLength={120} value={landmark.name} onChange={(event) => update('nearbyLandmarks', form.nearbyLandmarks.map((item, row) => row === index ? { ...item, name: event.target.value } : item))} placeholder="e.g. City General Hospital" /></label>
+              <label className="block text-sm">Distance (km)<input className={inputClass} type="number" min="0" max="100" step="0.1" value={landmark.distanceKm} onChange={(event) => update('nearbyLandmarks', form.nearbyLandmarks.map((item, row) => row === index ? { ...item, distanceKm: event.target.value } : item))} placeholder="Optional" /></label>
+              <button type="button" aria-label={`Remove nearby place ${index + 1}`} onClick={() => update('nearbyLandmarks', form.nearbyLandmarks.filter((_, row) => row !== index))} className="mb-1 rounded-lg border p-2 text-red-700"><X size={18} /></button>
+            </div>)}
+          </section>
           <label className="block text-sm font-medium">Property photos <span className="font-normal text-gray-500">(5–15 for verification; JPG, PNG, WebP; at least 720 × 720 pixels; max 10 MB each)</span>
             <input className={`${inputClass} file:mr-3 file:rounded file:border-0 file:bg-emerald-50 file:px-3 file:py-1.5`} type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(event) => void chooseFiles(event.target.files)} />
           </label>
@@ -798,6 +835,7 @@ export default function LandlordPostProperty() {
               <p className="text-sm">{form.bedrooms} bedroom(s) · {form.bathrooms} bathroom(s){form.areaSize && ` · ${form.areaSize} ${getAreaUnit(form.areaSizeUnit).shortLabel}`}</p>
               <p className="whitespace-pre-wrap text-sm text-gray-700 ">{form.description || 'No description provided.'}</p>
               {form.amenities.trim() && <p className="text-sm"><strong>Amenities:</strong> {form.amenities}</p>}
+              {form.nearbyLandmarks.some((landmark) => landmark.name.trim()) && <div className="text-sm"><strong>Nearby places:</strong><ul className="mt-1 list-disc pl-5">{form.nearbyLandmarks.filter((landmark) => landmark.name.trim()).map((landmark, index) => <li key={`${landmark.category}-${landmark.name}-${index}`}>{LANDMARK_CATEGORIES.find(([value]) => value === landmark.category)?.[1] ?? 'Other'}: {landmark.name}{landmark.distanceKm && ` · ${landmark.distanceKm} km`}</li>)}</ul></div>}
               {form.rules.trim() && <p className="whitespace-pre-wrap text-sm"><strong>Rules:</strong> {form.rules}</p>}
               {form.address && <p className="text-sm"><strong>Address:</strong> {form.address}</p>}
               <p className="text-xs text-gray-500">Availability is managed through the backend after property creation.</p>

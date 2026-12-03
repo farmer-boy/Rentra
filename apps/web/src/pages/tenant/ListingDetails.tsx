@@ -30,6 +30,7 @@ type Listing = {
   propertyId?: string; isRentraVerified?: boolean; lastVerifiedAt?: string | null; estimatedUtilities?: number | null; utilitiesIncluded?: boolean | null; landlordResponseRate?: number | null; landlordAverageResponseHours?: number | null; landlordResponseSampleSize?: number; latitude?: number | null; longitude?: number | null;
   bedrooms: number; bathrooms: number; sqft: number; furnishedStatus: string; rentalDuration: string; availableFrom?: string; photos?: string[];
   images?: Array<{ url: string; altText?: string }>; amenities?: Array<{ amenity: { name: string } }>;
+  nearbyLandmarks?: Array<{ category: string; name: string; distanceKm?: number }>;
   hostelDetails?: { buildingName: string; availableBeds: number; bedCapacity: number; genderPolicy: string; messIncluded: boolean; wifiIncluded: boolean; laundryIncluded: boolean; electricityIncluded: boolean; securityIncluded: boolean };
   hostelRooms?: Array<{ id: string; roomNumber: string; roomType: string; price: number; beds: Array<{ id: string; bedNumber: string; status: string }> }>;
   _count?: { propertyViews: number; favorites: number; rentalRequests: number };
@@ -312,6 +313,7 @@ export default function ListingDetails() {
               <p className="font-semibold">{locationLabel}</p>
               <p className="mt-1 text-text-muted">{listing.address || 'Street address not provided'}</p>
             </div>
+            {!!listing.nearbyLandmarks?.length && <div className="mt-4"><h3 className="mb-2 font-semibold">Nearby places</h3><ul className="grid gap-2 sm:grid-cols-2">{listing.nearbyLandmarks.map((place, index) => <li key={`${place.category}-${place.name}-${index}`} className="rounded-lg border border-border bg-surface2 p-3 text-sm"><span className="font-medium">{place.category.replaceAll('_', ' ')}</span><span className="text-text-muted"> · {place.name}{place.distanceKm != null ? ` · ${place.distanceKm} km` : ''}</span></li>)}</ul><p className="mt-2 text-xs text-text-muted">Nearby-place names and distances are provided by the landlord.</p></div>}
             {typeof listing.latitude === 'number' && typeof listing.longitude === 'number'
               ? <div className="mt-3 h-64 overflow-hidden rounded-xl border">
                 <MapContainer center={[listing.latitude, listing.longitude]} zoom={14} scrollWheelZoom={false} className="h-full w-full">
