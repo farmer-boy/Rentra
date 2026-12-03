@@ -532,6 +532,10 @@ export class VerificationService {
               },
               amenities: { include: { amenity: { select: { name: true } } } },
               hostelDetails: true,
+              hostelRooms: {
+                orderBy: { roomNumber: 'asc' },
+                select: { id: true, roomNumber: true, capacity: true, availableBeds: true },
+              },
             },
           },
         },
@@ -606,6 +610,10 @@ export class VerificationService {
                 },
                 amenities: { include: { amenity: { select: { name: true } } } },
                 hostelDetails: true,
+                hostelRooms: {
+                  orderBy: { roomNumber: 'asc' },
+                  select: { id: true, roomNumber: true, capacity: true, availableBeds: true },
+                },
               },
             },
           },

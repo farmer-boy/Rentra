@@ -435,7 +435,10 @@ export class ListingsService {
         estimatedRent: true,
         priceBadge: true,
         bedrooms: true,
+        type: true,
         rentalDuration: true,
+        hostelDetails: { select: { availableBeds: true, bedCapacity: true } },
+        hostelRooms: { select: { id: true } },
         images: {
           orderBy: { sortOrder: 'asc' },
           select: { url: true },
@@ -513,7 +516,9 @@ export class ListingsService {
         'property type',
       );
     }
-    if (query.bedrooms !== undefined) {
+    // Hostel capacity is stored per room/bed in HostelRoom and HostelBed.
+    // The generic bedrooms column is not a meaningful hostel filter.
+    if (query.bedrooms !== undefined && query.propertyType !== PropertyType.HOSTEL) {
       comparables = narrow(
         comparables,
         (item) => Math.abs(item.bedrooms - query.bedrooms!) <= 1,

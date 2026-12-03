@@ -128,8 +128,8 @@ export class PropertiesService {
           securityDeposit: dto.securityDeposit,
           estimatedUtilities: dto.estimatedUtilities,
           utilitiesIncluded: dto.utilitiesIncluded,
-          bedrooms: dto.bedrooms,
-          bathrooms: dto.bathrooms,
+          bedrooms: dto.type === PropertyType.HOSTEL ? 0 : dto.bedrooms,
+          bathrooms: dto.type === PropertyType.HOSTEL ? 0 : dto.bathrooms,
           areaSizeSqft: dto.areaSizeSqft,
           areaSizeMarla: dto.areaSizeMarla,
           areaSizeUnit: dto.areaSizeUnit,
@@ -159,8 +159,8 @@ export class PropertiesService {
               city: dto.city.trim(),
               address: dto.address.trim(),
               type: dto.type,
-              bedrooms: dto.bedrooms,
-              bathrooms: dto.bathrooms,
+              bedrooms: dto.type === PropertyType.HOSTEL ? 0 : dto.bedrooms,
+              bathrooms: dto.type === PropertyType.HOSTEL ? 0 : dto.bathrooms,
               unitCount: 1,
               roomCount: dto.type === PropertyType.HOSTEL
                 ? hostelRoomCount
@@ -806,8 +806,12 @@ export class PropertiesService {
       ...(dto.utilitiesIncluded !== undefined && {
         utilitiesIncluded: dto.utilitiesIncluded,
       }),
-      ...(dto.bedrooms !== undefined && { bedrooms: dto.bedrooms }),
-      ...(dto.bathrooms !== undefined && { bathrooms: dto.bathrooms }),
+      ...(dto.bedrooms !== undefined && {
+        bedrooms: (dto.type ?? current.propertyType) === PropertyType.HOSTEL ? 0 : dto.bedrooms,
+      }),
+      ...(dto.bathrooms !== undefined && {
+        bathrooms: (dto.type ?? current.propertyType) === PropertyType.HOSTEL ? 0 : dto.bathrooms,
+      }),
       ...(dto.areaSizeSqft !== undefined && { areaSizeSqft: dto.areaSizeSqft }),
       ...(dto.areaSizeMarla !== undefined && {
         areaSizeMarla: dto.areaSizeMarla,
@@ -898,7 +902,7 @@ export class PropertiesService {
               utilitiesIncluded: dto.utilitiesIncluded,
             }),
             ...(dto.bedrooms !== undefined && {
-              bedrooms: dto.bedrooms,
+              bedrooms: (dto.type ?? current.propertyType) === PropertyType.HOSTEL ? 0 : dto.bedrooms,
               ...((dto.type ?? current.propertyType) !== PropertyType.HOSTEL &&
                 (dto.type ?? current.propertyType) !== PropertyType.HOTEL &&
                 (dto.type ?? current.propertyType) !== PropertyType.GUEST_HOUSE &&
@@ -908,7 +912,9 @@ export class PropertiesService {
             ...(((dto.type ?? current.propertyType) === PropertyType.HOTEL ||
               (dto.type ?? current.propertyType) === PropertyType.GUEST_HOUSE) &&
               dto.hotelRoomCount !== undefined && { roomCount: dto.hotelRoomCount }),
-            ...(dto.bathrooms !== undefined && { bathrooms: dto.bathrooms }),
+            ...(dto.bathrooms !== undefined && {
+              bathrooms: (dto.type ?? current.propertyType) === PropertyType.HOSTEL ? 0 : dto.bathrooms,
+            }),
             ...(dto.areaSizeSqft !== undefined && { sqft: dto.areaSizeSqft }),
             ...(dto.furnishedStatus !== undefined && {
               furnishedStatus: dto.furnishedStatus,
@@ -1103,8 +1109,8 @@ export class PropertiesService {
           city: property.city ?? '',
           address: property.address,
           type: property.propertyType,
-          bedrooms: property.bedrooms,
-          bathrooms: property.bathrooms,
+          bedrooms: property.propertyType === PropertyType.HOSTEL ? 0 : property.bedrooms,
+          bathrooms: property.propertyType === PropertyType.HOSTEL ? 0 : property.bathrooms,
           unitCount: 1,
           roomCount: property.propertyType === PropertyType.HOSTEL ? hostelRoomCount : property.bedrooms,
           sqft: property.areaSizeSqft ?? 0,

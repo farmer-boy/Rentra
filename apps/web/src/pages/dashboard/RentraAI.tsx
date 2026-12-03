@@ -264,7 +264,7 @@ export default function RentraAI({ admin = false }: { admin?: boolean }) {
                   <h4 className="font-semibold">{listing.title}</h4>
                   <p className="mt-1 text-sm text-text-muted">{[listing.area, listing.city].filter(Boolean).join(', ') || 'Location not provided'}{listing.type ? ` · ${listing.type.replaceAll('_', ' ')}` : ''}</p>
                   <p className="mt-2 text-sm font-semibold">PKR {Number(listing.rent ?? listing.price ?? 0).toLocaleString()} / month</p>
-                  {(listing.bedrooms != null || listing.bathrooms != null) && <p className="mt-1 text-xs text-text-muted">{listing.bedrooms ?? '—'} bedrooms · {listing.bathrooms ?? '—'} bathrooms</p>}
+                  {listing.type === 'HOSTEL' ? <p className="mt-1 text-xs text-text-muted">Hostel accommodation · check available rooms and beds</p> : (listing.bedrooms != null || listing.bathrooms != null) && <p className="mt-1 text-xs text-text-muted">{listing.bedrooms ?? '—'} bedrooms · {listing.bathrooms ?? '—'} bathrooms</p>}
                   <button type="button" onClick={() => navigate(`/dashboard/listings/${encodeURIComponent(listing.id)}`)} className="mt-3 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-contrast">View property</button>
                   </div>
                 </article>)}</div></>

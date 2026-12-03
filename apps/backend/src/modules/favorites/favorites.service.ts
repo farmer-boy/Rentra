@@ -15,11 +15,27 @@ export class FavoritesService {
             images: { orderBy: { sortOrder: 'asc' } },
             owner: { select: { id: true, fullName: true, trustScore: true } },
             location: true,
+            listings: {
+              take: 1,
+              orderBy: { createdAt: 'desc' },
+              include: {
+                hostelDetails: true,
+                hostelRooms: {
+                  orderBy: { roomNumber: 'asc' },
+                  include: { beds: { orderBy: { bedNumber: 'asc' } } },
+                },
+              },
+            },
           },
         },
         listing: {
           include: {
             images: { orderBy: { sortOrder: 'asc' } },
+            hostelDetails: true,
+            hostelRooms: {
+              orderBy: { roomNumber: 'asc' },
+              include: { beds: { orderBy: { bedNumber: 'asc' } } },
+            },
             landlord: {
               select: { id: true, fullName: true, trustScore: true },
             },

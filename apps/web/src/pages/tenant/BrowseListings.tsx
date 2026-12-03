@@ -50,6 +50,8 @@ type Listing = {
   latitude?: number | null;
   longitude?: number | null;
   images?: Array<{ url: string }>;
+  hostelDetails?: { availableBeds: number; bedCapacity: number } | null;
+  hostelRooms?: Array<{ roomNumber: string; capacity: number; availableBeds: number; beds?: Array<{ bedNumber: string; status: string }> }>;
 };
 type Filters = Record<string, string>;
 
@@ -88,6 +90,7 @@ function ListingFiltersForm({
       minRent: initial.minRent ?? '',
       maxRent: initial.maxRent ?? '',
       bedrooms: initial.bedrooms ?? '',
+      availableBeds: initial.availableBeds ?? '',
       bathrooms: initial.bathrooms ?? '',
       furnishedStatus: initial.furnishedStatus ?? '',
       rentalDuration: initial.rentalDuration ?? '',
@@ -153,8 +156,8 @@ function ListingFiltersForm({
         <input aria-label="Minimum price" type="number" placeholder="Minimum Rs." value={filters.minRent} onChange={(event) => setFilter('minRent', event.target.value)} className={filterFieldClass} />
         <input aria-label="Maximum price" type="number" placeholder="Maximum Rs." value={filters.maxRent} onChange={(event) => setFilter('maxRent', event.target.value)} className={filterFieldClass} />
         <select aria-label="Rental duration" value={filters.rentalDuration} onChange={(event) => setFilter('rentalDuration', event.target.value)} className={filterFieldClass}><option value="">Rental duration</option>{durations.map((duration) => <option key={duration} value={duration}>{duration.replace('_', ' ')}</option>)}</select>
-        <input aria-label="Bedrooms" type="number" min="0" step="1" value={filters.bedrooms} onChange={(event) => setFilter('bedrooms', event.target.value)} placeholder="Bedrooms" className={filterFieldClass} />
-        <input aria-label="Bathrooms" type="number" min="0" step="1" value={filters.bathrooms} onChange={(event) => setFilter('bathrooms', event.target.value)} placeholder="Bathrooms" className={filterFieldClass} />
+        <input aria-label={filters.propertyType === 'HOSTEL' ? 'Minimum available beds' : 'Bedrooms'} type="number" min={filters.propertyType === 'HOSTEL' ? 1 : 0} step="1" value={filters.propertyType === 'HOSTEL' ? filters.availableBeds : filters.bedrooms} onChange={(event) => setFilter(filters.propertyType === 'HOSTEL' ? 'availableBeds' : 'bedrooms', event.target.value)} placeholder={filters.propertyType === 'HOSTEL' ? 'Minimum available beds' : 'Bedrooms'} className={filterFieldClass} />
+        {filters.propertyType !== 'HOSTEL' && <input aria-label="Bathrooms" type="number" min="0" step="1" value={filters.bathrooms} onChange={(event) => setFilter('bathrooms', event.target.value)} placeholder="Bathrooms" className={filterFieldClass} />}
         <select aria-label="Furnished" value={filters.furnishedStatus} onChange={(event) => setFilter('furnishedStatus', event.target.value)} className={filterFieldClass}><option value="">Furnished</option>{furnishing.map((value) => <option key={value} value={value}>{value.replace('_', ' ')}</option>)}</select>
         <select
           aria-label="Sort listings"
@@ -239,6 +242,15 @@ export default function BrowseListings() {
   if (appliedFilters.maxArea) {
     listingSearchFilters.maxSqft = String(Math.floor(convertAreaToSquareFeet(Number(appliedFilters.maxArea), areaUnit.value)));
   }
+  if (appliedFilters.propertyType === 'HOSTEL') {
+    if (appliedFilters.availableBeds || appliedFilters.bedrooms) {
+      listingSearchFilters.availableBeds = appliedFilters.availableBeds || appliedFilters.bedrooms;
+    }
+    delete listingSearchFilters.bedrooms;
+    delete listingSearchFilters.bathrooms;
+  } else {
+    delete listingSearchFilters.availableBeds;
+  }
   delete listingSearchFilters.minArea;
   delete listingSearchFilters.maxArea;
   delete listingSearchFilters.areaUnit;
@@ -268,9 +280,17 @@ export default function BrowseListings() {
       toast.error('Minimum area cannot be greater than maximum area.');
       return;
     }
+    const normalizedFilters = { ...filters };
+    if (filters.propertyType === 'HOSTEL') {
+      if (filters.bedrooms && !filters.availableBeds) normalizedFilters.availableBeds = filters.bedrooms;
+      delete normalizedFilters.bedrooms;
+      delete normalizedFilters.bathrooms;
+    } else {
+      delete normalizedFilters.availableBeds;
+    }
     const params = Object.fromEntries(
       Object.entries({
-        ...filters,
+        ...normalizedFilters,
         amenities: selectedAmenities.join(','),
         page: '1',
         limit: '20',
@@ -464,10 +484,20 @@ export default function BrowseListings() {
                   <PriceBadge badge={listing.priceBadge} />
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-text-muted">
-                  <span className="inline-flex items-center gap-1.5"><BedDouble size={14} className="text-[var(--text3)]" />{listing.bedrooms} beds</span>
-                  <span className="inline-flex items-center gap-1.5"><Bath size={14} className="text-[var(--text3)]" />{listing.bathrooms} baths</span>
-                  {listing.sqft > 0 && <span className="inline-flex items-center gap-1.5"><Ruler size={14} className="text-[var(--text3)]" />{formatAreaFromSquareFeet(listing.sqft, areaUnit.value)}</span>}
+                  {listing.type === 'HOSTEL' ? <>
+                    <span className="inline-flex items-center gap-1.5"><BedDouble size={14} className="text-[var(--text3)]" />{listing.hostelRooms?.length ?? 0} rooms</span>
+                    <span className="inline-flex items-center gap-1.5"><BedDouble size={14} className="text-[var(--text3)]" />{listing.hostelDetails?.availableBeds ?? listing.hostelRooms?.reduce((sum, room) => sum + room.availableBeds, 0) ?? 0}/{listing.hostelDetails?.bedCapacity ?? listing.hostelRooms?.reduce((sum, room) => sum + room.capacity, 0) ?? 0} beds free</span>
+                  </> : <>
+                    <span className="inline-flex items-center gap-1.5"><BedDouble size={14} className="text-[var(--text3)]" />{listing.bedrooms} beds</span>
+                    <span className="inline-flex items-center gap-1.5"><Bath size={14} className="text-[var(--text3)]" />{listing.bathrooms} baths</span>
+                    {listing.sqft > 0 && <span className="inline-flex items-center gap-1.5"><Ruler size={14} className="text-[var(--text3)]" />{formatAreaFromSquareFeet(listing.sqft, areaUnit.value)}</span>}
+                  </>}
                 </div>
+                {listing.type === 'HOSTEL' && !!listing.hostelRooms?.length && <p className="mt-2 text-xs leading-5 text-text-muted">{listing.hostelRooms.map((room) => {
+                  const reserved = room.beds?.filter((bed) => bed.status === 'RESERVED').length ?? 0;
+                  const occupied = room.beds?.filter((bed) => bed.status === 'OCCUPIED').length ?? 0;
+                  return `${room.roomNumber}: ${room.availableBeds} free${reserved ? ` · ${reserved} reserved` : ''}${occupied ? ` · ${occupied} booked` : ''}`;
+                }).join(' | ')}</p>}
                 <div className="mt-4 flex items-center justify-between gap-2 border-t border-border pt-3">
                   <span className="truncate text-xs text-text-muted">{listing.furnishedStatus.replaceAll('_', ' ').toLowerCase()}</span>
                   <button type="button" onClick={(event) => { event.stopPropagation(); openListing(listing.id); }} className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary-soft">

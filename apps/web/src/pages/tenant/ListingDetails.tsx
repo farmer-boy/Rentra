@@ -302,9 +302,15 @@ export default function ListingDetails() {
             {listing.estimatedUtilities != null && !listing.utilitiesIncluded && <p className="text-xs text-text-muted">Utility cost is a landlord estimate and may vary by usage.</p>}
           </div>
           <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="rounded-xl border border-border bg-surface2/50 p-3"><BedDouble className="mx-auto mb-1 text-primary" size={19} /><strong>{listing.bedrooms}</strong><p className="text-xs text-text-muted">Bedrooms</p></div>
-            <div className="rounded-xl border border-border bg-surface2/50 p-3"><Bath className="mx-auto mb-1 text-primary" size={19} /><strong>{listing.bathrooms}</strong><p className="text-xs text-text-muted">Bathrooms</p></div>
-            <div className="rounded-xl border border-border bg-surface2/50 p-3"><Ruler className="mx-auto mb-1 text-primary" size={19} /><strong>{listing.sqft.toLocaleString()}</strong><p className="text-xs text-text-muted">sqft</p></div>
+            {usesHostelInventory ? <>
+              <div className="rounded-xl border border-border bg-surface2/50 p-3"><BedDouble className="mx-auto mb-1 text-primary" size={19} /><strong>{listing.hostelRooms?.length ?? 0}</strong><p className="text-xs text-text-muted">Rooms</p></div>
+              <div className="rounded-xl border border-border bg-surface2/50 p-3"><BedDouble className="mx-auto mb-1 text-primary" size={19} /><strong>{listing.hostelDetails?.availableBeds ?? 0}</strong><p className="text-xs text-text-muted">Beds available</p></div>
+              <div className="rounded-xl border border-border bg-surface2/50 p-3"><BedDouble className="mx-auto mb-1 text-primary" size={19} /><strong>{listing.hostelDetails?.bedCapacity ?? 0}</strong><p className="text-xs text-text-muted">Total beds</p></div>
+            </> : <>
+              <div className="rounded-xl border border-border bg-surface2/50 p-3"><BedDouble className="mx-auto mb-1 text-primary" size={19} /><strong>{listing.bedrooms}</strong><p className="text-xs text-text-muted">Bedrooms</p></div>
+              <div className="rounded-xl border border-border bg-surface2/50 p-3"><Bath className="mx-auto mb-1 text-primary" size={19} /><strong>{listing.bathrooms}</strong><p className="text-xs text-text-muted">Bathrooms</p></div>
+              <div className="rounded-xl border border-border bg-surface2/50 p-3"><Ruler className="mx-auto mb-1 text-primary" size={19} /><strong>{listing.sqft.toLocaleString()}</strong><p className="text-xs text-text-muted">sqft</p></div>
+            </>}
           </div>
           <div className="flex flex-wrap gap-2 border-t border-border pt-4">
             <span className="rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary"><Check size={13} className="mr-1 inline" />{listing.furnishedStatus.replaceAll('_', ' ')}</span>
@@ -345,6 +351,7 @@ export default function ListingDetails() {
               <div className="grid grid-cols-2 gap-2 text-sm">
                 {[
                   ['Available beds', `${listing.hostelDetails.availableBeds} / ${listing.hostelDetails.bedCapacity}`],
+                  ['Rooms', String(listing.hostelRooms?.length ?? 0)],
                   ['Gender', listing.hostelDetails.genderPolicy],
                   ['Mess', listing.hostelDetails.messIncluded ? 'Included' : 'Not included'],
                   ['WiFi', listing.hostelDetails.wifiIncluded ? 'Included' : 'Not included'],
@@ -352,6 +359,7 @@ export default function ListingDetails() {
                   ['Security', listing.hostelDetails.securityIncluded ? 'Included' : 'Not included'],
                 ].map(([label, value]) => <div key={label} className="rounded-xl border border-border bg-surface2/50 p-3"><span className="text-xs text-text-muted">{label}</span><p className="font-semibold">{value}</p></div>)}
               </div>
+              {!!listing.hostelRooms?.length && <div className="mt-3 space-y-2"><h3 className="text-sm font-semibold">Room and bed availability</h3>{listing.hostelRooms.map((room) => <div key={room.id} className="rounded-lg border border-border bg-surface2/50 px-3 py-2 text-sm"><div className="flex items-center justify-between gap-3"><span className="font-semibold">{room.roomNumber}</span><span className="font-semibold">{room.availableBeds}/{room.capacity} beds free</span></div><div className="mt-2 flex flex-wrap gap-1.5">{room.beds.map((bed) => <span key={bed.id} className={`rounded-full border px-2 py-0.5 text-xs ${bed.status === 'AVAILABLE' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : bed.status === 'RESERVED' ? 'border-amber-200 bg-amber-50 text-amber-800' : bed.status === 'OCCUPIED' ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-border bg-surface text-text-muted'}`}>Bed {bed.bedNumber} · {bed.status === 'AVAILABLE' ? 'Available' : bed.status === 'RESERVED' ? 'Reserved' : bed.status === 'OCCUPIED' ? 'Booked' : 'Maintenance'}</span>)}</div></div>)}</div>}
             </div>
           )}
           <section aria-labelledby="property-reviews-heading" className="rounded-2xl border border-border bg-surface p-5 shadow-sm">

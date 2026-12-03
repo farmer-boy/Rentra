@@ -22,6 +22,8 @@ interface FavoriteListing extends FavoriteRecord {
   rentalMode?: string;
   type?: string;
   propertyType?: string;
+  hostelDetails?: { bedCapacity: number; availableBeds: number } | null;
+  listings?: Array<{ hostelDetails?: { bedCapacity: number; availableBeds: number } | null }>;
   images?: Array<{ url: string }>;
   landlord?: { trustScore?: number };
   owner?: { trustScore?: number };
@@ -128,8 +130,9 @@ export default function SavedListings() {
                       </p>
                     )}
                     <p className="mt-1 text-xs text-gray-500">
-                      {favorite.bedrooms ?? 0} beds · {favorite.bathrooms ?? 0} baths
-                      {areaSize ? ` · ${areaSize.toLocaleString()} sqft` : ''}
+                      {(favorite.type ?? favorite.propertyType) === 'HOSTEL'
+                        ? `${favorite.hostelDetails?.availableBeds ?? favorite.listings?.[0]?.hostelDetails?.availableBeds ?? 0}/${favorite.hostelDetails?.bedCapacity ?? favorite.listings?.[0]?.hostelDetails?.bedCapacity ?? 0} beds available`
+                        : <>{favorite.bedrooms ?? 0} bedrooms · {favorite.bathrooms ?? 0} baths{areaSize ? ` · ${areaSize.toLocaleString()} sqft` : ''}</>}
                     </p>
                     <p className="mt-2 text-xs text-gray-500">
                       {(favorite.type ?? favorite.propertyType ?? 'Property').replaceAll('_', ' ')}
