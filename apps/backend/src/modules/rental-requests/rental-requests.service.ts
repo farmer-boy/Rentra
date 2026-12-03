@@ -9,9 +9,11 @@ import {
 } from '@nestjs/common';
 import {
   AgreementStatus,
+  HostelBedStatus,
   NotificationType,
   Prisma,
   PropertyStatus,
+  PropertyType,
   RentalRequestStatus,
   VerificationKind,
 } from '@prisma/client';
@@ -43,6 +45,16 @@ export class RentalRequestsService {
     if (property.ownerId === tenantId) {
       throw new BadRequestException('You cannot request your own property');
     }
+    const isHostel = property.propertyType === PropertyType.HOSTEL;
+    if (isHostel && !dto.selectedHostelRoomId) {
+      throw new BadRequestException('Choose a hostel room and either the whole room or one available bed');
+    }
+    if (!isHostel && (dto.selectedHostelRoomId || dto.selectedHostelBedId)) {
+      throw new BadRequestException('Hostel room or bed selection is only valid for hostel properties');
+    }
+    if (dto.selectedHostelBedId && !dto.selectedHostelRoomId) {
+      throw new BadRequestException('Choose the room that contains this bed');
+    }
 
     const moveInDate = dto.moveInDate ? new Date(dto.moveInDate) : null;
     if (moveInDate && Number.isNaN(moveInDate.getTime())) {
@@ -57,6 +69,47 @@ export class RentalRequestsService {
         await transaction.$executeRaw(
           Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${propertyId}))`,
         );
+        if (isHostel) {
+          const listingId = property.listings[0]?.id;
+          if (!listingId) throw new BadRequestException('The hostel has no listing inventory');
+          const room = await transaction.hostelRoom.findFirst({
+            where: { id: dto.selectedHostelRoomId, listingId },
+            select: { id: true, capacity: true },
+          });
+          if (!room) throw new BadRequestException('Selected room does not belong to this hostel');
+          if (dto.selectedHostelBedId && (dto.occupants ?? 1) !== 1) {
+            throw new BadRequestException('A single hostel bed request must be for exactly one occupant');
+          }
+          if (!dto.selectedHostelBedId && (dto.occupants ?? 1) > room.capacity) {
+            throw new BadRequestException('The selected room does not have enough capacity for the requested occupants');
+          }
+          if (dto.selectedHostelBedId) {
+            const bed = await transaction.hostelBed.findFirst({
+              where: { id: dto.selectedHostelBedId, hostelRoomId: room.id, status: HostelBedStatus.AVAILABLE },
+              select: { id: true },
+            });
+            if (!bed) throw new ConflictException('That bed is no longer available. Refresh the listing and choose another.');
+            const changed = await transaction.hostelBed.updateMany({
+              where: { id: bed.id, status: HostelBedStatus.AVAILABLE },
+              data: { status: HostelBedStatus.RESERVED },
+            });
+            if (changed.count !== 1) throw new ConflictException('That bed was just reserved by another tenant');
+          } else {
+            const beds = await transaction.hostelBed.findMany({
+              where: { hostelRoomId: room.id },
+              select: { id: true, status: true },
+            });
+            if (beds.length !== room.capacity || beds.some((bed) => bed.status !== HostelBedStatus.AVAILABLE)) {
+              throw new ConflictException('The whole room is not free. Choose an available bed instead.');
+            }
+            const changed = await transaction.hostelBed.updateMany({
+              where: { hostelRoomId: room.id, status: HostelBedStatus.AVAILABLE },
+              data: { status: HostelBedStatus.RESERVED },
+            });
+            if (changed.count !== room.capacity) throw new ConflictException('The room was just reserved by another tenant');
+          }
+          await this.syncHostelAvailability(transaction, listingId, room.id);
+        }
         const existing = await transaction.rentalRequest.findFirst({
           where: {
             tenantId,
@@ -106,6 +159,8 @@ export class RentalRequestsService {
             moveInDate,
             durationMonths: dto.duration,
             occupants: dto.occupants ?? 1,
+            selectedHostelRoomId: dto.selectedHostelRoomId,
+            selectedHostelBedId: dto.selectedHostelBedId,
             message: dto.message?.trim(),
             status: RentalRequestStatus.PENDING,
           },
@@ -196,6 +251,8 @@ export class RentalRequestsService {
         tenantId: true,
         landlordId: true,
         status: true,
+        selectedHostelRoom: { select: { roomNumber: true } },
+        selectedHostelBed: { select: { bedNumber: true } },
         moveInDate: true,
         durationMonths: true,
         occupants: true,
@@ -321,6 +378,8 @@ export class RentalRequestsService {
         durationMonths: request.durationMonths,
         occupants: request.occupants,
         message: request.message,
+        hostelRoom: request.selectedHostelRoom?.roomNumber ?? null,
+        hostelBed: request.selectedHostelBed?.bedNumber ?? null,
         createdAt: request.createdAt,
         property: request.property
           ? {
@@ -459,8 +518,16 @@ export class RentalRequestsService {
         'Agreement endDate must be after startDate',
       );
     }
-    const monthlyRent =
-      dto.monthlyRent ?? request.property?.price ?? listing.rent;
+    const selectedHostelRoom = request.selectedHostelRoomId
+      ? await this.prisma.hostelRoom.findUnique({
+          where: { id: request.selectedHostelRoomId },
+          select: { capacity: true, price: true },
+        })
+      : null;
+    const hostelMonthlyRent = selectedHostelRoom
+      ? selectedHostelRoom.price * (request.selectedHostelBedId ? 1 : selectedHostelRoom.capacity)
+      : null;
+    const monthlyRent = dto.monthlyRent ?? hostelMonthlyRent ?? request.property?.price ?? listing.rent;
     const securityDeposit =
       dto.securityDeposit ??
       request.property?.securityDeposit ??
@@ -483,17 +550,30 @@ export class RentalRequestsService {
       await transaction.$executeRaw(
         Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${request.propertyId}))`,
       );
-      const activeAgreement = await transaction.agreement.findFirst({
-        where: {
-          propertyId: request.propertyId,
-          status: AgreementStatus.ACTIVE,
-        },
-        select: { id: true },
-      });
+      const activeAgreement = request.property?.propertyType === PropertyType.HOSTEL
+        ? null
+        : await transaction.agreement.findFirst({
+            where: { propertyId: request.propertyId, status: AgreementStatus.ACTIVE },
+            select: { id: true },
+          });
       if (activeAgreement) {
         throw new ConflictException(
           'This property already has an active rental agreement',
         );
+      }
+      if (request.property?.propertyType === PropertyType.HOSTEL) {
+        if (!request.selectedHostelRoomId) throw new BadRequestException('This hostel request has no room selection');
+        const reservedBeds = request.selectedHostelBedId
+          ? await transaction.hostelBed.updateMany({
+              where: { id: request.selectedHostelBedId, hostelRoomId: request.selectedHostelRoomId, status: HostelBedStatus.RESERVED },
+              data: { status: HostelBedStatus.OCCUPIED },
+            })
+          : await transaction.hostelBed.updateMany({
+              where: { hostelRoomId: request.selectedHostelRoomId, status: HostelBedStatus.RESERVED },
+              data: { status: HostelBedStatus.OCCUPIED },
+            });
+        if (!reservedBeds.count) throw new ConflictException('The selected hostel inventory is no longer reserved for this request');
+        await this.syncHostelAvailability(transaction, listing.id, request.selectedHostelRoomId);
       }
       const transition = await transaction.rentalRequest.updateMany({
         where: {
@@ -531,11 +611,21 @@ export class RentalRequestsService {
           status: AgreementStatus.ACTIVE,
         },
       });
+      const conflictingHostelRequests = request.selectedHostelRoomId
+        ? request.selectedHostelBedId
+          ? { OR: [
+              { selectedHostelBedId: request.selectedHostelBedId },
+              { selectedHostelRoomId: request.selectedHostelRoomId, selectedHostelBedId: null },
+              { selectedHostelRoomId: null },
+            ] }
+          : { OR: [{ selectedHostelRoomId: request.selectedHostelRoomId }, { selectedHostelRoomId: null }] }
+        : {};
       const competingRequests = await transaction.rentalRequest.findMany({
         where: {
           propertyId: request.propertyId,
           tenantId: { not: request.tenantId },
           status: RentalRequestStatus.PENDING,
+          ...(request.property?.propertyType === PropertyType.HOSTEL && conflictingHostelRequests),
         },
         select: { id: true, tenantId: true },
       });
@@ -553,6 +643,7 @@ export class RentalRequestsService {
             },
           });
           if (otherTransition.count !== 1) continue;
+          await this.releaseHostelRequestInventory(transaction, otherRequest.id, listing.id);
           await transaction.notification.create({
             data: {
               userId: otherRequest.tenantId,
@@ -633,6 +724,7 @@ export class RentalRequestsService {
       });
       if (transition.count !== 1)
         throw new BadRequestException('Only pending requests can be rejected');
+      await this.releaseHostelRequestInventory(transaction, requestId, request.listingId ?? undefined);
       await transaction.notification.create({
         data: {
           userId: request.tenantId,
@@ -785,19 +877,17 @@ export class RentalRequestsService {
     if (!request) throw new NotFoundException('Rental request not found');
     if (request.status !== RentalRequestStatus.PENDING)
       throw new BadRequestException('Only pending requests can be cancelled');
-    const transition = await this.prisma.rentalRequest.updateMany({
-      where: {
-        id: requestId,
-        tenantId,
-        status: RentalRequestStatus.PENDING,
-      },
-      data: { status: RentalRequestStatus.CANCELLED },
-    });
-    if (transition.count !== 1)
-      throw new BadRequestException('Only pending requests can be cancelled');
-    return this.prisma.rentalRequest.findUniqueOrThrow({
-      where: { id: requestId },
-      include: this.requestInclude(),
+    return this.prisma.$transaction(async (transaction) => {
+      const transition = await transaction.rentalRequest.updateMany({
+        where: { id: requestId, tenantId, status: RentalRequestStatus.PENDING },
+        data: { status: RentalRequestStatus.CANCELLED },
+      });
+      if (transition.count !== 1) throw new BadRequestException('Only pending requests can be cancelled');
+      await this.releaseHostelRequestInventory(transaction, requestId, request.listingId ?? undefined);
+      return transaction.rentalRequest.findUniqueOrThrow({
+        where: { id: requestId },
+        include: this.requestInclude(),
+      });
     });
   }
 
@@ -820,6 +910,52 @@ export class RentalRequestsService {
       );
     }
     return request;
+  }
+
+  private async releaseHostelRequestInventory(
+    transaction: Prisma.TransactionClient,
+    requestId: string,
+    fallbackListingId?: string,
+    includeOccupied = false,
+  ) {
+    const request = await transaction.rentalRequest.findUnique({
+      where: { id: requestId },
+      select: { selectedHostelRoomId: true, selectedHostelBedId: true, listingId: true },
+    });
+    if (!request?.selectedHostelRoomId) return;
+    const statuses = includeOccupied
+      ? { in: [HostelBedStatus.RESERVED, HostelBedStatus.OCCUPIED] }
+      : HostelBedStatus.RESERVED;
+    if (request.selectedHostelBedId) {
+      await transaction.hostelBed.updateMany({
+        where: { id: request.selectedHostelBedId, status: statuses },
+        data: { status: HostelBedStatus.AVAILABLE },
+      });
+    } else {
+      await transaction.hostelBed.updateMany({
+        where: { hostelRoomId: request.selectedHostelRoomId, status: statuses },
+        data: { status: HostelBedStatus.AVAILABLE },
+      });
+    }
+    const room = await transaction.hostelRoom.findUnique({
+      where: { id: request.selectedHostelRoomId },
+      select: { listingId: true },
+    });
+    const listingId = fallbackListingId ?? request.listingId ?? room?.listingId;
+    if (listingId) await this.syncHostelAvailability(transaction, listingId, request.selectedHostelRoomId);
+  }
+
+  private async syncHostelAvailability(
+    transaction: Prisma.TransactionClient,
+    listingId: string,
+    roomId: string,
+  ) {
+    const availableBeds = await transaction.hostelBed.count({
+      where: { hostelRoomId: roomId, status: HostelBedStatus.AVAILABLE },
+    });
+    await transaction.hostelRoom.update({ where: { id: roomId }, data: { availableBeds } });
+    const inventory = await transaction.hostelRoom.aggregate({ where: { listingId }, _sum: { availableBeds: true } });
+    await transaction.hostelDetails.updateMany({ where: { listingId }, data: { availableBeds: inventory._sum.availableBeds ?? 0 } });
   }
 
   private recordRequestActivity(
@@ -896,6 +1032,8 @@ export class RentalRequestsService {
       agreements: {
         select: { id: true, status: true, startDate: true, endDate: true },
       },
+      selectedHostelRoom: { select: { id: true, roomNumber: true, capacity: true } },
+      selectedHostelBed: { select: { id: true, bedNumber: true } },
     } satisfies Prisma.RentalRequestInclude;
   }
 }

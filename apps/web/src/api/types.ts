@@ -133,7 +133,7 @@ export interface Payment {
   amount: number;
   currency: string;
   provider: 'JAZZCASH' | 'EASYPAISA' | 'CARD' | 'BANK_TRANSFER' | 'OTHER' | 'LEGACY';
-  status: 'PENDING' | 'PROCESSING' | 'SUCCESS' | 'FAILED' | 'REFUNDED';
+  status: 'PENDING' | 'PROCESSING' | 'SUCCESS' | 'AUTHORIZED' | 'PAID' | 'FAILED' | 'REFUNDED' | 'PARTIALLY_REFUNDED';
   transactionId: string | null;
   paidAt: string | null;
   billingMonth: string | null;

@@ -65,6 +65,8 @@ export const listingsAPI = {
 
   setAvailability: async (id: string, availability: 'AVAILABLE' | 'RENTED') =>
     (await api.patch(`/listings/${id}/availability`, { availability })).data,
+  updateHostelBedStatus: async (listingId: string, bedId: string, status: 'AVAILABLE' | 'OCCUPIED' | 'MAINTENANCE') =>
+    (await api.patch(`/listings/${listingId}/hostel-beds/${bedId}/status`, { status })).data,
   setAmenities: async (id: string, amenities: string[]) =>
     (await api.put(`/listings/${id}/amenities`, { amenities })).data,
   publish: async <T = Listing>(id: string) =>

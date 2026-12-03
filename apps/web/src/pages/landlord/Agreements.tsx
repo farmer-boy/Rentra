@@ -16,6 +16,7 @@ import AgreementTerminationDisputeButton from '../../components/agreements/Agree
 import AgreementDisputeEligibilityStatus from '../../components/agreements/AgreementDisputeEligibilityStatus';
 import AgreementReviewCard from '../../components/agreements/AgreementReviewCard';
 import DepositLedgerPanel from '../../components/agreements/DepositLedgerPanel';
+import RentPaymentPanel from '../../components/agreements/RentPaymentPanel';
 
 interface Agreement {
   id: string;
@@ -26,6 +27,7 @@ interface Agreement {
   securityDeposit: number | null;
   startDate: string;
   endDate: string | null;
+  paymentDueDay?: number;
   pdfUrl?: string | null;
   status: string;
   terminationReason?: string | null;
@@ -59,7 +61,7 @@ const LandlordAgreements = () => {
   const [listings, setListings] = useState<Listing[]>([]);
   const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
   const [error, setError] = useState('');
-  const [statusFilter, setStatusFilter] = useState(() => searchParams.get('status') ?? 'ALL');
+  const [statusFilter, setStatusFilter] = useState(() => searchParams.get('status') ?? 'ACTIVE');
 
   useEffect(() => {
     let active = true;
@@ -167,6 +169,7 @@ const LandlordAgreements = () => {
                   </div>
                   <AgreementAmendmentsPanel agreementId={agreement.id} amendments={agreement.amendments} onUpdated={(updated) => setAgreements((current) => current.map((item) => item.id === updated.id ? { ...item, monthlyRent: updated.monthlyRent, securityDeposit: updated.securityDeposit, amendments: updated.amendments } : item))} />
                   <DepositLedgerPanel agreementId={agreement.id} />
+                  <RentPaymentPanel agreementId={agreement.id} isTenant={false} active={agreement.status === 'ACTIVE'} paymentDueDay={agreement.paymentDueDay ?? 1} />
                   <AgreementDisputeEligibilityStatus counts={agreement.disputeEligibility} />
                   {agreement.disputeEligibility?.eligible && <AgreementTerminationDisputeButton agreementId={agreement.id} />}
                   {agreement.terminationReason && (

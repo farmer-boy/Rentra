@@ -268,7 +268,13 @@ export class ListingsService {
         { hostelDetails: { buildingName: { contains: term, mode: 'insensitive' } } },
       ] });
     }
-    if (textSearchClauses.length) where.AND = textSearchClauses;
+    const availableInventoryFilter: Prisma.ListingWhereInput = {
+      OR: [
+        { type: { not: PropertyType.HOSTEL } },
+        { hostelDetails: { is: { availableBeds: { gt: 0 } } } },
+      ],
+    };
+    where.AND = [availableInventoryFilter, ...textSearchClauses];
     if (query.country || query.province || query.blockSector) {
       const locationIds = await this.locationsService.findDescendantIds({
         COUNTRY: query.country,
@@ -407,6 +413,10 @@ export class ListingsService {
     const items = await this.prisma.listing.findMany({
       where: {
         publicationStatus: ListingPublicationStatus.PUBLISHED,
+        OR: [
+          { type: { not: PropertyType.HOSTEL } },
+          { hostelDetails: { is: { availableBeds: { gt: 0 } } } },
+        ],
         agreements: {
           none: {
             status: AgreementStatus.ACTIVE,
@@ -447,6 +457,10 @@ export class ListingsService {
       where: {
         publicationStatus: ListingPublicationStatus.PUBLISHED,
         availability: ListingAvailability.AVAILABLE,
+        OR: [
+          { type: { not: PropertyType.HOSTEL } },
+          { hostelDetails: { is: { availableBeds: { gt: 0 } } } },
+        ],
         agreements: {
           none: {
             status: AgreementStatus.ACTIVE,
@@ -567,6 +581,10 @@ export class ListingsService {
       where: {
         publicationStatus: ListingPublicationStatus.PUBLISHED,
         availability: ListingAvailability.AVAILABLE,
+        OR: [
+          { type: { not: PropertyType.HOSTEL } },
+          { hostelDetails: { is: { availableBeds: { gt: 0 } } } },
+        ],
         city: { contains: normalizedCity, mode: 'insensitive' },
         ...(area?.trim()
           ? { area: { contains: area.trim(), mode: 'insensitive' } }

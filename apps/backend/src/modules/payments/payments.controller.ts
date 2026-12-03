@@ -17,6 +17,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/types/jwt-payload';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { InitiatePaymentDto } from './dto/initiate-payment.dto';
+import { RecordManualRentPaymentDto } from './dto/record-manual-rent-payment.dto';
 import { PaymentsService } from './payments.service';
 
 @ApiTags('payments')
@@ -37,6 +38,26 @@ export class PaymentsController {
     @Headers('idempotency-key') idempotencyKey?: string,
   ) {
     return this.paymentsService.initiate(user.sub, dto, idempotencyKey?.trim());
+  }
+
+  @Post('agreement/:agreementId/manual')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'Report a rent payment made outside Rentra for landlord confirmation' })
+  recordManualRentPayment(
+    @Param('agreementId') agreementId: string,
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: RecordManualRentPaymentDto,
+  ) {
+    return this.paymentsService.recordManualAgreementRent(user.sub, agreementId, dto);
+  }
+
+  @Post(':id/confirm-received')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'Confirm receipt of a tenant-reported manual rent payment as landlord' })
+  confirmManualPaymentReceived(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
+    return this.paymentsService.confirmManualPaymentReceived(id, user.sub);
   }
 
   @Get('my')

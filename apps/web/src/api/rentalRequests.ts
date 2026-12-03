@@ -5,6 +5,8 @@ export interface CreateRentalRequestInput {
   duration?: number;
   occupants?: number;
   message?: string;
+  selectedHostelRoomId?: string;
+  selectedHostelBedId?: string;
 }
 
 export interface AcceptRentalRequestInput {

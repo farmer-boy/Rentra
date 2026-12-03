@@ -76,10 +76,10 @@ export class CreatePropertyDto {
   @IsEnum(RentalDuration)
   rentalMode!: RentalDuration;
 
-  @ApiProperty({ example: 85000, minimum: 0 })
+  @ApiProperty({ example: 85000, minimum: 1 })
   @Type(() => Number)
   @IsInt()
-  @Min(0)
+  @Min(1)
   price!: number;
 
   @ApiPropertyOptional({ minimum: 0 })
@@ -154,6 +154,38 @@ export class CreatePropertyDto {
   @Min(1)
   @Max(50)
   hostelBedsPerRoom?: number;
+
+  @ApiPropertyOptional({ minimum: 1, maximum: 100, default: 1, description: 'Number of hostel rooms. Total beds are rooms multiplied by beds per room.' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  hostelRoomCount?: number;
+
+  @ApiPropertyOptional({ minimum: 0, maximum: 1000, default: 0, description: 'Beds already occupied when this hostel is first posted.' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(1000)
+  hostelInitiallyOccupiedBeds?: number;
+
+  @ApiPropertyOptional({ minimum: 1, maximum: 100, default: 1, description: 'Physical hotel or guest-house rooms created for short-stay booking inventory.' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  hotelRoomCount?: number;
+
+  @ApiPropertyOptional({ minimum: 1, maximum: 20, default: 2, description: 'Maximum guests in each hotel or guest-house room.' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(20)
+  hotelGuestsPerRoom?: number;
 
   @ApiPropertyOptional({ minimum: 0 })
   @IsOptional()

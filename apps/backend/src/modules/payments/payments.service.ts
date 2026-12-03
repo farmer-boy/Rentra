@@ -6,10 +6,14 @@ import {
   NotFoundException,
   NotImplementedException,
   UnauthorizedException,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit,
 } from '@nestjs/common';
 import {
   AgreementStatus,
   BookingStatus,
+  HostelBedStatus,
   Payment,
   PaymentProviderType,
   PaymentStatus,
@@ -17,6 +21,7 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { InitiatePaymentDto } from './dto/initiate-payment.dto';
+import { RecordManualRentPaymentDto } from './dto/record-manual-rent-payment.dto';
 import {
   PAYMENT_PROVIDER_ADAPTERS,
   PaymentProviderAdapter,
@@ -36,12 +41,91 @@ const FINAL_PAYMENT_STATUSES: PaymentStatus[] = [
 ];
 
 @Injectable()
-export class PaymentsService {
+export class PaymentsService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(PaymentsService.name);
+  private rentReminderTimer?: NodeJS.Timeout;
+  private reminderCheckRunning = false;
   constructor(
     private readonly prisma: PrismaService,
     @Inject(PAYMENT_PROVIDER_ADAPTERS)
     private readonly adapters: PaymentProviderAdapter[],
   ) {}
+
+  onModuleInit() {
+    void this.checkRentDueReminders();
+    this.rentReminderTimer = setInterval(() => void this.checkRentDueReminders(), 60 * 60 * 1000);
+    this.rentReminderTimer.unref();
+  }
+
+  onModuleDestroy() {
+    if (this.rentReminderTimer) clearInterval(this.rentReminderTimer);
+  }
+
+  private async checkRentDueReminders() {
+    if (this.reminderCheckRunning) return;
+    this.reminderCheckRunning = true;
+    try {
+      // Rentra displays dates in Pakistan time; UTC+5 keeps month/day boundaries consistent.
+      const now = new Date();
+      const pakistanNow = new Date(now.getTime() + 5 * 60 * 60 * 1000);
+      const year = pakistanNow.getUTCFullYear();
+      const monthIndex = pakistanNow.getUTCMonth();
+      const day = pakistanNow.getUTCDate();
+      const billingMonth = new Date(Date.UTC(year, monthIndex, 1));
+      const monthStart = new Date(Date.UTC(year, monthIndex, 1) - 5 * 60 * 60 * 1000);
+      const monthEnd = new Date(Date.UTC(year, monthIndex + 1, 1) - 5 * 60 * 60 * 1000);
+      const agreements = await this.prisma.agreement.findMany({
+        where: {
+          status: AgreementStatus.ACTIVE,
+          paymentDueDay: { lte: day },
+          startDate: { lte: monthEnd },
+          OR: [{ endDate: null }, { endDate: { gte: monthStart } }],
+        },
+        select: {
+          id: true, tenantId: true, landlordId: true, paymentDueDay: true,
+          startDate: true, endDate: true,
+          listing: { select: { title: true } },
+          property: { select: { title: true } },
+        },
+      });
+      for (const agreement of agreements) {
+        const dueAt = new Date(Date.UTC(year, monthIndex, agreement.paymentDueDay) - 5 * 60 * 60 * 1000);
+        if (agreement.startDate > dueAt || (agreement.endDate && agreement.endDate < dueAt)) continue;
+        const existingPayment = await this.prisma.payment.findFirst({
+          where: {
+            agreementId: agreement.id,
+            billingMonth,
+            status: { in: [PaymentStatus.PENDING, PaymentStatus.PROCESSING, PaymentStatus.SUCCESS, PaymentStatus.PAID] },
+          },
+          select: { id: true },
+        });
+        if (existingPayment) continue;
+        const propertyTitle = agreement.property?.title ?? agreement.listing?.title ?? 'your rental property';
+        const agreementRef = agreement.id.slice(-8).toUpperCase();
+        const monthLabel = new Intl.DateTimeFormat('en-PK', { month: 'long', year: 'numeric', timeZone: 'Asia/Karachi' }).format(now);
+        const title = 'Rent due today';
+        const message = `Rent for ${monthLabel} is due today for ${propertyTitle} (agreement ${agreementRef}).`;
+        for (const userId of [agreement.tenantId, agreement.landlordId]) {
+          const notified = await this.prisma.notification.findFirst({
+            where: { userId, title, message },
+            select: { id: true },
+          });
+          if (!notified) {
+            await this.prisma.notification.create({
+              data: {
+                userId, type: 'SYSTEM', title, message,
+                data: { agreementId: agreement.id, billingMonth: `${year}-${String(monthIndex + 1).padStart(2, '0')}`, href: userId === agreement.tenantId ? '/dashboard/my-agreements' : '/dashboard/property-agreements' },
+              },
+            });
+          }
+        }
+      }
+    } catch (error) {
+      this.logger.warn(`Rent due reminder check failed: ${error instanceof Error ? error.message : 'unknown error'}`);
+    } finally {
+      this.reminderCheckRunning = false;
+    }
+  }
 
   async initiate(
     userId: string,
@@ -342,6 +426,80 @@ export class PaymentsService {
     };
   }
 
+  async recordManualAgreementRent(
+    userId: string,
+    agreementId: string,
+    dto: RecordManualRentPaymentDto,
+  ) {
+    const billingMonth = new Date(`${dto.billingMonth}-01T00:00:00.000Z`);
+    const payment = await this.prisma.$transaction(async (transaction) => {
+      await transaction.$queryRaw(
+        Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`manual-rent:${agreementId}:${dto.billingMonth}`}))`,
+      );
+      const agreement = await transaction.agreement.findFirst({
+        where: { id: agreementId, tenantId: userId },
+        select: { id: true, tenantId: true, landlordId: true, monthlyRent: true, paymentDueDay: true, startDate: true, endDate: true, status: true },
+      });
+      if (!agreement) throw new NotFoundException('Agreement not found');
+      if (agreement.status !== AgreementStatus.ACTIVE || (agreement.endDate && agreement.endDate < billingMonth)) {
+        throw new BadRequestException('Rent can only be reported for an active agreement month');
+      }
+      const monthStart = new Date(Date.UTC(agreement.startDate.getUTCFullYear(), agreement.startDate.getUTCMonth(), 1));
+      if (billingMonth < monthStart) throw new BadRequestException('Billing month is before this agreement started');
+      const existing = await transaction.payment.findFirst({
+        where: { agreementId, billingMonth, status: { in: [PaymentStatus.PENDING, PaymentStatus.PROCESSING, PaymentStatus.SUCCESS, PaymentStatus.PAID] } },
+        select: { id: true },
+      });
+      if (existing) throw new BadRequestException('A payment for this billing month is already recorded or in progress');
+      const dueAt = new Date(Date.UTC(billingMonth.getUTCFullYear(), billingMonth.getUTCMonth(), agreement.paymentDueDay));
+      const created = await transaction.payment.create({
+        data: {
+          userId, agreementId, amount: agreement.monthlyRent, currency: 'PKR',
+          provider: PaymentProviderType.LEGACY, method: dto.method,
+          status: PaymentStatus.PENDING, billingMonth, dueAt,
+          transactionId: dto.transactionId?.trim() || null,
+        },
+      });
+      await transaction.notification.create({
+        data: {
+          userId: agreement.landlordId, type: 'SYSTEM', title: 'Rent payment reported',
+          message: `Your tenant reported the ${dto.billingMonth} rent payment. Confirm it after checking that you received the money.`,
+          data: { paymentId: created.id, agreementId, href: '/dashboard/property-agreements' },
+        },
+      });
+      return created;
+    });
+    return this.sanitizePayment(payment);
+  }
+
+  async confirmManualPaymentReceived(paymentId: string, userId: string) {
+    const payment = await this.getAccessiblePayment(paymentId, userId);
+    if (!payment.agreement || payment.agreement.landlordId !== userId) {
+      throw new ForbiddenException('Only this agreement’s landlord can confirm receipt');
+    }
+    if (payment.provider !== PaymentProviderType.LEGACY) {
+      throw new BadRequestException('Only manually reported payments can be confirmed here');
+    }
+    if (payment.status === PaymentStatus.PAID) return this.sanitizePayment(payment);
+    if (payment.status !== PaymentStatus.PENDING) {
+      throw new BadRequestException('This manual payment is no longer awaiting confirmation');
+    }
+    const changed = await this.prisma.payment.updateMany({
+      where: { id: paymentId, provider: PaymentProviderType.LEGACY, status: PaymentStatus.PENDING },
+      data: { status: PaymentStatus.PAID, paidAt: new Date() },
+    });
+    if (!changed.count) throw new BadRequestException('This payment has already been answered');
+    const updated = await this.prisma.payment.findUniqueOrThrow({ where: { id: paymentId } });
+    await this.prisma.notification.create({
+      data: {
+        userId: payment.userId, type: 'SYSTEM', title: 'Rent payment confirmed',
+        message: 'Your landlord confirmed receipt of the rent payment you reported.',
+        data: { paymentId, agreementId: payment.agreementId, href: '/dashboard/my-agreements' },
+      },
+    });
+    return this.sanitizePayment(updated);
+  }
+
   async verify(paymentId: string, userId: string) {
     const payment = await this.getAccessiblePayment(paymentId, userId);
     if (FINAL_PAYMENT_STATUSES.includes(payment.status)) {
@@ -576,6 +734,36 @@ export class PaymentsService {
           throw new BadRequestException(
             'Booking can no longer be confirmed; payment requires reconciliation',
           );
+        }
+        const booking = await transaction.booking.findUnique({
+          where: { id: current.bookingId },
+          select: { hostelBedId: true },
+        });
+        if (booking?.hostelBedId) {
+          const bed = await transaction.hostelBed.updateMany({
+            where: { id: booking.hostelBedId, status: HostelBedStatus.RESERVED },
+            data: { status: HostelBedStatus.OCCUPIED },
+          });
+          if (bed.count) {
+            const inventoryBed = await transaction.hostelBed.findUnique({
+              where: { id: booking.hostelBedId },
+              select: { hostelRoomId: true, room: { select: { listingId: true } } },
+            });
+            if (inventoryBed) {
+              const roomAvailableBeds = await transaction.hostelBed.count({
+                where: { hostelRoomId: inventoryBed.hostelRoomId, status: HostelBedStatus.AVAILABLE },
+              });
+              await transaction.hostelRoom.update({ where: { id: inventoryBed.hostelRoomId }, data: { availableBeds: roomAvailableBeds } });
+              const listingInventory = await transaction.hostelRoom.aggregate({
+                where: { listingId: inventoryBed.room.listingId },
+                _sum: { availableBeds: true },
+              });
+              await transaction.hostelDetails.updateMany({
+                where: { listingId: inventoryBed.room.listingId },
+                data: { availableBeds: listingInventory._sum.availableBeds ?? 0 },
+              });
+            }
+          }
         }
       }
 

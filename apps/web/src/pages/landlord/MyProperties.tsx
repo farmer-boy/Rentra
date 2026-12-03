@@ -25,6 +25,11 @@ interface HostListing {
   publicationStatus: string;
   availability: string;
   rentalDuration: string;
+  hostelDetails?: { bedCapacity: number; availableBeds: number } | null;
+  hostelRooms?: Array<{
+    id: string; roomNumber: string; capacity: number; availableBeds: number;
+    beds: Array<{ id: string; bedNumber: string; status: 'AVAILABLE' | 'RESERVED' | 'OCCUPIED' | 'MAINTENANCE' }>;
+  }>;
   property?: { id?: string; status?: string; verificationStatus?: string } | null;
 }
 
@@ -141,6 +146,17 @@ export default function MyProperties() {
     } finally { setBusyId(null); }
   };
 
+  const setHostelBedStatus = async (listing: HostListing, bedId: string, status: 'AVAILABLE' | 'OCCUPIED' | 'MAINTENANCE') => {
+    setBusyId(listing.id);
+    setActionError('');
+    try {
+      await listingsAPI.updateHostelBedStatus(listing.id, bedId, status);
+      setReload((value) => value + 1);
+    } catch (cause) {
+      setActionError(toApiError(cause).message || 'The hostel bed status could not be updated.');
+    } finally { setBusyId(null); }
+  };
+
   return (
     <div className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -177,7 +193,12 @@ export default function MyProperties() {
                   <div><h2 className="font-bold">{listing.title}</h2><p className="mt-1 text-xs text-gray-500">{[listing.area, listing.city].filter(Boolean).join(', ')}</p></div>
                 <div className="flex flex-col items-end gap-1"><span className="rounded-full bg-gray-100 px-2 py-1 text-[10px] font-bold">{formatStatus(listing.property?.status ?? listing.status)}</span><span className="rounded-full bg-indigo-50 px-2 py-1 text-[10px] font-semibold text-indigo-800">{formatStatus(listing.publicationStatus)}</span></div>
                 </div>
-                <div className="flex flex-wrap gap-2 text-xs text-gray-500"><span>{formatStatus(listing.type)}</span><span>·</span><span>{listing.bedrooms} beds</span><span>·</span><span>{listing.bathrooms} baths</span><span>·</span><span>{listing.sqft} sqft</span><span>·</span><span>{formatStatus(listing.availability)}</span></div>
+                <div className="flex flex-wrap gap-2 text-xs text-gray-500"><span>{formatStatus(listing.type)}</span>{listing.type !== 'HOSTEL' && <><span>·</span><span>{listing.bedrooms} bedrooms</span><span>·</span><span>{listing.bathrooms} baths</span><span>·</span><span>{listing.sqft} sqft</span></>}<span>·</span><span>{formatStatus(listing.availability)}</span></div>
+                {listing.type === 'HOSTEL' && <section className="space-y-3 rounded-xl border border-border bg-surface-2 p-3" aria-label={`${listing.title} hostel bed inventory`}>
+                  <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs"><strong>Bed inventory</strong><span>Total: {listing.hostelRooms?.reduce((sum, room) => sum + room.capacity, 0) ?? listing.hostelDetails?.bedCapacity ?? 0}</span><span className="text-green-700">Available: {listing.hostelRooms?.reduce((sum, room) => sum + room.beds.filter((bed) => bed.status === 'AVAILABLE').length, 0) ?? listing.hostelDetails?.availableBeds ?? 0}</span><span>Occupied: {listing.hostelRooms?.reduce((sum, room) => sum + room.beds.filter((bed) => bed.status === 'OCCUPIED').length, 0) ?? 0}</span><span>Reserved: {listing.hostelRooms?.reduce((sum, room) => sum + room.beds.filter((bed) => bed.status === 'RESERVED').length, 0) ?? 0}</span></div>
+                  {listing.hostelRooms?.length ? listing.hostelRooms.map((room) => <div key={room.id} className="space-y-2 border-t border-border pt-2"><div className="flex justify-between text-xs font-semibold"><span>{room.roomNumber}</span><span>{room.availableBeds}/{room.capacity} free</span></div><div className="flex flex-wrap gap-2">{room.beds.map((bed) => <label key={bed.id} className="flex items-center gap-1 rounded-lg border border-border bg-surface px-2 py-1 text-[11px]"><span>Bed {bed.bedNumber}</span><select aria-label={`${room.roomNumber} bed ${bed.bedNumber} status`} disabled={busyId !== null || bed.status === 'RESERVED'} value={bed.status} onChange={(event) => void setHostelBedStatus(listing, bed.id, event.target.value as 'AVAILABLE' | 'OCCUPIED' | 'MAINTENANCE')} className="max-w-28 bg-transparent font-semibold"><option value="AVAILABLE">Free</option><option value="RESERVED">Reserved</option><option value="OCCUPIED">Occupied</option><option value="MAINTENANCE">Maintenance</option></select></label>)}</div></div>) : <p className="text-xs text-amber-800">This older hostel listing has no individual room/bed records yet, so only its saved overall count is available.</p>}
+                  <p className="text-[11px] text-gray-500">A bed reserved by an active booking is locked until that booking ends or is cancelled.</p>
+                </section>}
                 <div className="flex items-end justify-between gap-3"><p className="text-lg font-extrabold text-emerald-700">PKR {listing.rent.toLocaleString()} <span className="text-xs font-medium text-gray-500">/ {formatStatus(listing.rentalDuration)}</span></p><p className="text-xs text-gray-500">Verification: {formatStatus(listing.property?.verificationStatus ?? 'UNVERIFIED')}</p></div>
                 <div className="flex flex-wrap gap-2 border-t pt-3">
                   {listing.propertyId ? <button type="button" onClick={() => navigate(`/dashboard/post-property?propertyId=${encodeURIComponent(listing.propertyId!)}`)} className="inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-xs font-semibold"><Edit3 size={14} />Edit</button> : <span className="self-center text-xs text-gray-500">No linked property record; editing is not available for this older listing.</span>}

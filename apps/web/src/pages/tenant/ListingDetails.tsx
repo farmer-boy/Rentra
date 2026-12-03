@@ -32,7 +32,7 @@ type Listing = {
   images?: Array<{ url: string; altText?: string }>; amenities?: Array<{ amenity: { name: string } }>;
   nearbyLandmarks?: Array<{ category: string; name: string; distanceKm?: number }>;
   hostelDetails?: { buildingName: string; availableBeds: number; bedCapacity: number; genderPolicy: string; messIncluded: boolean; wifiIncluded: boolean; laundryIncluded: boolean; electricityIncluded: boolean; securityIncluded: boolean };
-  hostelRooms?: Array<{ id: string; roomNumber: string; roomType: string; price: number; beds: Array<{ id: string; bedNumber: string; status: string }> }>;
+  hostelRooms?: Array<{ id: string; roomNumber: string; roomType: string; price: number; capacity: number; availableBeds: number; beds: Array<{ id: string; bedNumber: string; status: string }> }>;
   _count?: { propertyViews: number; favorites: number; rentalRequests: number };
   landlord: { id: string; fullName: string; isVerified: boolean; trustScore?: number };
 };
@@ -60,6 +60,9 @@ export default function ListingDetails() {
   const [guests, setGuests] = useState(1);
   const [selectedHotelRoomId, setSelectedHotelRoomId] = useState('');
   const [selectedHostelBedId, setSelectedHostelBedId] = useState('');
+  const [hostelRequestRoomId, setHostelRequestRoomId] = useState('');
+  const [hostelRequestMode, setHostelRequestMode] = useState<'ROOM' | 'BED'>('BED');
+  const [hostelRequestBedId, setHostelRequestBedId] = useState('');
   const [moveInDate, setMoveInDate] = useState('');
   const [duration, setDuration] = useState(12);
   const [requestMessage, setRequestMessage] = useState('');
@@ -144,6 +147,10 @@ export default function ListingDetails() {
   };
   const submitRentalRequest = async () => {
     if (!listing.propertyId || !user) return;
+    if (usesHostelInventory && (!hostelRequestRoomId || (hostelRequestMode === 'BED' && !hostelRequestBedId))) {
+      toast.error('Choose a free hostel room and either the whole room or one free bed.');
+      return;
+    }
     setActionPending(true);
     try {
       await rentalRequestsAPI.create(listing.propertyId, {
@@ -151,10 +158,13 @@ export default function ListingDetails() {
         duration,
         occupants: guests,
         message: requestMessage.trim() || undefined,
+        ...(usesHostelInventory && { selectedHostelRoomId: hostelRequestRoomId }),
+        ...(usesHostelInventory && hostelRequestMode === 'BED' && { selectedHostelBedId: hostelRequestBedId }),
       });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['rental-requests'] }),
         queryClient.invalidateQueries({ queryKey: rentraQueryKeys.notifications }),
+        queryClient.invalidateQueries({ queryKey: ['listing', id] }),
       ]);
       toast.success('Rental request sent to the landlord.');
       navigate('/dashboard/my-requests');
@@ -237,6 +247,12 @@ export default function ListingDetails() {
       price: room.price,
     })),
   ) ?? [];
+  const hostelRequestRooms = (listing.hostelRooms ?? []).filter((room) =>
+    hostelRequestMode === 'ROOM'
+      ? room.capacity > 0 && room.beds.length === room.capacity && room.beds.every((bed) => bed.status === 'AVAILABLE')
+      : room.beds.some((bed) => bed.status === 'AVAILABLE'),
+  );
+  const hostelRequestBeds = listing.hostelRooms?.find((room) => room.id === hostelRequestRoomId)?.beds.filter((bed) => bed.status === 'AVAILABLE') ?? [];
   const reviews: PropertyReviewRecord[] = propertyReviewsQuery.data?.data ?? [];
   return (
     <div className="mx-auto max-w-6xl space-y-5 px-3 pb-10 text-text sm:px-5 lg:px-6">
@@ -403,9 +419,31 @@ export default function ListingDetails() {
                 <p className="text-xs leading-5 text-gray-500">The backend rechecks the selected dates, inventory, and price. A booking request is not a completed or paid reservation. Online payment is not currently configured.</p>
               </> : <>
                 <h3 className="font-semibold">Request this rental</h3>
+                {usesHostelInventory && <div className="space-y-2 rounded-xl border border-border bg-surface2/50 p-3">
+                  <p className="text-sm font-semibold">Choose your hostel accommodation</p>
+                  <label className="block text-xs">What do you need?
+                    <select value={hostelRequestMode} onChange={(event) => { setHostelRequestMode(event.target.value as 'ROOM' | 'BED'); setHostelRequestRoomId(''); setHostelRequestBedId(''); setGuests(1); }} className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm">
+                      <option value="BED">One bed / seat</option><option value="ROOM">The whole room</option>
+                    </select>
+                  </label>
+                  <label className="block text-xs">Available room
+                    <select value={hostelRequestRoomId} onChange={(event) => { setHostelRequestRoomId(event.target.value); setHostelRequestBedId(''); const room = listing.hostelRooms?.find((item) => item.id === event.target.value); setGuests(hostelRequestMode === 'ROOM' ? room?.capacity ?? 1 : 1); }} className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm">
+                      <option value="">Select a room</option>
+                      {hostelRequestRooms.map((room) => <option key={room.id} value={room.id}>{room.roomNumber} · {room.availableBeds}/{room.capacity} beds free · PKR {(room.price * (hostelRequestMode === 'ROOM' ? room.capacity : 1)).toLocaleString()} / month</option>)}
+                    </select>
+                  </label>
+                  {hostelRequestMode === 'BED' && hostelRequestRoomId && <label className="block text-xs">Free bed / seat
+                    <select value={hostelRequestBedId} onChange={(event) => setHostelRequestBedId(event.target.value)} className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm">
+                      <option value="">Select a bed</option>
+                      {hostelRequestBeds.map((bed) => <option key={bed.id} value={bed.id}>Bed {bed.bedNumber}</option>)}
+                    </select>
+                  </label>}
+                  {hostelRequestRooms.length === 0 && <p className="text-xs text-amber-700">No inventory matches this selection. Try choosing one free bed or check another room.</p>}
+                  <p className="text-xs text-text-muted">The selected bed or whole room is held while the landlord reviews your request. The remaining free seats stay listed.</p>
+                </div>}
                 <label className="block text-xs">Move-in date<input type="date" value={moveInDate} onChange={(event) => setMoveInDate(event.target.value)} className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15" /></label>
                 <label className="block text-xs">Duration (months)<input type="number" min={1} value={duration} onChange={(event) => setDuration(Number(event.target.value))} className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15" /></label>
-                <label className="block text-xs">Occupants<input type="number" min={1} value={guests} onChange={(event) => setGuests(Number(event.target.value))} className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15" /></label>
+                <label className="block text-xs">Occupants<input type="number" min={1} max={usesHostelInventory ? (hostelRequestMode === 'BED' ? 1 : listing.hostelRooms?.find((room) => room.id === hostelRequestRoomId)?.capacity ?? 1) : undefined} value={guests} onChange={(event) => setGuests(Number(event.target.value))} className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15" /></label>
                 <label className="block text-xs">Message (optional)<textarea maxLength={2000} value={requestMessage} onChange={(event) => setRequestMessage(event.target.value)} className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15" /></label>
                 <button disabled={actionPending} onClick={() => void submitRentalRequest()} className="w-full rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-primary-contrast disabled:opacity-50">{actionPending ? 'Sending request...' : 'Send rental request'}</button>
               </>}

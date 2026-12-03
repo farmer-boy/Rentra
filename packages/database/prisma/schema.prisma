@@ -879,6 +879,7 @@ model HostelRoom {
   listing      Listing        @relation(fields: [listingId], references: [id], onDelete: Cascade)
   hostel       Hostel?        @relation(fields: [hostelId], references: [id], onDelete: SetNull)
   beds         HostelBed[]
+  rentalRequests RentalRequest[] @relation("RentalRequestHostelRoom")
   availability Availability[]
 
   @@unique([listingId, roomNumber])
@@ -895,6 +896,7 @@ model HostelBed {
 
   room         HostelRoom     @relation(fields: [hostelRoomId], references: [id], onDelete: Cascade)
   bookings     Booking[]
+  rentalRequests RentalRequest[] @relation("RentalRequestHostelBed")
   availability Availability[]
 
   @@unique([hostelRoomId, bedNumber])
@@ -990,6 +992,8 @@ model RentalRequest {
   moveInDate     DateTime?
   durationMonths Int?
   occupants      Int                 @default(1)
+  selectedHostelRoomId String?
+  selectedHostelBedId  String?
   message        String?
   status         RentalRequestStatus @default(PENDING)
   respondedAt    DateTime?
@@ -1001,6 +1005,8 @@ model RentalRequest {
   tenant     User        @relation("RequestTenant", fields: [tenantId], references: [id], onDelete: Cascade)
   landlord   User        @relation("RequestLandlord", fields: [landlordId], references: [id], onDelete: Cascade)
   agreements Agreement[] @relation("AgreementRequest")
+  selectedHostelRoom HostelRoom? @relation("RentalRequestHostelRoom", fields: [selectedHostelRoomId], references: [id], onDelete: SetNull)
+  selectedHostelBed  HostelBed?  @relation("RentalRequestHostelBed", fields: [selectedHostelBedId], references: [id], onDelete: SetNull)
   payments   Payment[]
 
   @@index([listingId, tenantId])
@@ -1008,6 +1014,8 @@ model RentalRequest {
   @@index([tenantId, status])
   @@index([propertyId, status])
   @@index([listingId, status])
+  @@index([selectedHostelRoomId, status])
+  @@index([selectedHostelBedId, status])
 }
 
 model Agreement {

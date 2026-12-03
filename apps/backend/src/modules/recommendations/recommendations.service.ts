@@ -211,6 +211,12 @@ export class RecommendationsService {
     const where: Prisma.ListingWhereInput = {
       publicationStatus: ListingPublicationStatus.PUBLISHED,
       availability: ListingAvailability.AVAILABLE,
+      AND: [{
+        OR: [
+          { type: { not: PropertyType.HOSTEL } },
+          { hostelDetails: { is: { availableBeds: { gt: 0 } } } },
+        ],
+      }],
       agreements: {
         none: {
           status: AgreementStatus.ACTIVE,

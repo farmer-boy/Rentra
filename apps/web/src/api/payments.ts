@@ -14,6 +14,10 @@ export interface InitiatePaymentResult {
 }
 
 export const paymentsAPI = {
+  reportManualRent: async (agreementId: string, data: { billingMonth: string; method: 'JAZZCASH' | 'EASYPAISA' | 'BANK_TRANSFER'; transactionId?: string }) =>
+    (await api.post<Payment>(`/payments/agreement/${agreementId}/manual`, data)).data,
+  confirmReceived: async (paymentId: string) =>
+    (await api.post<Payment>(`/payments/${paymentId}/confirm-received`)).data,
   initiate: async (data: CreatePaymentRequest, idempotencyKey?: string) =>
     (
       await api.post<InitiatePaymentResult>('/payments', data, {

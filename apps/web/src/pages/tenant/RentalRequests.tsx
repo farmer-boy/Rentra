@@ -12,6 +12,8 @@ interface RentalRequest {
   moveInDate?: string | null;
   durationMonths?: number | null;
   message?: string | null;
+  selectedHostelRoom?: { roomNumber: string; capacity: number } | null;
+  selectedHostelBed?: { bedNumber: string } | null;
   property?: { id?: string; title?: string; area?: string; city?: string; price?: number } | null;
   listing?: { id?: string; title?: string; area?: string; city?: string; rent?: number } | null;
   agreements?: Array<{ id: string; status: string; startDate: string; endDate?: string | null }>;
@@ -102,6 +104,7 @@ export default function TenantRentalRequests() {
                     <p className="mt-2 text-sm text-gray-600">Sent {new Date(request.createdAt).toLocaleDateString()} · {request.status.replaceAll('_', ' ')}</p>
                     {request.moveInDate && <p className="mt-1 text-sm text-gray-500">Requested move-in: {new Date(request.moveInDate).toLocaleDateString()}</p>}
                     {request.durationMonths != null && <p className="mt-1 text-sm text-gray-500">Duration: {request.durationMonths} months</p>}
+                    {request.selectedHostelRoom && <p className="mt-1 text-sm font-semibold text-emerald-800">Hostel selection: {request.selectedHostelBed ? `${request.selectedHostelRoom.roomNumber} · Bed ${request.selectedHostelBed.bedNumber}` : `Entire ${request.selectedHostelRoom.roomNumber} (${request.selectedHostelRoom.capacity} beds)`}</p>}
                     {request.message && <p className="mt-2 whitespace-pre-wrap text-sm text-gray-600">{request.message}</p>}
                     {request.agreements?.map((agreement) => (
                       <Link key={agreement.id} to="/dashboard/my-agreements" className="mt-3 inline-block rounded-lg border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-700">
