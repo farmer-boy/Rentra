@@ -137,7 +137,11 @@ export const Navbar: React.FC<NavbarProps> = ({ onMenuClick, sidebarOpen = false
       <button 
         onClick={() => {
           if (!user) return; // Don't navigate if user not loaded
-          const dashboardPath = isAdminWorkspace ? '/admin' : '/dashboard';
+          const dashboardPath = isAdminWorkspace
+            ? '/admin'
+            : hasLandlordRole && activeWorkspace === 'landlord'
+              ? '/dashboard/landlord'
+              : '/dashboard';
           navigate(dashboardPath);
         }}
         className="flex items-center flex-shrink-0 gap-2 transition-opacity hover:opacity-80"
