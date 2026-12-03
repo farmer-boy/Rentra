@@ -57,6 +57,8 @@ export const recommendationsAPI = {
     (await api.get<RecommendationResponse>('/recommendations', { params })).data,
   recordInteraction: async (listingId: string, type: RecommendationInteractionType) =>
     (await api.post(`/recommendations/${listingId}/interactions`, { type })).data,
+  clearFeedback: async (listingId: string) =>
+    (await api.delete(`/recommendations/${listingId}/interactions/feedback`)).data,
   history: async (limit = 50) =>
     (await api.get<RecommendationInteraction[]>('/recommendations/interactions', { params: { limit } })).data,
 };

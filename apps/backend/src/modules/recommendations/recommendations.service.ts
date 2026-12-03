@@ -126,6 +126,13 @@ export class RecommendationsService {
     });
   }
 
+  async clearFeedback(userId: string, listingId: string) {
+    const result = await this.prisma.recommendationFeedback.deleteMany({
+      where: { userId, listingId },
+    });
+    return { cleared: result.count > 0 };
+  }
+
   async getInteractionHistory(userId: string, limit = 50) {
     const take = Math.min(Math.max(limit, 1), 100);
     const [views, favorites, feedback] = await Promise.all([

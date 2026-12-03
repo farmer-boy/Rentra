@@ -55,12 +55,15 @@ export default function TenantDashboard() {
     listingId: string,
     type: 'FAVORITED' | 'INTERESTED' | 'NOT_INTERESTED',
     currentlyFavorited = false,
+    currentFeedback: 'INTERESTED' | 'NOT_INTERESTED' | null = null,
   ) => {
     setRecommendationAction(listingId);
     setRecommendationActionError(false);
     try {
       if (type === 'FAVORITED' && currentlyFavorited) {
         await favoritesAPI.remove(listingId);
+      } else if (type !== 'FAVORITED' && currentFeedback === type) {
+        await recommendationsAPI.clearFeedback(listingId);
       } else {
         await recommendationsAPI.recordInteraction(listingId, type);
       }
@@ -229,11 +232,11 @@ export default function TenantDashboard() {
                   <button type="button" disabled={recommendationAction === property.id} aria-pressed={Boolean(userInteraction?.favorited)} onClick={() => void updateRecommendation(property.id, 'FAVORITED', Boolean(userInteraction?.favorited))} className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[11px] text-text hover:bg-surface-2 disabled:opacity-50">
                     <Heart size={13} fill={userInteraction?.favorited ? 'currentColor' : 'none'} /> {userInteraction?.favorited ? 'Saved' : 'Save'}
                   </button>
-                  <button type="button" disabled={recommendationAction === property.id} aria-pressed={userInteraction?.feedback === 'INTERESTED'} onClick={() => void updateRecommendation(property.id, 'INTERESTED')} className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[11px] text-text hover:bg-surface-2 disabled:opacity-50">
-                    <ThumbsUp size={13} /> Interested
+                  <button type="button" disabled={recommendationAction === property.id} aria-pressed={userInteraction?.feedback === 'INTERESTED'} onClick={() => void updateRecommendation(property.id, 'INTERESTED', false, userInteraction?.feedback ?? null)} className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] disabled:opacity-50 ${userInteraction?.feedback === 'INTERESTED' ? 'border-primary bg-primary text-primary-contrast' : 'border-border text-text hover:bg-surface-2'}`}>
+                    <ThumbsUp size={13} fill={userInteraction?.feedback === 'INTERESTED' ? 'currentColor' : 'none'} /> Interested
                   </button>
-                  <button type="button" disabled={recommendationAction === property.id} aria-pressed={userInteraction?.feedback === 'NOT_INTERESTED'} onClick={() => void updateRecommendation(property.id, 'NOT_INTERESTED')} className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[11px] text-text hover:bg-surface-2 disabled:opacity-50">
-                    <ThumbsDown size={13} /> Not interested
+                  <button type="button" disabled={recommendationAction === property.id} aria-pressed={userInteraction?.feedback === 'NOT_INTERESTED'} onClick={() => void updateRecommendation(property.id, 'NOT_INTERESTED', false, userInteraction?.feedback ?? null)} className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] disabled:opacity-50 ${userInteraction?.feedback === 'NOT_INTERESTED' ? 'border-primary bg-primary text-primary-contrast' : 'border-border text-text hover:bg-surface-2'}`}>
+                    <ThumbsDown size={13} fill={userInteraction?.feedback === 'NOT_INTERESTED' ? 'currentColor' : 'none'} /> Not interested
                   </button>
                 </div>
               </article>

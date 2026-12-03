@@ -1,5 +1,6 @@
 import {
   Body,
+  Delete,
   Controller,
   Get,
   Param,
@@ -64,6 +65,17 @@ export class RecommendationsController {
       listingId,
       body.type,
     );
+  }
+
+  @Delete(':listingId/interactions/feedback')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Clear the signed-in user's feedback for a listing" })
+  clearFeedback(
+    @CurrentUser() user: JwtPayload,
+    @Param('listingId') listingId: string,
+  ) {
+    return this.recommendationsService.clearFeedback(user.sub, listingId);
   }
 
   @Get()
