@@ -42,6 +42,22 @@ const ACTIVE_HOSTEL_BOOKING_STATUSES = [
   'CONFIRMED',
 ] as const;
 
+// A hostel is a collection of separately rentable beds. An active agreement
+// for one bed must not hide the listing while other beds remain available.
+const publicListingAgreementFilter = (): Prisma.ListingWhereInput => ({
+  OR: [
+    { type: PropertyType.HOSTEL },
+    {
+      agreements: {
+        none: {
+          status: AgreementStatus.ACTIVE,
+          OR: [{ endDate: null }, { endDate: { gt: new Date() } }],
+        },
+      },
+    },
+  ],
+});
+
 @Injectable()
 export class ListingsService {
   private readonly logger = new Logger(ListingsService.name);
@@ -234,12 +250,7 @@ export class ListingsService {
     const where: Prisma.ListingWhereInput = {
       publicationStatus:
         query.publicationStatus ?? ListingPublicationStatus.PUBLISHED,
-      agreements: {
-        none: {
-          status: AgreementStatus.ACTIVE,
-          OR: [{ endDate: null }, { endDate: { gt: new Date() } }],
-        },
-      },
+      ...publicListingAgreementFilter(),
     };
 
     if (query.city) where.city = { contains: query.city, mode: 'insensitive' };
@@ -413,16 +424,15 @@ export class ListingsService {
     const items = await this.prisma.listing.findMany({
       where: {
         publicationStatus: ListingPublicationStatus.PUBLISHED,
-        OR: [
-          { type: { not: PropertyType.HOSTEL } },
-          { hostelDetails: { is: { availableBeds: { gt: 0 } } } },
-        ],
-        agreements: {
-          none: {
-            status: AgreementStatus.ACTIVE,
-            OR: [{ endDate: null }, { endDate: { gt: new Date() } }],
+        AND: [
+          {
+            OR: [
+              { type: { not: PropertyType.HOSTEL } },
+              { hostelDetails: { is: { availableBeds: { gt: 0 } } } },
+            ],
           },
-        },
+          publicListingAgreementFilter(),
+        ],
       },
       orderBy: { createdAt: 'desc' },
       take: 3,
@@ -460,16 +470,15 @@ export class ListingsService {
       where: {
         publicationStatus: ListingPublicationStatus.PUBLISHED,
         availability: ListingAvailability.AVAILABLE,
-        OR: [
-          { type: { not: PropertyType.HOSTEL } },
-          { hostelDetails: { is: { availableBeds: { gt: 0 } } } },
-        ],
-        agreements: {
-          none: {
-            status: AgreementStatus.ACTIVE,
-            OR: [{ endDate: null }, { endDate: { gt: new Date() } }],
+        AND: [
+          {
+            OR: [
+              { type: { not: PropertyType.HOSTEL } },
+              { hostelDetails: { is: { availableBeds: { gt: 0 } } } },
+            ],
           },
-        },
+          publicListingAgreementFilter(),
+        ],
         city: { contains: city, mode: 'insensitive' },
         rentalDuration: query.rentalDuration ?? RentalDuration.MONTHLY,
       },
@@ -586,20 +595,19 @@ export class ListingsService {
       where: {
         publicationStatus: ListingPublicationStatus.PUBLISHED,
         availability: ListingAvailability.AVAILABLE,
-        OR: [
-          { type: { not: PropertyType.HOSTEL } },
-          { hostelDetails: { is: { availableBeds: { gt: 0 } } } },
+        AND: [
+          {
+            OR: [
+              { type: { not: PropertyType.HOSTEL } },
+              { hostelDetails: { is: { availableBeds: { gt: 0 } } } },
+            ],
+          },
+          publicListingAgreementFilter(),
         ],
         city: { contains: normalizedCity, mode: 'insensitive' },
         ...(area?.trim()
           ? { area: { contains: area.trim(), mode: 'insensitive' } }
           : {}),
-        agreements: {
-          none: {
-            status: AgreementStatus.ACTIVE,
-            OR: [{ endDate: null }, { endDate: { gt: new Date() } }],
-          },
-        },
       },
       take: 500,
       select: {
@@ -685,6 +693,7 @@ export class ListingsService {
         listing.landlordId !== viewerId &&
         !viewerRoles.includes('ADMIN')) ||
       (listing &&
+        listing.type !== PropertyType.HOSTEL &&
         listing.landlordId !== viewerId &&
         !viewerRoles.includes('ADMIN') &&
         (await this.prisma.agreement.findFirst({

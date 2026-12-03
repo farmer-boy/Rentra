@@ -182,6 +182,7 @@ test('verified success confirms a payment-pending booking transactionally', asyn
         bookingConfirmations += 1;
         return { count: 1 };
       },
+      findUnique: async () => ({ hostelBedId: null }),
     },
     paymentWebhookEvent: {
       findUnique: async () => null,

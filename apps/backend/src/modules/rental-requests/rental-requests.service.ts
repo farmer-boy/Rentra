@@ -724,7 +724,15 @@ export class RentalRequestsService {
       });
       if (transition.count !== 1)
         throw new BadRequestException('Only pending requests can be rejected');
-      await this.releaseHostelRequestInventory(transaction, requestId, request.listingId ?? undefined);
+      if (request.selectedHostelRoomId) {
+        await this.releaseHostelRequestInventory(
+          transaction,
+          requestId,
+          request.listingId ?? undefined,
+          false,
+          request,
+        );
+      }
       await transaction.notification.create({
         data: {
           userId: request.tenantId,
@@ -917,8 +925,13 @@ export class RentalRequestsService {
     requestId: string,
     fallbackListingId?: string,
     includeOccupied = false,
+    knownRequest?: {
+      selectedHostelRoomId: string | null;
+      selectedHostelBedId: string | null;
+      listingId: string | null;
+    },
   ) {
-    const request = await transaction.rentalRequest.findUnique({
+    const request = knownRequest ?? await transaction.rentalRequest.findUnique({
       where: { id: requestId },
       select: { selectedHostelRoomId: true, selectedHostelBedId: true, listingId: true },
     });

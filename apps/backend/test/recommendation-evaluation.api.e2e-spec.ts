@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { DisputesService } from '../src/modules/disputes/disputes.service';
 import { AdminController } from '../src/modules/admin/admin.controller';
 import { AdminService } from '../src/modules/admin/admin.service';
+import { AdminAnalyticsService } from '../src/modules/admin/admin-analytics.service';
 import { RecommendationEvaluationService } from '../src/modules/recommendations/recommendation-evaluation.service';
 import { RecommendationMlService } from '../src/modules/recommendations/recommendation-ml.service';
 import { JwtAuthGuard } from '../src/modules/auth/guards/jwt-auth.guard';
@@ -37,6 +38,7 @@ void test('recommendation evaluation analytics is admin-only and passes bounded 
     controllers: [AdminController],
     providers: [
       { provide: AdminService, useValue: {} },
+      { provide: AdminAnalyticsService, useValue: {} },
       { provide: DisputesService, useValue: {} },
       { provide: RecommendationEvaluationService, useValue: evaluationService },
       {
