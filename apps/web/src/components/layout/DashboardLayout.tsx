@@ -18,6 +18,7 @@ export default function DashboardLayout() {
   const activeWorkspace = hasLandlordAccess
     ? pathWorkspace ?? getSavedWorkspace(user?.id)
     : 'tenant';
+  const isLandlordDashboard = location.pathname.replace(/\/+$/, '') === '/dashboard/landlord';
   const navSections: NavSection[] = getUnifiedNavSections(
     hasLandlordAccess,
     roles.includes('ADMIN'),
@@ -73,7 +74,7 @@ export default function DashboardLayout() {
         )}
 
         <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-3 transition-all duration-300 sm:p-4 lg:p-6" style={{ backgroundColor: 'var(--bg)' }}>
-          <BackToDashboard />
+          {!isLandlordDashboard && <BackToDashboard />}
           <Outlet />
         </main>
       </div>
