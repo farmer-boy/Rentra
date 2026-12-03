@@ -257,7 +257,7 @@ export default function BrowseListings() {
       Math.abs(listing.latitude) <= 90 && Math.abs(listing.longitude) <= 180,
   );
   const hasSoftPreferences = Boolean(
-    appliedFilters.bedrooms || appliedFilters.bathrooms || appliedFilters.gender || appliedFilters.availableFrom,
+    appliedFilters.bathrooms || appliedFilters.gender || appliedFilters.availableFrom,
   );
   const openListing = (listingId: string) => navigate(`${location.pathname.startsWith('/dashboard') ? '/dashboard/listings' : '/listings'}/${listingId}`, {
     state: { from: `${location.pathname}${location.search}` },
@@ -280,7 +280,7 @@ export default function BrowseListings() {
   };
   const clearFilters = () => setSearchParams(new URLSearchParams());
   const activeFilters = Object.entries(appliedFilters).filter(
-    ([key, value]) => !['page', 'limit', 'sortBy', 'sortOrder', 'bedrooms', 'bathrooms', 'gender', 'availableFrom', 'areaUnit'].includes(key) && value,
+    ([key, value]) => !['page', 'limit', 'sortBy', 'sortOrder', 'bathrooms', 'gender', 'availableFrom', 'areaUnit'].includes(key) && value,
   );
   const getFilterLabel = (key: string, value: string) => {
     if (key === 'minArea') return `Minimum area: ${value} ${areaUnit.shortLabel}`;
@@ -343,7 +343,7 @@ export default function BrowseListings() {
 
       <ListingFiltersForm key={searchParams.toString()} params={searchParams} onApply={applySearch} />
       <p className="-mt-3 text-xs text-text-muted">
-        Budget allows around 10% flexibility. Bedrooms, bathrooms, gender, and date are preferences, so matching area listings still appear if these differ.
+        Budget allows around 10% flexibility. Bedroom count is exact when selected; bathrooms, gender, and date remain preferences.
       </p>
       {activeFilters.length > 0 && (
         <div className="flex flex-wrap items-center gap-2" aria-label="Active filters">

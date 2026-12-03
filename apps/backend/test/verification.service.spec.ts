@@ -23,6 +23,7 @@ function createService(
       deleteVerificationDocument: async () => undefined,
       createVerificationDocumentUrl: () => 'https://private.example.invalid/document',
     } as any,
+    { notifyAdmins: async () => ({ notified: 0 }) } as any,
   );
 }
 
@@ -366,6 +367,7 @@ test('listing responses derive the Rentra badge only from approved property veri
       {} as LocationsService,
       { record: async () => undefined } as any,
       { estimateForListing: async () => null } as any,
+      { notifyAdmins: async () => ({ notified: 0 }) } as any,
     );
 
   assert.equal(

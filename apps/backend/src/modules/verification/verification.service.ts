@@ -32,6 +32,7 @@ import { CreateVerificationSubmissionDto } from './dto/create-verification-submi
 import { CreatePropertyVerificationDto } from './dto/create-property-verification.dto';
 import { ReviewVerificationDto } from './dto/review-verification.dto';
 import { RevokeVerificationDto } from './dto/revoke-verification.dto';
+import { NotificationsService } from '../notifications/notifications.service';
 
 const PHONE_CODE_TTL_MS = 10 * 60 * 1000;
 const PHONE_CODE_ATTEMPT_LIMIT = 5;
@@ -62,6 +63,7 @@ export class VerificationService {
     private readonly trustScoreService: TrustScoreService,
     private readonly auditService: AuditService,
     private readonly uploadService: UploadService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async sendPhoneCode(userId: string) {
@@ -273,6 +275,13 @@ export class VerificationService {
         });
         return created;
       });
+      await this.notificationsService.notifyAdmins({
+        title: `${dto.kind === 'HOST' ? 'Host' : 'Identity'} verification submitted`,
+        message: `${user.fullName} submitted a ${dto.kind.toLowerCase()} verification for admin review.`,
+        href: '/admin/verification',
+        event: `${dto.kind}_VERIFICATION_SUBMITTED`,
+        entityId: submission.id,
+      });
       return submission;
     } catch (error) {
       await Promise.allSettled(
@@ -349,7 +358,7 @@ export class VerificationService {
           ),
         );
       }
-      return await this.prisma.$transaction(async (transaction) => {
+      const submission = await this.prisma.$transaction(async (transaction) => {
         const submission = await transaction.verificationSubmission.create({
           data: {
             userId,
@@ -383,6 +392,14 @@ export class VerificationService {
         });
         return submission;
       });
+      await this.notificationsService.notifyAdmins({
+        title: 'Property verification submitted',
+        message: 'A property verification submission is ready for admin review.',
+        href: '/admin/verification',
+        event: 'PROPERTY_VERIFICATION_SUBMITTED',
+        entityId: submission.id,
+      });
+      return submission;
     } catch (error) {
       await Promise.allSettled(
         uploadedDocuments.map((document) =>

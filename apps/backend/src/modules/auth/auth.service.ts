@@ -32,6 +32,7 @@ import {
 import { TrustScoreService } from '../trust-score/trust-score.service';
 import { VerifyRegistrationDto } from './dto/verify-registration.dto';
 import { GoogleLoginDto } from './dto/google-login.dto';
+import { NotificationsService } from '../notifications/notifications.service';
 
 const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const LOGIN_CODE_TTL_MS = 10 * 60 * 1000;
@@ -89,6 +90,7 @@ export class AuthService {
     private emailService: EmailService,
     private usersService: UsersService,
     private trustScoreService: TrustScoreService,
+    private notificationsService: NotificationsService,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -273,6 +275,13 @@ export class AuthService {
     );
     const currentUser = await this.prisma.user.findUniqueOrThrow({
       where: { id: user.id },
+    });
+    await this.notificationsService.notifyAdmins({
+      title: 'New tenant registered',
+      message: `${currentUser.fullName} completed tenant account registration.`,
+      href: `/admin/users/${encodeURIComponent(currentUser.id)}`,
+      event: 'NEW_TENANT_REGISTERED',
+      entityId: currentUser.id,
     });
     return {
       message: 'Email verified and account created.',

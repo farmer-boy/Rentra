@@ -33,6 +33,7 @@ import { RentEstimateDto } from './dto/rent-estimate.dto';
 import { LocationsService } from '../locations/locations.service';
 import { AuditService } from '../audit/audit.service';
 import { RentEstimateService } from '../rent-estimate/rent-estimate.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 const ACTIVE_HOSTEL_BOOKING_STATUSES = [
   'PENDING',
@@ -49,6 +50,7 @@ export class ListingsService {
     private locationsService: LocationsService,
     private readonly auditService: AuditService,
     private readonly rentEstimateService: RentEstimateService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async create(landlordId: string, dto: CreateListingDto) {
@@ -181,6 +183,14 @@ export class ListingsService {
       });
     }
 
+    await this.notificationsService.notifyAdmins({
+      title: 'New property listing submitted',
+      message: `${listing.title} was submitted for review.`,
+      href: `/admin/listings/${encodeURIComponent(listing.id)}`,
+      event: 'NEW_LISTING_SUBMITTED',
+      entityId: listing.id,
+    });
+
     return this.findById(listing.id);
   }
 
@@ -276,6 +286,7 @@ export class ListingsService {
       where.type = query.propertyType;
     }
     if (query.furnishedStatus) where.furnishedStatus = query.furnishedStatus;
+    if (query.bedrooms !== undefined) where.bedrooms = query.bedrooms;
     if (query.availability) where.availability = query.availability;
     if (query.rentalDuration) where.rentalDuration = query.rentalDuration;
     if (query.minSqft !== undefined || query.maxSqft !== undefined) {
@@ -310,8 +321,7 @@ export class ListingsService {
         },
       };
     }
-    // Bedrooms, bathrooms, gender, and availability date are soft preferences
-    // on public browse. They should not hide otherwise relevant area matches.
+    // Bathrooms, gender, and availability date remain soft preferences on public browse.
     if (query.minRent !== undefined || query.maxRent !== undefined) {
       where.rent = {
         gte:

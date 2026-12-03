@@ -30,6 +30,7 @@ function createService() {
     {} as never,
     {} as never,
     {} as never,
+    { notifyAdmins: async () => ({ notified: 0 }) } as never,
   );
   return { service, calls };
 }
