@@ -194,6 +194,10 @@ export class PropertiesService {
                     bedCapacity: hostelCapacity,
                     availableBeds: hostelCapacity - hostelInitiallyOccupiedBeds,
                     messIncluded: dto.mealsIncluded ?? false,
+                    wifiIncluded: dto.hostelWifiIncluded ?? false,
+                    laundryIncluded: dto.hostelLaundryIncluded ?? false,
+                    electricityIncluded: dto.hostelElectricityIncluded ?? false,
+                    securityIncluded: dto.hostelSecurityIncluded ?? false,
                   },
                 },
                 hostelRooms: {
@@ -934,6 +938,27 @@ export class PropertiesService {
             }),
           },
         });
+        if (
+          (dto.type ?? current.propertyType) === PropertyType.HOSTEL &&
+          [
+            dto.mealsIncluded,
+            dto.hostelWifiIncluded,
+            dto.hostelLaundryIncluded,
+            dto.hostelElectricityIncluded,
+            dto.hostelSecurityIncluded,
+          ].some((value) => value !== undefined)
+        ) {
+          await transaction.hostelDetails.updateMany({
+            where: { listingId },
+            data: {
+              ...(dto.mealsIncluded !== undefined && { messIncluded: dto.mealsIncluded }),
+              ...(dto.hostelWifiIncluded !== undefined && { wifiIncluded: dto.hostelWifiIncluded }),
+              ...(dto.hostelLaundryIncluded !== undefined && { laundryIncluded: dto.hostelLaundryIncluded }),
+              ...(dto.hostelElectricityIncluded !== undefined && { electricityIncluded: dto.hostelElectricityIncluded }),
+              ...(dto.hostelSecurityIncluded !== undefined && { securityIncluded: dto.hostelSecurityIncluded }),
+            },
+          });
+        }
         if ((dto.type ?? current.propertyType) === PropertyType.HOSTEL && dto.price !== undefined) {
           await transaction.hostelRoom.updateMany({ where: { listingId }, data: { price: dto.hostelRentPerBed ?? dto.price } });
         }
@@ -1494,7 +1519,14 @@ export class PropertiesService {
       },
       listings: {
         take: 1,
-        select: { id: true, status: true, publicationStatus: true, nearbyLandmarks: true, roomCount: true },
+        select: {
+          id: true,
+          status: true,
+          publicationStatus: true,
+          nearbyLandmarks: true,
+          roomCount: true,
+          hostelDetails: true,
+        },
       },
       hotel: { select: { rooms: { select: { capacity: true } } } },
       images: { orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] },

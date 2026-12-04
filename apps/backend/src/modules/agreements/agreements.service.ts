@@ -970,6 +970,8 @@ export class AgreementsService {
           status: true,
           moveInDate: true,
           durationMonths: true,
+          selectedHostelRoom: { select: { id: true, roomNumber: true } },
+          selectedHostelBed: { select: { id: true, bedNumber: true } },
         },
       },
       payments: {

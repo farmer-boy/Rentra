@@ -4,6 +4,7 @@ import { PrismaService } from '../src/common/prisma/prisma.service';
 import { VerificationService } from '../src/modules/verification/verification.service';
 import { ListingsService } from '../src/modules/listings/listings.service';
 import { LocationsService } from '../src/modules/locations/locations.service';
+import { PropertyStatus, VerificationStatus } from '@prisma/client';
 
 function createService(
   prisma: Record<string, any>,
@@ -298,6 +299,55 @@ test('property verification requires private ownership proof and a utility bill'
     service.submitPropertyVerification('user-1', 'property-1', { isOwner: true }, []),
     /Upload the required property documents: ownership proof, utility bill/,
   );
+});
+
+test('admin can approve an edited ACTIVE property from the pending review queue', async () => {
+  let propertyUpdateWhere: Record<string, any> | undefined;
+  let listingUpdated = false;
+  const service = createService({
+    user: {
+      findUnique: async () => ({ emailVerifiedAt: new Date() }),
+    },
+    verificationSubmission: {
+      findFirst: async () => ({ status: VerificationStatus.APPROVED }),
+    },
+    property: {
+      findUnique: async () => ({
+        id: 'property-1',
+        title: 'Hostel',
+        ownerId: 'owner-1',
+        status: PropertyStatus.ACTIVE,
+        verificationStatus: VerificationStatus.PENDING,
+      }),
+    },
+    $transaction: async (callback: (transaction: any) => Promise<unknown>) =>
+      callback({
+        property: {
+          updateMany: async ({ where }: { where: Record<string, any> }) => {
+            propertyUpdateWhere = where;
+            return { count: 1 };
+          },
+        },
+        listing: {
+          updateMany: async () => {
+            listingUpdated = true;
+            return { count: 1 };
+          },
+        },
+      }),
+  });
+
+  const result = await service.reviewSubmission(
+    'admin-1',
+    'property:property-1',
+    { decision: VerificationStatus.APPROVED },
+  );
+
+  assert.equal(result.status, VerificationStatus.APPROVED);
+  assert.deepEqual(propertyUpdateWhere?.status, {
+    in: [PropertyStatus.PENDING_VERIFICATION, PropertyStatus.ACTIVE],
+  });
+  assert.equal(listingUpdated, true);
 });
 
 test('revoking identity verification invalidates approved property badges and refreshes trust score', async () => {

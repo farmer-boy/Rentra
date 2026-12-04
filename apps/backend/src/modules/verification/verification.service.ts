@@ -544,16 +544,37 @@ export class VerificationService {
         !property ||
         (property.status !== PropertyStatus.PENDING_VERIFICATION &&
           property.status !== PropertyStatus.ACTIVE) ||
-        property.verificationStatus === VerificationStatus.REJECTED
+        (property.verificationStatus !== VerificationStatus.PENDING &&
+          property.verificationStatus !== VerificationStatus.UNVERIFIED)
       ) {
         throw new NotFoundException(
           'Pending property verification was not found',
         );
       }
+      const latestPropertySubmission = await this.prisma.verificationSubmission.findFirst({
+        where: { propertyId, kind: VerificationKind.PROPERTY },
+        orderBy: { submittedAt: 'desc' },
+        select: { status: true, evidenceUrls: true },
+      });
+      const storedEvidenceUrls = latestPropertySubmission?.evidenceUrls ?? [];
+      const storedDocuments = storedEvidenceUrls
+        .map((value) => this.decodePrivateDocument(value))
+        .filter((value): value is StoredVerificationDocument => value !== null);
+      const legacyEvidenceUrls = storedEvidenceUrls.filter(
+        (value) => !this.decodePrivateDocument(value),
+      );
+      const expiresAt = Math.floor(Date.now() / 1000) + PRIVATE_DOCUMENT_TTL_SECONDS;
+      const documents = storedDocuments.map((document) => ({
+        documentType: document.documentType,
+        mimeType: document.mimeType,
+        url: this.uploadService.createVerificationDocumentUrl(document, expiresAt),
+        expiresAt: new Date(expiresAt * 1000).toISOString(),
+      }));
       return {
         id,
         kind: VerificationKind.PROPERTY,
         status: VerificationStatus.PENDING,
+        evidenceStatus: latestPropertySubmission?.status ?? null,
         submittedAt: property.createdAt,
         user: property.owner,
         property,
@@ -568,7 +589,8 @@ export class VerificationService {
           city: property.city,
           address: property.address,
         },
-        evidenceUrls: [],
+        evidenceUrls: legacyEvidenceUrls,
+        documents,
       };
     }
 
@@ -1095,8 +1117,10 @@ export class VerificationService {
     });
     if (
       !property ||
-      property.status !== PropertyStatus.PENDING_VERIFICATION ||
-      property.verificationStatus === VerificationStatus.REJECTED
+      (property.status !== PropertyStatus.PENDING_VERIFICATION &&
+        property.status !== PropertyStatus.ACTIVE) ||
+      (property.verificationStatus !== VerificationStatus.PENDING &&
+        property.verificationStatus !== VerificationStatus.UNVERIFIED)
     ) {
       throw new NotFoundException(
         'Pending property verification was not found',
@@ -1111,7 +1135,9 @@ export class VerificationService {
       const updated = await transaction.property.updateMany({
         where: {
           id: property.id,
-          status: PropertyStatus.PENDING_VERIFICATION,
+          status: {
+            in: [PropertyStatus.PENDING_VERIFICATION, PropertyStatus.ACTIVE],
+          },
           verificationStatus: property.verificationStatus,
         },
         data: {

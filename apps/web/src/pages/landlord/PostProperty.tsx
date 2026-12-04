@@ -65,6 +65,10 @@ interface PropertyForm {
   hotelGuestsPerRoom: string;
   hostelGenderPolicy: string;
   mealsIncluded: boolean;
+  hostelWifiIncluded: boolean;
+  hostelLaundryIncluded: boolean;
+  hostelElectricityIncluded: boolean;
+  hostelSecurityIncluded: boolean;
   furnishedStatus: string;
   country: string;
   province: string;
@@ -113,7 +117,17 @@ interface EditableProperty extends PropertyRecord {
       parent?: { name?: string; parent?: { name?: string } | null } | null;
     } | null;
   } | null;
-  listings?: Array<{ id: string; publicationStatus?: string; roomCount?: number }>;
+  listings?: Array<{
+    id: string;
+    publicationStatus?: string;
+    roomCount?: number;
+    hostelDetails?: {
+      wifiIncluded?: boolean;
+      laundryIncluded?: boolean;
+      electricityIncluded?: boolean;
+      securityIncluded?: boolean;
+    } | null;
+  }>;
   nearbyLandmarks?: NearbyLandmark[] | null;
 }
 
@@ -138,6 +152,10 @@ const emptyForm = (): PropertyForm => ({
   hotelGuestsPerRoom: '2',
   hostelGenderPolicy: '',
   mealsIncluded: false,
+  hostelWifiIncluded: false,
+  hostelLaundryIncluded: false,
+  hostelElectricityIncluded: false,
+  hostelSecurityIncluded: false,
   furnishedStatus: 'UNFURNISHED',
   country: 'Pakistan',
   province: '',
@@ -178,6 +196,10 @@ const toForm = (property: EditableProperty): PropertyForm => ({
   hotelGuestsPerRoom: String(Math.max(1, property.hotel?.rooms?.[0]?.capacity ?? 2)),
   hostelGenderPolicy: String(property.hostelGenderPolicy ?? ''),
   mealsIncluded: Boolean(property.mealsIncluded),
+  hostelWifiIncluded: Boolean(property.listings?.[0]?.hostelDetails?.wifiIncluded),
+  hostelLaundryIncluded: Boolean(property.listings?.[0]?.hostelDetails?.laundryIncluded),
+  hostelElectricityIncluded: Boolean(property.listings?.[0]?.hostelDetails?.electricityIncluded),
+  hostelSecurityIncluded: Boolean(property.listings?.[0]?.hostelDetails?.securityIncluded),
   furnishedStatus: property.furnishedStatus ?? 'UNFURNISHED',
   country:
     (typeof property.country === 'string' ? property.country : null) ??
@@ -483,12 +505,30 @@ export default function LandlordPostProperty() {
 
   const saveProperty = async (submitForVerification: boolean) => {
     if (submitLock.current) return;
+    let hasPendingPropertySubmission = false;
+    if (submitForVerification && propertyId && verificationStatus === 'PENDING') {
+      try {
+        const result = await verificationAPI.mine() as {
+          submissions?: Array<{ propertyId?: string | null; kind?: string; status?: string }>;
+        };
+        hasPendingPropertySubmission = Boolean(result.submissions?.some((submission) =>
+          submission.propertyId === propertyId &&
+          submission.kind === 'PROPERTY' &&
+          submission.status === 'PENDING',
+        ));
+      } catch (cause) {
+        const message = toApiError(cause).message || 'Verification status could not be checked.';
+        setSubmitError(message);
+        toast.error(message);
+        return;
+      }
+    }
     const errors = [...validationErrors(0), ...validationErrors(1), ...validationErrors(2), ...validationErrors(3)];
     if (submitForVerification) {
       const count = existingImages.length + files.length;
       if (count < MIN_IMAGES) errors.push(`at least ${MIN_IMAGES} photos`);
       if (count > MAX_IMAGES) errors.push(`no more than ${MAX_IMAGES} photos`);
-      if (verificationStatus !== 'PENDING' && verificationStatus !== 'APPROVED') {
+      if (!hasPendingPropertySubmission && verificationStatus !== 'APPROVED') {
         const requiredEvidence = [
           'OWNERSHIP_PROOF',
           'UTILITY_BILL',
@@ -534,6 +574,10 @@ export default function LandlordPostProperty() {
           hostelRentPerBed: Number(form.price),
           hostelGenderPolicy: form.hostelGenderPolicy,
           mealsIncluded: form.mealsIncluded,
+          hostelWifiIncluded: form.hostelWifiIncluded,
+          hostelLaundryIncluded: form.hostelLaundryIncluded,
+          hostelElectricityIncluded: form.hostelElectricityIncluded,
+          hostelSecurityIncluded: form.hostelSecurityIncluded,
           ...(!propertyId && {
             hostelBedsPerRoom: Number(form.hostelBedsPerRoom),
             hostelRoomCount: Number(form.hostelRoomCount),
@@ -591,7 +635,7 @@ export default function LandlordPostProperty() {
         await propertiesAPI.uploadImages(savedProperty.id, body);
       }
 
-      if (submitForVerification && savedProperty.verificationStatus !== 'PENDING') {
+      if (submitForVerification && !hasPendingPropertySubmission) {
         const verificationBody = new FormData();
         verificationBody.set('isOwner', String(verificationIsOwner));
         const documentTypes = [
@@ -604,7 +648,7 @@ export default function LandlordPostProperty() {
           if (document) verificationBody.append(documentType, document);
         });
         await verificationAPI.submitProperty(savedProperty.id, verificationBody);
-      } else if (submitForVerification && savedProperty.verificationStatus === 'PENDING') {
+      } else if (submitForVerification) {
         toast('A property verification submission is already pending.');
       }
 
@@ -697,6 +741,10 @@ export default function LandlordPostProperty() {
             {['HOUSE', 'APARTMENT', 'FLAT', 'PORTION', 'STUDIO'].includes(form.type) && <label className="block text-sm font-medium">Floor<input className={inputClass} value={form.floor} onChange={(event) => update('floor', event.target.value)} placeholder="Ground, 1st, upper, lower" /></label>}
             {form.type === 'HOSTEL' && <label className="block text-sm font-medium">Accommodation<select className={inputClass} value={form.hostelGenderPolicy} onChange={(event) => update('hostelGenderPolicy', event.target.value)}><option value="">Choose boys / girls / mixed</option><option value="MALE">Boys</option><option value="FEMALE">Girls</option><option value="MIXED">Mixed</option></select></label>}
             {form.type === 'HOSTEL' && <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={form.mealsIncluded} onChange={(event) => update('mealsIncluded', event.target.checked)} />Meals included</label>}
+            {form.type === 'HOSTEL' && <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={form.hostelWifiIncluded} onChange={(event) => update('hostelWifiIncluded', event.target.checked)} />WiFi included</label>}
+            {form.type === 'HOSTEL' && <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={form.hostelLaundryIncluded} onChange={(event) => update('hostelLaundryIncluded', event.target.checked)} />Laundry included</label>}
+            {form.type === 'HOSTEL' && <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={form.hostelElectricityIncluded} onChange={(event) => update('hostelElectricityIncluded', event.target.checked)} />Electricity included</label>}
+            {form.type === 'HOSTEL' && <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={form.hostelSecurityIncluded} onChange={(event) => update('hostelSecurityIncluded', event.target.checked)} />Security included</label>}
             {form.type === 'HOSTEL' && !propertyId && <label className="block text-sm font-medium">Beds already occupied<input className={inputClass} type="number" min="0" max={Number(form.hostelRoomCount || 0) * Number(form.hostelBedsPerRoom || 0)} step="1" value={form.hostelInitiallyOccupiedBeds} onChange={(event) => update('hostelInitiallyOccupiedBeds', event.target.value)} /></label>}
           </div>
           {form.type === 'HOSTEL' && <p className="rounded-lg bg-surface-2 p-3 text-sm text-text-muted">Total capacity: <strong className="text-text">{Number(form.hostelRoomCount || 0) * Number(form.hostelBedsPerRoom || 0)} beds</strong> · Occupied at posting: <strong className="text-text">{propertyId ? 'Manage in My Properties' : Number(form.hostelInitiallyOccupiedBeds || 0)}</strong> · Free: <strong className="text-text">{propertyId ? 'see inventory' : Math.max(0, Number(form.hostelRoomCount || 0) * Number(form.hostelBedsPerRoom || 0) - Number(form.hostelInitiallyOccupiedBeds || 0))}</strong>. For a new hostel, the first N beds are marked occupied; adjust any individual bed from My Properties. Bookings keep these counts current.{propertyId ? ' Room and bed totals are locked when editing; manage each bed from My Properties.' : ''}</p>}

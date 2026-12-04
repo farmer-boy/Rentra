@@ -204,6 +204,26 @@ export class CreatePropertyDto {
   @IsBoolean()
   mealsIncluded?: boolean;
 
+  @ApiPropertyOptional({ default: false })
+  @IsOptional()
+  @IsBoolean()
+  hostelWifiIncluded?: boolean;
+
+  @ApiPropertyOptional({ default: false })
+  @IsOptional()
+  @IsBoolean()
+  hostelLaundryIncluded?: boolean;
+
+  @ApiPropertyOptional({ default: false })
+  @IsOptional()
+  @IsBoolean()
+  hostelElectricityIncluded?: boolean;
+
+  @ApiPropertyOptional({ default: false })
+  @IsOptional()
+  @IsBoolean()
+  hostelSecurityIncluded?: boolean;
+
   @ApiPropertyOptional({ enum: FurnishedStatus })
   @IsOptional()
   @IsEnum(FurnishedStatus)

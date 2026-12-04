@@ -56,6 +56,7 @@ interface AdminPropertyPreview {
 
 interface VerificationDetail extends VerificationItem {
   details?: unknown;
+  evidenceStatus?: string | null;
   evidenceUrls?: string[];
   documents?: Array<{ documentType: string; mimeType: string; url: string; expiresAt: string }>;
   duplicatePropertyAddressAccounts?: Array<{ fullName: string; email: string }>;
@@ -319,6 +320,7 @@ export default function VerificationQueue({ kind }: { kind: VerificationQueueKin
                   <div>
                     <h3 className="font-semibold">Private verification documents</h3>
                     <p className="text-xs text-gray-500">Admin-only signed links expire in 5 minutes. Reopen this submission to refresh them.</p>
+                    {selected.evidenceStatus && selected.evidenceStatus !== 'PENDING' && <p className="text-xs text-amber-700">These are from the latest {selected.evidenceStatus.toLowerCase()} submission.</p>}
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     {selected.documents.map((document) => (
@@ -344,7 +346,7 @@ export default function VerificationQueue({ kind }: { kind: VerificationQueueKin
                   This property address appears in another verification submission: {selected.duplicatePropertyAddressAccounts.map((account) => `${account.fullName} (${account.email})`).join(', ')}. Review manually before deciding.
                 </div>
               )}
-              {selected.kind === 'PROPERTY' && !selected.evidenceUrls?.length && <p className="rounded-lg border border-dashed border-border p-4 text-sm text-text-muted">No verification evidence links were submitted for this property.</p>}
+              {selected.kind === 'PROPERTY' && !selected.evidenceUrls?.length && !selected.documents?.length && <p className="rounded-lg border border-dashed border-border p-4 text-sm text-text-muted">No verification evidence documents were submitted for this property.</p>}
               {selected.kind !== 'PROPERTY' && !selected.evidenceUrls?.length && !selected.documents?.length && (
                 <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
                   This submission has no verification documents. Ask the applicant to resubmit before approving.

@@ -37,6 +37,10 @@ interface Agreement {
   disputeEligibility?: { tenant: number; landlord: number; eligible: boolean };
   property?: { title: string; propertyType: string; city?: string | null; area?: string | null; address?: string } | null;
   listing?: { title: string; type: string; city?: string; area?: string; address?: string } | null;
+  rentalRequest?: {
+    selectedHostelRoom?: { roomNumber: string } | null;
+    selectedHostelBed?: { bedNumber: string } | null;
+  } | null;
 }
 
 interface Listing {
@@ -153,6 +157,7 @@ const LandlordAgreements = () => {
                         {(agreement.tenant?.email || agreement.tenant?.phone) && <p className="text-sm text-gray-500 ">{[agreement.tenant.email, agreement.tenant.phone].filter(Boolean).join(' · ')}</p>}
                         <p className="mt-2 font-semibold text-gray-900">{agreement.property?.title || agreement.listing?.title || listingNames.get(agreement.listingId) || 'Property name unavailable'}</p>
                         <p className="text-sm text-gray-600">{niceType(agreement.property?.propertyType || agreement.listing?.type)}{[agreement.property?.area || agreement.listing?.area, agreement.property?.city || agreement.listing?.city].filter(Boolean).length ? ` · ${[agreement.property?.area || agreement.listing?.area, agreement.property?.city || agreement.listing?.city].filter(Boolean).join(', ')}` : ''}</p>
+                        {agreement.rentalRequest?.selectedHostelRoom && <p className="mt-1 rounded-md bg-blue-50 px-2 py-1 text-sm font-semibold text-blue-900">Booked accommodation: Hostel {agreement.rentalRequest.selectedHostelRoom.roomNumber}{agreement.rentalRequest.selectedHostelBed ? `, Bed ${agreement.rentalRequest.selectedHostelBed.bedNumber}` : ', entire room'}</p>}
                         {(agreement.property?.address || agreement.listing?.address) && <p className="text-xs text-gray-500">{agreement.property?.address || agreement.listing?.address}</p>}
                         <p className="mt-1 text-[10px] text-gray-500">Agreement ref: {agreement.id.slice(-8).toUpperCase()}</p>
                       </div>
