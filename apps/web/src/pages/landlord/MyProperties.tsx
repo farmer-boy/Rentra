@@ -42,7 +42,7 @@ export default function MyProperties() {
   const user = useAuthStore((state) => state.user);
   const [listings, setListings] = useState<HostListing[]>([]);
   const [search, setSearch] = useState(() => searchParams.get('search') ?? '');
-  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('ACTIVE');
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [sort, setSort] = useState<'createdAt' | 'rent' | 'title'>('createdAt');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
@@ -55,7 +55,7 @@ export default function MyProperties() {
 
   useEffect(() => {
     setSearch(searchParams.get('search') ?? '');
-    setStatusFilter(searchParams.get('status') ?? 'ALL');
+    setStatusFilter(searchParams.get('status') ?? 'ACTIVE');
   }, [searchParams]);
 
   useEffect(() => {
