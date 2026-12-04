@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Building2, CalendarDays, Download, FileSignature, RefreshCw, ShieldCheck, Users } from 'lucide-react';
+import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Building2, CalendarDays, ChevronRight, Download, FileSignature, RefreshCw, ShieldCheck, Users } from 'lucide-react';
 import { adminAPI, type AdminAnalyticsResponse } from '../../api/admin';
+import { useNavigate } from 'react-router-dom';
 
 type Bucket = { bucket: string; count: number };
 type Group = 'day' | 'week' | 'month' | 'year';
@@ -142,14 +143,15 @@ function VerificationChart({ data }: { data: Array<{ name: string; count: number
   return <div className="space-y-3 py-2" role="img" aria-label="Verification submission counts by status">{stages.map((item, index) => <div key={item.name} className="grid grid-cols-[7.5rem_1fr_3rem] items-center gap-3 text-xs"><span className="text-text-muted">{item.name.replaceAll('_', ' ')}</span><div className="h-3 rounded bg-surface2"><div className="h-3 rounded" style={{ width: `${Math.max(item.count ? 2 : 0, item.count / max * 100)}%`, backgroundColor: palette[index] }}><title>{`${item.name}: ${labelCount(item.count)}`}</title></div></div><strong className="text-right tabular-nums">{labelCount(item.count)}</strong></div>)}</div>;
 }
 
-function KpiCard({ title, value, previous, changePercent, icon: Icon, format = 'count' }: { title: string; value: number; previous: number; changePercent: number | null; icon: typeof Users; format?: 'count' | 'currency' }) {
+function KpiCard({ title, value, previous, changePercent, icon: Icon, onClick, format = 'count' }: { title: string; value: number; previous: number; changePercent: number | null; icon: typeof Users; onClick: () => void; format?: 'count' | 'currency' }) {
   const display = format === 'currency' ? `PKR ${labelCount(value)}` : labelCount(value);
   const variation = changePercent === null ? 'New this period' : `${changePercent > 0 ? '+' : ''}${changePercent}% vs previous period`;
   const TrendIcon = changePercent !== null && changePercent < 0 ? ArrowDownRight : ArrowUpRight;
-  return <article className="rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5"><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-medium text-text-muted">{title}</p><p className="mt-3 text-2xl font-bold tracking-tight text-text sm:text-3xl">{display}</p></div><span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-blue-700"><Icon size={19} aria-hidden="true" /></span></div><p className="mt-4 flex items-center gap-1 border-t border-border pt-3 text-xs text-text-muted"><TrendIcon size={14} aria-hidden="true" />{variation}<span className="sr-only">Previous period value {labelCount(previous)}</span></p></article>;
+  return <button type="button" onClick={onClick} aria-label={`Open ${title} records`} className="group rounded-2xl border border-border bg-surface p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:p-5"><span className="flex items-start justify-between gap-3"><span><span className="block text-sm font-medium text-text-muted">{title}</span><span className="mt-3 block text-2xl font-bold tracking-tight text-text sm:text-3xl">{display}</span></span><span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-blue-700"><Icon size={19} aria-hidden="true" /></span></span><span className="mt-4 flex items-center justify-between gap-2 border-t border-border pt-3 text-xs text-text-muted"><span className="inline-flex items-center gap-1"><TrendIcon size={14} aria-hidden="true" />{variation}<span className="sr-only">Previous period value {labelCount(previous)}</span></span><span className="inline-flex items-center gap-1 font-semibold text-blue-700">Open records<ChevronRight size={14} aria-hidden="true" /></span></span></button>;
 }
 
 export default function Analytics() {
+  const navigate = useNavigate();
   const initial = getPresetRange('30d');
   const [preset, setPreset] = useState<Preset>('30d');
   const [from, setFrom] = useState(initial.from);
@@ -220,12 +222,12 @@ export default function Analytics() {
 
     <section aria-label="Key performance indicators" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {loading || !kpis ? <>{Array.from({ length: 6 }, (_, index) => <div key={index} aria-label="Loading metric" className="h-36 animate-pulse rounded-2xl border border-border bg-surface2" />)}</> : <>
-        <KpiCard title="New users" value={kpis.newUsers.value} previous={kpis.newUsers.previous} changePercent={kpis.newUsers.changePercent} icon={Users} />
-        <KpiCard title="Active listings posted" value={kpis.activeListingsPosted.value} previous={kpis.activeListingsPosted.previous} changePercent={kpis.activeListingsPosted.changePercent} icon={Building2} />
-        <KpiCard title="New agreements" value={kpis.newAgreements.value} previous={kpis.newAgreements.previous} changePercent={kpis.newAgreements.changePercent} icon={FileSignature} />
-        <KpiCard title="Rental requests" value={kpis.rentalRequests.value} previous={kpis.rentalRequests.previous} changePercent={kpis.rentalRequests.changePercent} icon={Activity} />
-        <KpiCard title="Open disputes / reports" value={kpis.openDisputesAndReports.value} previous={kpis.openDisputesAndReports.previous} changePercent={kpis.openDisputesAndReports.changePercent} icon={ShieldCheck} />
-        <KpiCard title="Gross payments received" value={kpis.revenue.value} previous={kpis.revenue.previous} changePercent={kpis.revenue.changePercent} icon={ArrowRight} format="currency" />
+        <KpiCard title="New users" value={kpis.newUsers.value} previous={kpis.newUsers.previous} changePercent={kpis.newUsers.changePercent} icon={Users} onClick={() => navigate('/admin/users')} />
+        <KpiCard title="Active listings posted" value={kpis.activeListingsPosted.value} previous={kpis.activeListingsPosted.previous} changePercent={kpis.activeListingsPosted.changePercent} icon={Building2} onClick={() => navigate('/admin/listings?publicationStatus=PUBLISHED')} />
+        <KpiCard title="New agreements" value={kpis.newAgreements.value} previous={kpis.newAgreements.previous} changePercent={kpis.newAgreements.changePercent} icon={FileSignature} onClick={() => navigate('/admin/agreements')} />
+        <KpiCard title="Rental requests" value={kpis.rentalRequests.value} previous={kpis.rentalRequests.previous} changePercent={kpis.rentalRequests.changePercent} icon={Activity} onClick={() => navigate('/admin/rental-requests')} />
+        <KpiCard title="Open disputes / reports" value={kpis.openDisputesAndReports.value} previous={kpis.openDisputesAndReports.previous} changePercent={kpis.openDisputesAndReports.changePercent} icon={ShieldCheck} onClick={() => navigate('/admin/disputes/open')} />
+        <KpiCard title="Gross payments received" value={kpis.revenue.value} previous={kpis.revenue.previous} changePercent={kpis.revenue.changePercent} icon={ArrowRight} onClick={() => navigate('/admin/payments')} format="currency" />
       </>}
     </section>
 

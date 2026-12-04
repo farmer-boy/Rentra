@@ -75,7 +75,7 @@ const isHostNonOwnerSubmission = (details: unknown) =>
   typeof details === 'object' && details !== null && 'isOwner' in details && details.isOwner === false;
 
 const requiresDocumentChecklist = (submission: VerificationDetail | null) =>
-  Boolean(submission && (submission.kind !== 'PROPERTY' || !submission.id.startsWith('property:')));
+  Boolean(submission);
 
 export default function VerificationQueue({ kind }: { kind: VerificationQueueKind }) {
   const [searchParams] = useSearchParams();

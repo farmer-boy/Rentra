@@ -52,7 +52,7 @@ export default function LandlordVerification() {
   const navigate = useNavigate();
   const [profile, setProfile] = useState<CurrentUserProfile | null>(null);
   const [overview, setOverview] = useState<VerificationOverview | null>(null);
-  const [kind, setKind] = useState<'HOST' | 'IDENTITY'>('HOST');
+  const [selectedKinds, setSelectedKinds] = useState<Array<'HOST' | 'IDENTITY'>>([]);
   const [accountFiles, setAccountFiles] = useState<Record<string, File>>({});
   const [propertyFiles, setPropertyFiles] = useState<Record<string, Record<string, File>>>({});
   const [propertyOwnerStatus, setPropertyOwnerStatus] = useState<Record<string, boolean>>({});
@@ -110,41 +110,67 @@ export default function LandlordVerification() {
   }, [navigate, updateUser, user?.id, user?.role, user?.roles]);
 
   const submitUserVerification = async () => {
-    const fields = kind === 'IDENTITY'
-      ? ['CNIC_FRONT', 'CNIC_BACK', 'CNIC_SELFIE']
-      : ['OWNERSHIP_PROOF', 'UTILITY_BILL', ...(isOwner ? [] : ['AUTHORIZATION_LETTER', 'OWNER_CNIC'])];
-    const missing = fields.filter((field) => !accountFiles[field]);
+    if (!selectedKinds.length) {
+      setError('Select at least one verification type.');
+      return;
+    }
+    const identityFields = ['CNIC_FRONT', 'CNIC_BACK', 'CNIC_SELFIE'];
+    const hostFields = ['OWNERSHIP_PROOF', 'UTILITY_BILL', ...(isOwner ? [] : ['AUTHORIZATION_LETTER', 'OWNER_CNIC'])];
+    const requiredFields = [
+      ...(selectedKinds.includes('IDENTITY') ? identityFields : []),
+      ...(selectedKinds.includes('HOST') ? hostFields : []),
+    ];
+    const missing = requiredFields.filter((field) => !accountFiles[field]);
     if (missing.length) {
       setError(`Please upload: ${missing.map((field) => field.replaceAll('_', ' ').toLowerCase()).join(', ')}.`);
       return;
     }
-    if (kind === 'HOST' && !propertyAddress.trim()) {
+    if (selectedKinds.includes('HOST') && !propertyAddress.trim()) {
       setError('Enter the property address shown on your utility bill.');
+      return;
+    }
+    const unavailableKinds = selectedKinds.filter((submissionKind) => {
+      const submission = latestSubmission(submissionKind);
+      return submission?.status === 'PENDING' || submission?.status === 'APPROVED';
+    });
+    if (unavailableKinds.length) {
+      setError(`${unavailableKinds.join(' and ')} verification is already pending or approved.`);
       return;
     }
     setSaving(true);
     setError('');
     setNotice('');
+    const submittedKinds: string[] = [];
+    const submittedFields: string[] = [];
     try {
-      const body = new FormData();
-      body.set('kind', kind);
-      if (kind === 'HOST') {
-        body.set('propertyAddress', propertyAddress.trim());
-        body.set('isOwner', String(isOwner));
+      for (const submissionKind of selectedKinds) {
+        const fields = submissionKind === 'IDENTITY' ? identityFields : hostFields;
+        const body = new FormData();
+        body.set('kind', submissionKind);
+        if (submissionKind === 'HOST') {
+          body.set('propertyAddress', propertyAddress.trim());
+          body.set('isOwner', String(isOwner));
+        }
+        fields.forEach((field) => {
+          const file = accountFiles[field];
+          if (file) body.append(field, file);
+        });
+        if (submissionKind === 'IDENTITY' && accountFiles.IDENTITY_VIDEO) {
+          body.append('IDENTITY_VIDEO', accountFiles.IDENTITY_VIDEO);
+        }
+        await verificationAPI.submitUser(body);
+        submittedKinds.push(submissionKind === 'HOST' ? 'Host' : 'Identity');
+        submittedFields.push(...fields, ...(submissionKind === 'IDENTITY' ? ['IDENTITY_VIDEO'] : []));
       }
-      fields.forEach((field) => {
-        const file = accountFiles[field];
-        if (file) body.append(field, file);
-      });
-      if (kind === 'IDENTITY' && accountFiles.IDENTITY_VIDEO) {
-        body.append('IDENTITY_VIDEO', accountFiles.IDENTITY_VIDEO);
-      }
-      await verificationAPI.submitUser(body);
-      setNotice(`${kind === 'HOST' ? 'Host' : 'Identity'} verification was submitted for review.`);
-      const submittedFields = kind === 'IDENTITY' ? [...fields, 'IDENTITY_VIDEO'] : fields;
+      setNotice(`${submittedKinds.join(' and ')} verification ${submittedKinds.length === 1 ? 'was' : 'were'} submitted for review.`);
       setAccountFiles((current) => Object.fromEntries(Object.entries(current).filter(([field]) => !submittedFields.includes(field))));
       setReload((value) => value + 1);
     } catch (cause) {
+      if (submittedKinds.length) {
+        setNotice(`${submittedKinds.join(' and ')} verification ${submittedKinds.length === 1 ? 'was' : 'were'} submitted. Another selected submission did not finish.`);
+        setAccountFiles((current) => Object.fromEntries(Object.entries(current).filter(([field]) => !submittedFields.includes(field))));
+        setReload((value) => value + 1);
+      }
       setError(toApiError(cause).message || 'Verification could not be submitted.');
     } finally {
       setSaving(false);
@@ -215,21 +241,31 @@ export default function LandlordVerification() {
   const latestSubmission = (submissionKind: string) =>
     overview?.submissions.find((submission) => submission.kind === submissionKind);
 
-  const accountFields = kind === 'IDENTITY'
-    ? [
-        ['CNIC_FRONT', 'CNIC front'],
-        ['CNIC_BACK', 'CNIC back'],
-        ['CNIC_SELFIE', 'Selfie holding your CNIC'],
-        ['IDENTITY_VIDEO', 'Optional identity video (MP4, 20–90 seconds)'],
-      ]
-    : [
-        ['OWNERSHIP_PROOF', 'Ownership proof (registry, fard, or allotment letter)'],
-        ['UTILITY_BILL', 'Utility bill showing the property address'],
-        ...(!isOwner ? [
-          ['AUTHORIZATION_LETTER', 'Authorization letter / power of attorney'],
-          ['OWNER_CNIC', "Property owner's CNIC copy"],
-        ] : []),
-      ];
+  const accountFields: Array<[string, string]> = [];
+  if (selectedKinds.includes('IDENTITY')) {
+    accountFields.push(
+      ['CNIC_FRONT', 'CNIC front'],
+      ['CNIC_BACK', 'CNIC back'],
+      ['CNIC_SELFIE', 'Selfie holding your CNIC'],
+      ['IDENTITY_VIDEO', 'Optional identity video (MP4, 20–90 seconds)'],
+    );
+  }
+  if (selectedKinds.includes('HOST')) {
+    accountFields.push(
+      ['OWNERSHIP_PROOF', 'Ownership proof (registry, fard, or allotment letter)'],
+      ['UTILITY_BILL', 'Utility bill showing the property address'],
+    );
+    if (!isOwner) {
+      accountFields.push(
+        ['AUTHORIZATION_LETTER', 'Authorization letter / power of attorney'],
+        ['OWNER_CNIC', "Property owner's CNIC copy"],
+      );
+    }
+  }
+  const canSubmitSelectedKinds = selectedKinds.length > 0 && selectedKinds.every((submissionKind) => {
+    const status = latestSubmission(submissionKind)?.status;
+    return status !== 'PENDING' && status !== 'APPROVED';
+  });
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
@@ -269,12 +305,18 @@ export default function LandlordVerification() {
                 </div>;
               })}
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <label className="text-sm font-semibold">Submission type
-                <select value={kind} onChange={(event) => setKind(event.target.value as 'HOST' | 'IDENTITY')} className="ml-2 rounded-lg border bg-surface px-3 py-2 text-sm"><option value="HOST">Host</option><option value="IDENTITY">Identity</option></select>
-              </label>
+            <div className="flex flex-wrap gap-4">
+              {(['HOST', 'IDENTITY'] as const).map((submissionKind) => {
+                const status = latestSubmission(submissionKind)?.status;
+                const unavailable = status === 'PENDING' || status === 'APPROVED';
+                return <label key={submissionKind} className="flex items-center gap-2 text-sm font-semibold">
+                  <input type="checkbox" checked={selectedKinds.includes(submissionKind)} disabled={unavailable || saving} onChange={(event) => setSelectedKinds((current) => event.target.checked ? [...current, submissionKind] : current.filter((item) => item !== submissionKind))} />
+                  {submissionKind === 'HOST' ? 'Host verification' : 'Identity verification'}
+                  {unavailable && <span className="text-xs font-normal text-gray-500">({status?.toLowerCase()})</span>}
+                </label>;
+              })}
             </div>
-            {kind === 'HOST' && (
+            {selectedKinds.includes('HOST') && (
               <div className="space-y-3 rounded-lg border p-4">
                 <label className="block text-sm font-semibold">Property address
                   <input value={propertyAddress} onChange={(event) => setPropertyAddress(event.target.value)} maxLength={500} className="mt-1 w-full rounded-lg border bg-surface px-3 py-2 text-sm" placeholder="Address shown on the utility bill" />
@@ -322,11 +364,11 @@ export default function LandlordVerification() {
                 </div>
               ))}
             </div>
-            <p className="text-xs text-gray-500">Documents are limited to 5 MB each; the optional MP4 identity video can be up to 100 MB. Original files are stored privately and are only viewable by Rentra administrators. We do not extract or store your CNIC number.</p>
+            <p className="text-xs text-gray-500">Select one or both verification types. Each is submitted separately and can be reviewed independently. Documents are limited to 5 MB each; the optional MP4 identity video can be up to 100 MB. Original files are stored privately and are only viewable by Rentra administrators. We do not extract or store your CNIC number.</p>
             <div className="flex flex-wrap items-center gap-3">
-              <button type="button" disabled={saving || !profile.emailVerified || latestSubmission(kind)?.status === 'PENDING' || latestSubmission(kind)?.status === 'APPROVED'} onClick={() => void submitUserVerification()} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-primary-contrast disabled:opacity-50">{saving ? 'Uploading and submitting…' : `Submit ${kind.toLowerCase()} verification`}</button>
+              <button type="button" disabled={saving || !profile.emailVerified || !canSubmitSelectedKinds} onClick={() => void submitUserVerification()} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-primary-contrast disabled:opacity-50">{saving ? 'Uploading and submitting…' : `Submit ${selectedKinds.length ? selectedKinds.map((item) => item.toLowerCase()).join(' + ') : 'verification'}`}</button>
               {!profile.emailVerified && <span className="text-xs text-amber-700">Verify your email before submitting.</span>}
-              {latestSubmission(kind)?.status === 'REJECTED' && <span className="text-xs font-semibold text-red-700">Update the documents above, then resubmit.</span>}
+              {selectedKinds.some((submissionKind) => latestSubmission(submissionKind)?.status === 'REJECTED') && <span className="text-xs font-semibold text-red-700">Update the rejected documents above, then resubmit.</span>}
             </div>
           </Card>
 
@@ -335,6 +377,7 @@ export default function LandlordVerification() {
             <p className="text-sm text-gray-500">Property review is separate from host verification. The backend requires host and identity approvals before it can approve a property.</p>
             {overview.properties.length === 0 ? <p className="text-sm text-gray-500">No properties are associated with this account yet.</p> : overview.properties.map((property) => {
               const submission = overview.submissions.find((item) => item.propertyId === property.id);
+              const hasPendingSubmission = overview.submissions.some((item) => item.propertyId === property.id && item.kind === 'PROPERTY' && item.status === 'PENDING');
               const isOwner = propertyOwnerStatus[property.id] ?? true;
               const documents = propertyFiles[property.id] ?? {};
               const fields = [
@@ -347,7 +390,8 @@ export default function LandlordVerification() {
               ];
               return <div key={property.id} className="space-y-3 rounded-lg border p-4">
                 <div><p className="font-semibold">{property.title}</p><p className="text-xs text-gray-500">Verification: {property.verificationStatus.replaceAll('_', ' ')}</p>{submission?.reviewNotes && <p className="mt-2 text-xs"><strong>{reviewLabel(submission.status)}:</strong> <span className={reviewTextClass(submission.status)}>{submission.reviewNotes}</span></p>}</div>
-                {property.verificationStatus !== 'PENDING' && property.verificationStatus !== 'APPROVED' && <>
+                {hasPendingSubmission && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Your property documents were submitted and are waiting for admin review.</p>}
+                {property.verificationStatus !== 'APPROVED' && !hasPendingSubmission && <>
                   <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={isOwner} onChange={(event) => setPropertyOwnerStatus((current) => ({ ...current, [property.id]: event.target.checked }))} />I am the owner of this property</label>
                   <div className="grid gap-3 sm:grid-cols-2">
                     {fields.map(([field, label]) => (
