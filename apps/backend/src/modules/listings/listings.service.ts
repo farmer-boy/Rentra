@@ -41,6 +41,13 @@ const ACTIVE_HOSTEL_BOOKING_STATUSES = [
   'HELD',
   'CONFIRMED',
 ] as const;
+type ListingImageProjection = {
+  id?: string;
+  url: string;
+  sortOrder?: number;
+  isPrimary?: boolean;
+  altText?: string | null;
+};
 
 // A hostel is a collection of separately rentable beds. An active agreement
 // for one bed must not hide the listing while other beds remain available.
@@ -449,13 +456,24 @@ export class ListingsService {
         rentalDuration: true,
         hostelDetails: { select: { availableBeds: true, bedCapacity: true } },
         hostelRooms: { select: { id: true } },
+        property: {
+          select: {
+            images: {
+              orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+              select: { url: true },
+            },
+          },
+        },
         images: {
           orderBy: { sortOrder: 'asc' },
           select: { url: true },
         },
       },
     });
-    return items;
+    return items.map(({ property, ...listing }) => ({
+      ...listing,
+      images: listing.images.length ? listing.images : property?.images ?? [],
+    }));
   }
 
   async estimateRent(query: RentEstimateDto) {
@@ -1119,6 +1137,10 @@ export class ListingsService {
           verificationStatus: true,
           estimatedUtilities: true,
           utilitiesIncluded: true,
+          images: {
+            orderBy: [{ sortOrder: 'asc' as const }, { createdAt: 'asc' as const }],
+            select: { id: true, url: true, altText: true, sortOrder: true, isPrimary: true },
+          },
           verificationSubmissions: {
             where: { status: VerificationStatus.APPROVED },
             orderBy: { reviewedAt: 'desc' as const },
@@ -1151,14 +1173,28 @@ export class ListingsService {
 
   private withRentraVerified<
     T extends {
+      images?: ListingImageProjection[];
       property?: {
         verificationStatus: VerificationStatus;
         verificationSubmissions?: Array<{ reviewedAt: Date | null }>;
+        images?: ListingImageProjection[];
       } | null;
     },
   >(listing: T) {
+    const imageByUrl = new Map<string, ListingImageProjection>();
+    for (const image of [...(listing.images ?? []), ...(listing.property?.images ?? [])]) {
+      if (!imageByUrl.has(image.url)) imageByUrl.set(image.url, image);
+    }
+    const property = listing.property
+      ? { ...listing.property, images: undefined }
+      : listing.property;
     return {
       ...listing,
+      ...(listing.property ? { property } : {}),
+      images: [...imageByUrl.values()].sort((left, right) =>
+        Number(Boolean(right.isPrimary)) - Number(Boolean(left.isPrimary)) ||
+        (left.sortOrder ?? 0) - (right.sortOrder ?? 0),
+      ),
       isRentraVerified:
         listing.property?.verificationStatus === VerificationStatus.APPROVED,
       lastVerifiedAt:

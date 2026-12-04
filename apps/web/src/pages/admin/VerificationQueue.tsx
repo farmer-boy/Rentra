@@ -199,11 +199,11 @@ export default function VerificationQueue({ kind }: { kind: VerificationQueueKin
 
   const property = selected?.property;
   const listing = property?.listings?.[0];
-  const gallery = listing?.images?.length
-    ? listing.images.map((image) => image.url)
-    : property?.images?.length
-      ? property.images.map((image) => image.url)
-      : listing?.photos ?? [];
+  const gallery = [...new Set([
+    ...(listing?.images ?? []).map((image) => image.url),
+    ...(property?.images ?? []).map((image) => image.url),
+    ...(listing?.photos ?? []),
+  ].filter(Boolean))];
   const amenities = (listing?.amenities?.length ? listing.amenities : property?.amenities ?? [])
     .map((item) => item.amenity?.name)
     .filter((name): name is string => Boolean(name));

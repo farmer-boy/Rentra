@@ -39,3 +39,49 @@ void test('public hostel browse keeps a listing visible while any bed remains fr
     ),
   );
 });
+
+void test('public listing responses recover photos linked through the property', async () => {
+  const propertyOnlyImage = {
+    id: 'photo-1',
+    url: 'https://images.example.test/property.jpg',
+    sortOrder: 0,
+    isPrimary: true,
+  };
+  let currentType: PropertyType = PropertyType.HOSTEL;
+  const prisma = {
+    listing: {
+      findMany: async () => [{
+        id: 'listing-1',
+        type: currentType,
+        images: [],
+        property: {
+          verificationStatus: 'PENDING',
+          verificationSubmissions: [],
+          images: [propertyOnlyImage],
+        },
+      }],
+      count: async () => 1,
+    },
+  };
+  const service = new ListingsService(
+    prisma as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+  );
+
+  for (const type of [
+    PropertyType.HOSTEL,
+    PropertyType.HOTEL,
+    PropertyType.GUEST_HOUSE,
+    PropertyType.HOUSE,
+    PropertyType.FLAT,
+    PropertyType.APARTMENT,
+  ]) {
+    currentType = type;
+    const response = await service.findAll({ page: 1, limit: 10, propertyType: type } as never);
+    assert.equal(response.items[0].type, type);
+    assert.deepEqual(response.items[0].images, [propertyOnlyImage]);
+  }
+});
