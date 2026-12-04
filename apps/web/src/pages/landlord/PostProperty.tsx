@@ -21,6 +21,7 @@ const PROPERTY_TYPES = [
   ['HOSTEL', 'Hostel'],
   ['HOTEL', 'Hotel'],
   ['GUEST_HOUSE', 'Guest house'],
+  ['RESORT', 'Resort'],
   ['STUDIO', 'Studio'],
   ['FARMHOUSE', 'Farmhouse'],
   ['PG', 'PG / Paying guest'],
@@ -61,8 +62,12 @@ interface PropertyForm {
   hostelBedsPerRoom: string;
   hostelRoomCount: string;
   hostelInitiallyOccupiedBeds: string;
-  hotelRoomCount: string;
-  hotelGuestsPerRoom: string;
+  hotelStarRating: string;
+  hotelTotalFloors: string;
+  hotelCheckInTime: string;
+  hotelCheckOutTime: string;
+  hotelFacilities: string[];
+  hotelRoomTypes: HotelRoomTypeForm[];
   hostelGenderPolicy: string;
   mealsIncluded: boolean;
   hostelWifiIncluded: boolean;
@@ -81,6 +86,20 @@ interface PropertyForm {
   rules: string;
   amenities: string;
   nearbyLandmarks: NearbyLandmark[];
+}
+
+interface HotelRoomTypeForm {
+  id?: string;
+  name: string;
+  bedType: string;
+  category: string;
+  attachedBathroom: boolean;
+  floors: string;
+  capacity: string;
+  amenities: string[];
+  mealPlan: string;
+  price: string;
+  numberOfRooms: string;
 }
 
 interface ExistingImage {
@@ -104,7 +123,19 @@ interface EditableProperty extends PropertyRecord {
   areaSizeUnit?: string | null;
   floor?: string | null;
   hostelBedsPerRoom?: number | null;
-  hotel?: { rooms?: Array<{ capacity?: number | null }> } | null;
+  hotel?: {
+    starRating?: number | null;
+    totalFloors?: number | null;
+    checkInTime?: string | null;
+    checkOutTime?: string | null;
+    facilities?: string[];
+    rooms?: Array<{ capacity?: number | null }>;
+    roomTypes?: Array<{
+      id: string; name: string; bedType: string; category: string;
+      attachedBathroom: boolean; floors: string[]; capacity: number;
+      price: number; mealPlan: string; amenities: string[]; numberOfRooms: number;
+    }>;
+  } | null;
   hostelGenderPolicy?: string | null;
   mealsIncluded?: boolean;
   furnishedStatus?: string;
@@ -148,8 +179,12 @@ const emptyForm = (): PropertyForm => ({
   hostelBedsPerRoom: '4',
   hostelRoomCount: '1',
   hostelInitiallyOccupiedBeds: '0',
-  hotelRoomCount: '1',
-  hotelGuestsPerRoom: '2',
+  hotelStarRating: '',
+  hotelTotalFloors: '',
+  hotelCheckInTime: '14:00',
+  hotelCheckOutTime: '11:00',
+  hotelFacilities: [],
+  hotelRoomTypes: [{ name: 'Standard Double', bedType: 'DOUBLE', category: 'STANDARD', attachedBathroom: true, floors: '', capacity: '2', amenities: [], mealPlan: 'ROOM_ONLY', price: '', numberOfRooms: '1' }],
   hostelGenderPolicy: '',
   mealsIncluded: false,
   hostelWifiIncluded: false,
@@ -192,8 +227,21 @@ const toForm = (property: EditableProperty): PropertyForm => ({
   hostelBedsPerRoom: String(property.hostelBedsPerRoom ?? 4),
   hostelRoomCount: String(Math.max(1, property.listings?.[0]?.roomCount ?? 1)),
   hostelInitiallyOccupiedBeds: '0',
-  hotelRoomCount: String(Math.max(1, property.hotel?.rooms?.length ?? 1)),
-  hotelGuestsPerRoom: String(Math.max(1, property.hotel?.rooms?.[0]?.capacity ?? 2)),
+  hotelStarRating: property.hotel?.starRating == null ? '' : String(property.hotel.starRating),
+  hotelTotalFloors: property.hotel?.totalFloors == null ? '' : String(property.hotel.totalFloors),
+  hotelCheckInTime: property.hotel?.checkInTime ?? '14:00',
+  hotelCheckOutTime: property.hotel?.checkOutTime ?? '11:00',
+  hotelFacilities: property.hotel?.facilities ?? [],
+  hotelRoomTypes: property.hotel?.roomTypes?.length
+    ? property.hotel.roomTypes.map((roomType) => ({
+        ...roomType,
+        floors: Array.isArray(roomType.floors) ? roomType.floors.join(', ') : '',
+        capacity: String(roomType.capacity),
+        price: String(roomType.price),
+        numberOfRooms: String(roomType.numberOfRooms),
+        amenities: roomType.amenities ?? [],
+      }))
+    : [{ name: 'Standard Double', bedType: 'DOUBLE', category: 'STANDARD', attachedBathroom: true, floors: '', capacity: String(Math.max(1, property.hotel?.rooms?.[0]?.capacity ?? 2)), amenities: [], mealPlan: 'ROOM_ONLY', price: String(property.price ?? ''), numberOfRooms: String(Math.max(1, property.hotel?.rooms?.length ?? 1)) }],
   hostelGenderPolicy: String(property.hostelGenderPolicy ?? ''),
   mealsIncluded: Boolean(property.mealsIncluded),
   hostelWifiIncluded: Boolean(property.listings?.[0]?.hostelDetails?.wifiIncluded),
@@ -239,7 +287,7 @@ export default function LandlordPostProperty() {
   const [propertyStatus, setPropertyStatus] = useState<string>();
   const [verificationStatus, setVerificationStatus] = useState<string>();
   const [publicationStatus, setPublicationStatus] = useState<string>();
-  const [hotelInventoryExists, setHotelInventoryExists] = useState(false);
+  const [initialHotelRoomTypes, setInitialHotelRoomTypes] = useState<HotelRoomTypeForm[]>([]);
   const [loading, setLoading] = useState(Boolean(propertyId));
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
@@ -262,7 +310,7 @@ export default function LandlordPostProperty() {
   useEffect(() => {
     let active = true;
     setLoading(Boolean(propertyId));
-    setHotelInventoryExists(false);
+    setInitialHotelRoomTypes([]);
     setDraftReady(false);
     setDraftError('');
 
@@ -270,9 +318,9 @@ export default function LandlordPostProperty() {
       if (propertyId) {
         try {
           const property = await propertiesAPI.details<EditableProperty>(propertyId);
-          setHotelInventoryExists((property.hotel?.rooms?.length ?? 0) > 0);
           if (!active) return;
           setForm(toForm(property));
+          setInitialHotelRoomTypes(toForm(property).hotelRoomTypes);
           const normalizedImages = (property.images ?? []).map((image) => ({
             ...image,
             altText: PHOTO_CATEGORIES.some(([value]) => value === image.altText) ? image.altText : 'OTHER',
@@ -305,7 +353,7 @@ export default function LandlordPostProperty() {
               Object.fromEntries(
                 Object.keys(defaults).map((key) => [
                   key,
-                  typeof values[key] === 'string'
+                  typeof values[key] === 'string' || Array.isArray(values[key])
                     ? values[key]
                     : defaults[key as keyof PropertyForm],
                 ]),
@@ -421,14 +469,19 @@ export default function LandlordPostProperty() {
       if (!form.title.trim()) errors.push('property title');
       if (!form.type) errors.push('property type');
       if (!form.description.trim()) errors.push('description');
-      if (form.type !== 'HOSTEL' && !Number.isInteger(Number(form.bedrooms)) || form.type !== 'HOSTEL' && Number(form.bedrooms) < 0) errors.push('bedrooms');
-      if (form.type !== 'HOSTEL' && (!Number.isInteger(Number(form.bathrooms)) || Number(form.bathrooms) < 0)) errors.push('bathrooms');
+      if (form.type !== 'HOSTEL' && !['HOTEL', 'GUEST_HOUSE', 'RESORT'].includes(form.type) && (!Number.isInteger(Number(form.bedrooms)) || Number(form.bedrooms) < 0)) errors.push('bedrooms');
+      if (form.type !== 'HOSTEL' && !['HOTEL', 'GUEST_HOUSE', 'RESORT'].includes(form.type) && (!Number.isInteger(Number(form.bathrooms)) || Number(form.bathrooms) < 0)) errors.push('bathrooms');
       if (form.type === 'HOSTEL' && (!Number.isInteger(Number(form.hostelBedsPerRoom)) || Number(form.hostelBedsPerRoom) < 1)) errors.push('beds per room');
       if (form.type === 'HOSTEL' && (!Number.isInteger(Number(form.hostelRoomCount)) || Number(form.hostelRoomCount) < 1 || Number(form.hostelRoomCount) * Number(form.hostelBedsPerRoom) > 1000)) errors.push('hostel room count or total bed count (maximum 1,000)');
       if (form.type === 'HOSTEL' && (!Number.isInteger(Number(form.hostelInitiallyOccupiedBeds)) || Number(form.hostelInitiallyOccupiedBeds) < 0 || Number(form.hostelInitiallyOccupiedBeds) > Number(form.hostelRoomCount) * Number(form.hostelBedsPerRoom))) errors.push('occupied bed count');
       if (form.type === 'HOSTEL' && !form.hostelGenderPolicy) errors.push('hostel gender policy');
-      if (['HOTEL', 'GUEST_HOUSE'].includes(form.type) && (!Number.isInteger(Number(form.hotelRoomCount)) || Number(form.hotelRoomCount) < 1 || Number(form.hotelRoomCount) > 100)) errors.push('hotel / guest-house room count');
-      if (['HOTEL', 'GUEST_HOUSE'].includes(form.type) && (!Number.isInteger(Number(form.hotelGuestsPerRoom)) || Number(form.hotelGuestsPerRoom) < 1 || Number(form.hotelGuestsPerRoom) > 20)) errors.push('guests per room');
+      if (['HOTEL', 'GUEST_HOUSE', 'RESORT'].includes(form.type)) {
+        if (!form.hotelRoomTypes.length) errors.push('at least one hotel room type');
+        if (form.hotelRoomTypes.some((roomType) => !Number.isInteger(Number(roomType.price)) || Number(roomType.price) <= 0)) errors.push('a nightly price greater than zero for every room type');
+        if (form.hotelRoomTypes.some((roomType) => !Number.isInteger(Number(roomType.numberOfRooms)) || Number(roomType.numberOfRooms) < 1 || Number(roomType.numberOfRooms) > 500)) errors.push('a valid room count for every room type');
+        if (form.hotelRoomTypes.some((roomType) => !Number.isInteger(Number(roomType.capacity)) || Number(roomType.capacity) < 1 || Number(roomType.capacity) > 20)) errors.push('a valid maximum guest count for every room type');
+        if (form.hotelRoomTypes.some((roomType) => !roomType.bedType || !roomType.category || !roomType.mealPlan)) errors.push('bed type, category, and meal plan for every room type');
+      }
     }
     if (targetStep === 1) {
       if (!form.country.trim()) errors.push('country');
@@ -454,8 +507,28 @@ export default function LandlordPostProperty() {
   };
 
   const update = <K extends keyof PropertyForm>(key: K, value: PropertyForm[K]) => {
-    setForm((current) => ({ ...current, [key]: value }));
+    setForm((current) => ({ ...current, [key]: value, ...(key === 'type' && ['HOTEL', 'GUEST_HOUSE', 'RESORT'].includes(String(value)) ? { rentalMode: 'NIGHTLY' } : {}) }));
   };
+
+  const updateHotelRoomType = (index: number, patch: Partial<HotelRoomTypeForm>) => {
+    setForm((current) => {
+      const hotelRoomTypes = current.hotelRoomTypes.map((roomType, roomIndex) => roomIndex === index ? { ...roomType, ...patch } : roomType);
+      const prices = hotelRoomTypes.map((roomType) => Number(roomType.price)).filter((price) => Number.isInteger(price) && price > 0);
+      return { ...current, hotelRoomTypes, ...(prices.length ? { price: String(Math.min(...prices)) } : {}) };
+    });
+  };
+
+  const addHotelRoomType = () => setForm((current) => ({
+    ...current,
+    hotelRoomTypes: [...current.hotelRoomTypes, { name: '', bedType: 'DOUBLE', category: 'STANDARD', attachedBathroom: true, floors: '', capacity: '2', amenities: [], mealPlan: 'ROOM_ONLY', price: '', numberOfRooms: '1' }],
+  }));
+
+  const removeHotelRoomType = (index: number) => setForm((current) => {
+    if (current.hotelRoomTypes.length <= 1) return current;
+    const hotelRoomTypes = current.hotelRoomTypes.filter((_, roomIndex) => roomIndex !== index);
+    const prices = hotelRoomTypes.map((roomType) => Number(roomType.price)).filter((price) => Number.isInteger(price) && price > 0);
+    return { ...current, hotelRoomTypes, price: prices.length ? String(Math.min(...prices)) : '' };
+  });
 
   const saveDraft = () => {
     if (propertyId) {
@@ -557,13 +630,15 @@ export default function LandlordPostProperty() {
         title: form.title.trim(),
         description: form.description.trim(),
         type: form.type,
-        rentalMode: form.rentalMode,
-        price: Number(form.price),
+        rentalMode: ['HOTEL', 'GUEST_HOUSE', 'RESORT'].includes(form.type) ? 'NIGHTLY' : form.rentalMode,
+        price: ['HOTEL', 'GUEST_HOUSE', 'RESORT'].includes(form.type)
+          ? Math.min(...form.hotelRoomTypes.map((roomType) => Number(roomType.price)))
+          : Number(form.price),
         ...(form.securityDeposit !== '' && { securityDeposit: Number(form.securityDeposit) }),
         ...(form.estimatedUtilities !== '' && { estimatedUtilities: Number(form.estimatedUtilities) }),
         utilitiesIncluded: form.utilitiesIncluded,
-        bedrooms: Number(form.bedrooms),
-        bathrooms: Number(form.bathrooms),
+        bedrooms: ['HOTEL', 'GUEST_HOUSE', 'RESORT'].includes(form.type) ? 0 : Number(form.bedrooms),
+        bathrooms: ['HOTEL', 'GUEST_HOUSE', 'RESORT'].includes(form.type) ? 0 : Number(form.bathrooms),
         ...(form.areaSize !== '' && {
           areaSizeSqft: Math.round(convertAreaToSquareFeet(Number(form.areaSize), form.areaSizeUnit)),
           areaSizeUnit: form.areaSizeUnit,
@@ -584,9 +659,32 @@ export default function LandlordPostProperty() {
             hostelInitiallyOccupiedBeds: Number(form.hostelInitiallyOccupiedBeds),
           }),
         }),
-        ...(['HOTEL', 'GUEST_HOUSE'].includes(form.type) && (!propertyId || !hotelInventoryExists) && {
-          hotelRoomCount: Number(form.hotelRoomCount),
-          hotelGuestsPerRoom: Number(form.hotelGuestsPerRoom),
+        ...(['HOTEL', 'GUEST_HOUSE', 'RESORT'].includes(form.type) && {
+          hotelStarRating: form.hotelStarRating ? Number(form.hotelStarRating) : undefined,
+          hotelTotalFloors: form.hotelTotalFloors ? Number(form.hotelTotalFloors) : undefined,
+          hotelCheckInTime: form.hotelCheckInTime,
+          hotelCheckOutTime: form.hotelCheckOutTime,
+          hotelFacilities: form.hotelFacilities,
+          ...(!propertyId && {
+            hotelRoomTypes: form.hotelRoomTypes.map((roomType, index) => {
+              const baseName = roomType.name.trim() || `${roomType.category.replaceAll('_', ' ')} ${roomType.bedType.replaceAll('_', ' ')}`;
+              const duplicateSuffix = form.hotelRoomTypes.slice(0, index).filter((previous) =>
+                (previous.name.trim() || `${previous.category.replaceAll('_', ' ')} ${previous.bedType.replaceAll('_', ' ')}`) === baseName,
+              ).length;
+              return {
+                name: duplicateSuffix ? `${baseName} ${duplicateSuffix + 1}` : baseName,
+                bedType: roomType.bedType,
+                category: roomType.category,
+                attachedBathroom: roomType.attachedBathroom,
+                floors: roomType.floors.split(',').map((floor) => floor.trim()).filter(Boolean),
+                capacity: Number(roomType.capacity),
+                amenities: roomType.amenities,
+                mealPlan: roomType.mealPlan,
+                price: Number(roomType.price),
+                numberOfRooms: Number(roomType.numberOfRooms),
+              };
+            }),
+          }),
         }),
         furnishedStatus: form.furnishedStatus,
         country: form.country.trim(),
@@ -610,6 +708,36 @@ export default function LandlordPostProperty() {
       savedProperty = propertyId
         ? await propertiesAPI.update(propertyId, payload) as EditableProperty
         : await propertiesAPI.create(payload) as EditableProperty;
+
+      if (propertyId && ['HOTEL', 'GUEST_HOUSE', 'RESORT'].includes(form.type)) {
+        const roomTypeName = (roomType: HotelRoomTypeForm, index: number) => {
+          const baseName = roomType.name.trim() || `${roomType.category.replaceAll('_', ' ')} ${roomType.bedType.replaceAll('_', ' ')}`;
+          const duplicates = form.hotelRoomTypes.slice(0, index).filter((previous) =>
+            (previous.name.trim() || `${previous.category.replaceAll('_', ' ')} ${previous.bedType.replaceAll('_', ' ')}`) === baseName,
+          ).length;
+          return duplicates ? `${baseName} ${duplicates + 1}` : baseName;
+        };
+        for (const [index, roomType] of form.hotelRoomTypes.entries()) {
+          const body = {
+            name: roomTypeName(roomType, index),
+            bedType: roomType.bedType,
+            category: roomType.category,
+            attachedBathroom: roomType.attachedBathroom,
+            floors: roomType.floors.split(',').map((floor) => floor.trim()).filter(Boolean),
+            capacity: Number(roomType.capacity),
+            amenities: roomType.amenities,
+            mealPlan: roomType.mealPlan,
+            price: Number(roomType.price),
+            numberOfRooms: Number(roomType.numberOfRooms),
+          };
+          if (roomType.id) await propertiesAPI.updateRoomType(roomType.id, body);
+          else await propertiesAPI.createRoomType(savedProperty.id, body);
+        }
+        const currentIds = new Set(form.hotelRoomTypes.flatMap((roomType) => roomType.id ? [roomType.id] : []));
+        for (const previous of initialHotelRoomTypes) {
+          if (previous.id && !currentIds.has(previous.id)) await propertiesAPI.deleteRoomType(previous.id);
+        }
+      }
 
       const linkedListingId = savedProperty.listings?.[0]?.id;
       if (linkedListingId) {
@@ -727,12 +855,8 @@ export default function LandlordPostProperty() {
             {form.type === 'HOSTEL' ? <>
               <label className="block text-sm font-medium">Number of rooms<input className={inputClass} type="number" min="1" max="100" step="1" value={form.hostelRoomCount} disabled={Boolean(propertyId)} onChange={(event) => update('hostelRoomCount', event.target.value)} /></label>
               <label className="block text-sm font-medium">Beds in each room<input className={inputClass} type="number" min="1" max="50" step="1" value={form.hostelBedsPerRoom} disabled={Boolean(propertyId)} onChange={(event) => update('hostelBedsPerRoom', event.target.value)} /></label>
-            </> : <label className="block text-sm font-medium">Bedrooms<input className={inputClass} type="number" min="0" step="1" value={form.bedrooms} onChange={(event) => update('bedrooms', event.target.value)} /></label>}
-            {['HOTEL', 'GUEST_HOUSE'].includes(form.type) && <>
-              <label className="block text-sm font-medium">Number of rooms<input className={inputClass} type="number" min="1" max="100" step="1" value={form.hotelRoomCount} disabled={Boolean(propertyId && hotelInventoryExists)} onChange={(event) => update('hotelRoomCount', event.target.value)} /></label>
-              <label className="block text-sm font-medium">Guests per room<input className={inputClass} type="number" min="1" max="20" step="1" value={form.hotelGuestsPerRoom} disabled={Boolean(propertyId && hotelInventoryExists)} onChange={(event) => update('hotelGuestsPerRoom', event.target.value)} /></label>
-            </>}
-            {form.type !== 'HOSTEL' && <label className="block text-sm font-medium">Bathrooms<input className={inputClass} type="number" min="0" step="1" value={form.bathrooms} onChange={(event) => update('bathrooms', event.target.value)} /></label>}
+            </> : !['HOTEL', 'GUEST_HOUSE', 'RESORT'].includes(form.type) && <label className="block text-sm font-medium">Bedrooms<input className={inputClass} type="number" min="0" step="1" value={form.bedrooms} onChange={(event) => update('bedrooms', event.target.value)} /></label>}
+            {form.type !== 'HOSTEL' && !['HOTEL', 'GUEST_HOUSE', 'RESORT'].includes(form.type) && <label className="block text-sm font-medium">Bathrooms<input className={inputClass} type="number" min="0" step="1" value={form.bathrooms} onChange={(event) => update('bathrooms', event.target.value)} /></label>}
             {form.type !== 'HOSTEL' && <label className="block text-sm font-medium">Furnishing
               <select className={inputClass} value={form.furnishedStatus} onChange={(event) => update('furnishedStatus', event.target.value)}>
                 {['FURNISHED', 'SEMI_FURNISHED', 'UNFURNISHED'].map((value) => <option key={value} value={value}>{statusLabel(value)}</option>)}
@@ -747,6 +871,41 @@ export default function LandlordPostProperty() {
             {form.type === 'HOSTEL' && <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={form.hostelSecurityIncluded} onChange={(event) => update('hostelSecurityIncluded', event.target.checked)} />Security included</label>}
             {form.type === 'HOSTEL' && !propertyId && <label className="block text-sm font-medium">Beds already occupied<input className={inputClass} type="number" min="0" max={Number(form.hostelRoomCount || 0) * Number(form.hostelBedsPerRoom || 0)} step="1" value={form.hostelInitiallyOccupiedBeds} onChange={(event) => update('hostelInitiallyOccupiedBeds', event.target.value)} /></label>}
           </div>
+          {['HOTEL', 'GUEST_HOUSE', 'RESORT'].includes(form.type) && <section className="space-y-5 rounded-xl border border-border bg-surface2/40 p-4">
+            <div>
+              <h3 className="font-semibold">Hotel information</h3>
+              <p className="mt-1 text-xs text-text-muted">Set property-wide details, then define each room type and its own nightly rate.</p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <label className="block text-sm font-medium">Star rating (optional)<select className={inputClass} value={form.hotelStarRating} onChange={(event) => update('hotelStarRating', event.target.value)}><option value="">Not specified</option>{[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n} star{n > 1 ? 's' : ''}</option>)}</select></label>
+              <label className="block text-sm font-medium">Total floors<input className={inputClass} type="number" min="1" max="100" value={form.hotelTotalFloors} onChange={(event) => update('hotelTotalFloors', event.target.value)} placeholder="e.g. 4" /></label>
+              <label className="block text-sm font-medium">Check-in time<input className={inputClass} type="time" value={form.hotelCheckInTime} onChange={(event) => update('hotelCheckInTime', event.target.value)} /></label>
+              <label className="block text-sm font-medium">Check-out time<input className={inputClass} type="time" value={form.hotelCheckOutTime} onChange={(event) => update('hotelCheckOutTime', event.target.value)} /></label>
+            </div>
+            <div>
+              <p className="mb-2 text-sm font-medium">Hotel facilities</p>
+              <div className="flex flex-wrap gap-2">{['WiFi', 'Parking', 'Lift', 'Generator', 'Restaurant', '24/7 Reception', 'CCTV', 'Laundry', 'Room Service'].map((facility) => <label key={facility} className={`cursor-pointer rounded-full border px-3 py-1.5 text-xs ${form.hotelFacilities.includes(facility) ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-surface'}`}><input className="sr-only" type="checkbox" checked={form.hotelFacilities.includes(facility)} onChange={(event) => update('hotelFacilities', event.target.checked ? [...form.hotelFacilities, facility] : form.hotelFacilities.filter((item) => item !== facility))} />{facility}</label>)}</div>
+            </div>
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">Room types and nightly prices</h3><p className="text-xs text-text-muted">Add a separate row for every room offer; guests book a specific available room.</p></div><button type="button" onClick={addHotelRoomType} className="rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-contrast">+ Add room type</button></div>
+              {form.hotelRoomTypes.map((roomType, index) => <fieldset key={roomType.id ?? `room-type-${index}`} className="space-y-3 rounded-xl border border-border bg-surface p-4">
+                <legend className="px-2 text-sm font-semibold">Room type {index + 1}</legend>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <label className="block text-sm font-medium">Bed type<select className={inputClass} value={roomType.bedType} onChange={(event) => updateHotelRoomType(index, { bedType: event.target.value })}>{[['SINGLE','Single bed'],['DOUBLE','Double bed'],['TWIN','Twin (2 single beds)'],['TRIPLE','Triple (3 guests)'],['FAMILY','Family (4+)'],['DORMITORY_BED','Dormitory bed']].map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+                  <label className="block text-sm font-medium">Category<select className={inputClass} value={roomType.category} onChange={(event) => updateHotelRoomType(index, { category: event.target.value })}>{['ECONOMY','STANDARD','DELUXE','EXECUTIVE','SUITE'].map((value) => <option key={value} value={value}>{value.replaceAll('_',' ')}</option>)}</select></label>
+                  <label className="block text-sm font-medium">Max guests<input className={inputClass} type="number" min="1" max="20" value={roomType.capacity} onChange={(event) => updateHotelRoomType(index, { capacity: event.target.value })} /></label>
+                  <label className="block text-sm font-medium">Rooms of this type<input className={inputClass} type="number" min="1" max="500" value={roomType.numberOfRooms} onChange={(event) => updateHotelRoomType(index, { numberOfRooms: event.target.value })} /></label>
+                  <label className="block text-sm font-medium">Price per night (PKR)<input className={inputClass} type="number" min="1" step="1" value={roomType.price} onChange={(event) => updateHotelRoomType(index, { price: event.target.value })} placeholder="e.g. 6000" required /></label>
+                  <label className="block text-sm font-medium">Floor(s)<input className={inputClass} value={roomType.floors} onChange={(event) => updateHotelRoomType(index, { floors: event.target.value })} placeholder="Ground, 1st, 2nd" /></label>
+                  <label className="block text-sm font-medium">Meal plan<select className={inputClass} value={roomType.mealPlan} onChange={(event) => updateHotelRoomType(index, { mealPlan: event.target.value })}><option value="ROOM_ONLY">Room only</option><option value="BREAKFAST_INCLUDED">Breakfast included</option><option value="FULL_BOARD">Full board</option></select></label>
+                  <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium"><input type="checkbox" checked={roomType.attachedBathroom} onChange={(event) => updateHotelRoomType(index, { attachedBathroom: event.target.checked })} />Attached bathroom</label>
+                </div>
+                <div><p className="mb-2 text-sm font-medium">Room facilities</p><div className="flex flex-wrap gap-x-4 gap-y-2">{['AC','Heater','TV','Balcony','Hot Water','Mini Fridge'].map((facility) => <label key={facility} className="flex items-center gap-1.5 text-xs"><input type="checkbox" checked={roomType.amenities.includes(facility)} onChange={(event) => updateHotelRoomType(index, { amenities: event.target.checked ? [...roomType.amenities, facility] : roomType.amenities.filter((item) => item !== facility) })} />{facility}</label>)}</div></div>
+                <button type="button" onClick={() => removeHotelRoomType(index)} disabled={form.hotelRoomTypes.length <= 1} className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 disabled:opacity-40">Delete room type</button>
+              </fieldset>)}
+              {form.hotelRoomTypes.length > 0 && <p className="text-sm font-semibold">Starting from PKR {form.hotelRoomTypes.map((roomType) => Number(roomType.price)).filter((price) => price > 0).length ? Math.min(...form.hotelRoomTypes.map((roomType) => Number(roomType.price)).filter((price) => price > 0)).toLocaleString() : '—'} per night · {form.hotelRoomTypes.reduce((sum, roomType) => sum + (Number(roomType.numberOfRooms) || 0), 0)} rooms total</p>}
+            </div>
+          </section>}
           {form.type === 'HOSTEL' && <p className="rounded-lg bg-surface-2 p-3 text-sm text-text-muted">Total capacity: <strong className="text-text">{Number(form.hostelRoomCount || 0) * Number(form.hostelBedsPerRoom || 0)} beds</strong> · Occupied at posting: <strong className="text-text">{propertyId ? 'Manage in My Properties' : Number(form.hostelInitiallyOccupiedBeds || 0)}</strong> · Free: <strong className="text-text">{propertyId ? 'see inventory' : Math.max(0, Number(form.hostelRoomCount || 0) * Number(form.hostelBedsPerRoom || 0) - Number(form.hostelInitiallyOccupiedBeds || 0))}</strong>. For a new hostel, the first N beds are marked occupied; adjust any individual bed from My Properties. Bookings keep these counts current.{propertyId ? ' Room and bed totals are locked when editing; manage each bed from My Properties.' : ''}</p>}
           <label className="block text-sm font-medium">Description<textarea className={inputClass} maxLength={5000} rows={5} value={form.description} onChange={(event) => update('description', event.target.value)} /></label>
         </Card>
@@ -916,14 +1075,14 @@ export default function LandlordPostProperty() {
               <p className="text-xs font-bold uppercase tracking-wide text-emerald-700">{PROPERTY_TYPES.find(([value]) => value === form.type)?.[1] ?? 'Property'}</p>
               <h2 className="text-2xl font-bold">{form.title || 'Untitled property'}</h2>
               <p className="text-sm text-gray-600 ">{[form.area, form.city, form.province, form.country].filter(Boolean).join(', ')}</p>
-              <p className="text-xl font-extrabold text-emerald-700">{Number(form.price) > 0 ? <>PKR {Number(form.price).toLocaleString()} <span className="text-sm font-medium">{['HOTEL', 'GUEST_HOUSE'].includes(form.type) ? `per room / ${statusLabel(form.rentalMode).toLowerCase()}` : form.type === 'HOSTEL' ? `per bed / ${statusLabel(form.rentalMode).toLowerCase()}` : statusLabel(form.rentalMode)}</span></> : <span className="text-sm font-semibold text-rose-700">Add a price above zero to continue</span>}</p>
-              {form.type === 'HOSTEL' ? <p className="text-sm">{form.hostelRoomCount} rooms · {Number(form.hostelRoomCount || 0) * Number(form.hostelBedsPerRoom || 0)} beds · {propertyId ? 'Occupancy managed per bed' : `${form.hostelInitiallyOccupiedBeds} occupied · ${Math.max(0, Number(form.hostelRoomCount || 0) * Number(form.hostelBedsPerRoom || 0) - Number(form.hostelInitiallyOccupiedBeds || 0))} free`}</p> : ['HOTEL', 'GUEST_HOUSE'].includes(form.type) ? <p className="text-sm">{form.hotelRoomCount} rooms · up to {form.hotelGuestsPerRoom} guests per room · Room inventory is available for date-based booking.</p> : <p className="text-sm">{form.bedrooms} bedrooms · {form.bathrooms} bathrooms{form.areaSize && ` · ${form.areaSize} ${getAreaUnit(form.areaSizeUnit).shortLabel}`}</p>}
+              <p className="text-xl font-extrabold text-emerald-700">{Number(form.price) > 0 ? <>PKR {Number(form.price).toLocaleString()} <span className="text-sm font-medium">{['HOTEL', 'GUEST_HOUSE', 'RESORT'].includes(form.type) ? 'starting nightly room rate' : form.type === 'HOSTEL' ? `per bed / ${statusLabel(form.rentalMode).toLowerCase()}` : statusLabel(form.rentalMode)}</span></> : <span className="text-sm font-semibold text-rose-700">Add a price above zero to continue</span>}</p>
+              {form.type === 'HOSTEL' ? <p className="text-sm">{form.hostelRoomCount} rooms · {Number(form.hostelRoomCount || 0) * Number(form.hostelBedsPerRoom || 0)} beds · {propertyId ? 'Occupancy managed per bed' : `${form.hostelInitiallyOccupiedBeds} occupied · ${Math.max(0, Number(form.hostelRoomCount || 0) * Number(form.hostelBedsPerRoom || 0) - Number(form.hostelInitiallyOccupiedBeds || 0))} free`}</p> : ['HOTEL', 'GUEST_HOUSE', 'RESORT'].includes(form.type) ? <><p className="text-sm">{form.hotelRoomTypes.reduce((sum, roomType) => sum + (Number(roomType.numberOfRooms) || 0), 0)} rooms across {form.hotelRoomTypes.length} room type(s) · nightly room inventory is individually bookable.</p><p className="text-sm font-semibold">Starting from PKR {form.hotelRoomTypes.map((roomType) => Number(roomType.price)).filter((amount) => amount > 0).length ? Math.min(...form.hotelRoomTypes.map((roomType) => Number(roomType.price)).filter((amount) => amount > 0)).toLocaleString() : '—'} per night</p>{form.hotelRoomTypes.map((roomType, index) => <p key={roomType.id ?? index} className="text-sm">{roomType.category.replaceAll('_', ' ')} · {roomType.bedType.replaceAll('_', ' ')} · {Number(roomType.numberOfRooms) || 0} rooms · PKR {Number(roomType.price) > 0 ? Number(roomType.price).toLocaleString() : '—'} / night</p>)}</> : <p className="text-sm">{form.bedrooms} bedrooms · {form.bathrooms} bathrooms{form.areaSize && ` · ${form.areaSize} ${getAreaUnit(form.areaSizeUnit).shortLabel}`}</p>}
               <p className="whitespace-pre-wrap text-sm text-gray-700 ">{form.description || 'No description provided.'}</p>
               {form.amenities.trim() && <p className="text-sm"><strong>Amenities:</strong> {form.amenities}</p>}
               {form.nearbyLandmarks.some((landmark) => landmark.name.trim()) && <div className="text-sm"><strong>Nearby places:</strong><ul className="mt-1 list-disc pl-5">{form.nearbyLandmarks.filter((landmark) => landmark.name.trim()).map((landmark, index) => <li key={`${landmark.category}-${landmark.name}-${index}`}>{LANDMARK_CATEGORIES.find(([value]) => value === landmark.category)?.[1] ?? 'Other'}: {landmark.name}{landmark.distanceKm && ` · ${landmark.distanceKm} km`}</li>)}</ul></div>}
               {form.rules.trim() && <p className="whitespace-pre-wrap text-sm"><strong>Rules:</strong> {form.rules}</p>}
               {form.address && <p className="text-sm"><strong>Address:</strong> {form.address}</p>}
-              <p className="text-xs text-gray-500">{form.type === 'HOSTEL' ? 'Bed availability updates when a tenant requests, books, or cancels a selected bed.' : ['HOTEL', 'GUEST_HOUSE'].includes(form.type) ? 'Room inventory is created from the room count above; each room is checked for the requested dates.' : 'This listing is requested or booked as one complete property.'}</p>
+              <p className="text-xs text-gray-500">{form.type === 'HOSTEL' ? 'Bed availability updates when a tenant requests, books, or cancels a selected bed.' : ['HOTEL', 'GUEST_HOUSE', 'RESORT'].includes(form.type) ? 'Each room is created under its room type and checked for the selected booking dates.' : 'This listing is requested or booked as one complete property.'}</p>
             </div>
           </div>
         </Card>

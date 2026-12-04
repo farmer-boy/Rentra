@@ -40,9 +40,20 @@ type Listing = {
 type RoomType = {
   id: string;
   name: string;
+  bedType: string;
+  category: string;
+  attachedBathroom: boolean;
+  floors: string[];
   capacity: number;
   price: number;
+  mealPlan: string;
+  amenities: string[];
+  numberOfRooms: number;
   rooms: Array<{ id: string; roomNumber: string; capacity: number; basePrice: number; isAvailable: boolean }>;
+};
+
+type HotelListingDetails = {
+  hotel?: { starRating?: number | null; totalFloors?: number | null; checkInTime?: string | null; checkOutTime?: string | null; facilities?: string[] } | null;
 };
 
 export default function ListingDetails() {
@@ -80,7 +91,12 @@ export default function ListingDetails() {
   const roomTypesQuery = useQuery({
     queryKey: ['properties', 'room-types', listing?.propertyId],
     queryFn: () => propertiesAPI.getRoomTypes<RoomType>(listing?.propertyId ?? ''),
-    enabled: Boolean(listing?.propertyId && ['HOTEL', 'GUEST_HOUSE'].includes(listing.type)),
+    enabled: Boolean(listing?.propertyId && ['HOTEL', 'GUEST_HOUSE', 'RESORT'].includes(listing.type)),
+  });
+  const hotelDetailsQuery = useQuery({
+    queryKey: ['properties', 'hotel-details', listing?.propertyId],
+    queryFn: () => propertiesAPI.details<HotelListingDetails>(listing?.propertyId ?? ''),
+    enabled: Boolean(listing?.propertyId && ['HOTEL', 'GUEST_HOUSE', 'RESORT'].includes(listing.type)),
   });
   const toggleFavorite = useToggleFavorite();
   const saved = favoriteQuery.data?.saved ?? false;
@@ -231,12 +247,12 @@ export default function ListingDetails() {
   const roles = user?.roles ?? (user?.role ? [user.role] : []);
   const canRent = roles.includes('TENANT');
   const isShortTerm = ['DAILY', 'NIGHTLY', 'WEEKLY'].includes(listing.rentalDuration);
-  const usesHotelInventory = ['HOTEL', 'GUEST_HOUSE'].includes(listing.type);
+  const usesHotelInventory = ['HOTEL', 'GUEST_HOUSE', 'RESORT'].includes(listing.type);
   const usesHostelInventory = listing.type === 'HOSTEL';
   const hotelRoomOptions = roomTypesQuery.data?.flatMap((roomType) =>
     roomType.rooms.filter((room) => room.isAvailable).map((room) => ({
       ...room,
-      typeName: roomType.name,
+      typeName: `${roomType.category.replaceAll('_', ' ')} ${roomType.bedType.replaceAll('_', ' ')}`,
     })),
   ) ?? [];
   const hostelBedOptions = listing.hostelRooms?.flatMap((room) =>
@@ -306,12 +322,32 @@ export default function ListingDetails() {
               <div className="rounded-xl border border-border bg-surface2/50 p-3"><BedDouble className="mx-auto mb-1 text-primary" size={19} /><strong>{listing.hostelRooms?.length ?? 0}</strong><p className="text-xs text-text-muted">Rooms</p></div>
               <div className="rounded-xl border border-border bg-surface2/50 p-3"><BedDouble className="mx-auto mb-1 text-primary" size={19} /><strong>{listing.hostelDetails?.availableBeds ?? 0}</strong><p className="text-xs text-text-muted">Beds available</p></div>
               <div className="rounded-xl border border-border bg-surface2/50 p-3"><BedDouble className="mx-auto mb-1 text-primary" size={19} /><strong>{listing.hostelDetails?.bedCapacity ?? 0}</strong><p className="text-xs text-text-muted">Total beds</p></div>
+            </> : usesHotelInventory ? <>
+              <div className="col-span-3 rounded-xl border border-border bg-surface2/50 p-3"><strong>{roomTypesQuery.data?.reduce((sum, roomType) => sum + roomType.numberOfRooms, 0) ?? '—'}</strong><p className="text-xs text-text-muted">Rooms in inventory</p></div>
             </> : <>
               <div className="rounded-xl border border-border bg-surface2/50 p-3"><BedDouble className="mx-auto mb-1 text-primary" size={19} /><strong>{listing.bedrooms}</strong><p className="text-xs text-text-muted">Bedrooms</p></div>
               <div className="rounded-xl border border-border bg-surface2/50 p-3"><Bath className="mx-auto mb-1 text-primary" size={19} /><strong>{listing.bathrooms}</strong><p className="text-xs text-text-muted">Bathrooms</p></div>
               <div className="rounded-xl border border-border bg-surface2/50 p-3"><Ruler className="mx-auto mb-1 text-primary" size={19} /><strong>{listing.sqft.toLocaleString()}</strong><p className="text-xs text-text-muted">sqft</p></div>
             </>}
           </div>
+          {usesHotelInventory && <section className="mt-4 rounded-xl border border-border bg-surface2/40 p-4">
+            <h2 className="font-bold">Hotel and room details</h2>
+            {hotelDetailsQuery.data?.hotel && <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-text-muted">
+              {hotelDetailsQuery.data.hotel.starRating != null && <span><strong>{hotelDetailsQuery.data.hotel.starRating} star</strong> rating</span>}
+              {hotelDetailsQuery.data.hotel.totalFloors != null && <span><strong>{hotelDetailsQuery.data.hotel.totalFloors}</strong> floors</span>}
+              {hotelDetailsQuery.data.hotel.checkInTime && <span>Check-in <strong>{hotelDetailsQuery.data.hotel.checkInTime}</strong></span>}
+              {hotelDetailsQuery.data.hotel.checkOutTime && <span>Check-out <strong>{hotelDetailsQuery.data.hotel.checkOutTime}</strong></span>}
+            </div>}
+            {!!hotelDetailsQuery.data?.hotel?.facilities?.length && <div className="mt-3 flex flex-wrap gap-2">{hotelDetailsQuery.data.hotel.facilities.map((facility) => <span key={facility} className="rounded-full border border-border bg-surface px-2.5 py-1 text-xs">{facility}</span>)}</div>}
+            <h3 className="mt-4 text-sm font-semibold">Room types and nightly rates</h3>
+            {roomTypesQuery.isPending ? <p className="mt-2 text-sm text-text-muted">Loading room types…</p>
+              : roomTypesQuery.isError ? <p role="alert" className="mt-2 text-sm text-red-600">Room types could not be loaded.</p>
+                : roomTypesQuery.data?.length ? <div className="mt-2 grid gap-2 sm:grid-cols-2">{roomTypesQuery.data.map((roomType) => <article key={roomType.id} className="rounded-lg border border-border bg-surface p-3 text-sm">
+                  <div className="flex items-start justify-between gap-3"><div><h4 className="font-semibold">{roomType.category.replaceAll('_', ' ')} · {roomType.bedType.replaceAll('_', ' ')}</h4><p className="mt-1 text-xs text-text-muted">Up to {roomType.capacity} guests · {roomType.numberOfRooms} rooms</p></div><strong className="shrink-0 text-primary">PKR {roomType.price.toLocaleString()} / night</strong></div>
+                  <p className="mt-2 text-xs text-text-muted">{roomType.attachedBathroom ? 'Attached bathroom' : 'Shared bathroom'} · {roomType.mealPlan.replaceAll('_', ' ').toLowerCase()}{roomType.floors.length ? ` · Floor: ${roomType.floors.join(', ')}` : ''}</p>
+                  {!!roomType.amenities.length && <p className="mt-1 text-xs text-text-muted">Facilities: {roomType.amenities.join(', ')}</p>}
+                </article>)}</div> : <p className="mt-2 text-sm text-text-muted">Room type details have not been added yet.</p>}
+          </section>}
           <div className="flex flex-wrap gap-2 border-t border-border pt-4">
             <span className="rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary"><Check size={13} className="mr-1 inline" />{listing.furnishedStatus.replaceAll('_', ' ')}</span>
             {amenities.map((amenity) => <span key={amenity} className="rounded-full border border-border bg-surface2 px-3 py-1.5 text-xs text-text-muted">{amenity}</span>)}

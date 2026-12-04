@@ -557,12 +557,25 @@ export class VerificationService {
         select: { status: true, evidenceUrls: true },
       });
       const storedEvidenceUrls = latestPropertySubmission?.evidenceUrls ?? [];
-      const storedDocuments = storedEvidenceUrls
+      let storedDocuments = storedEvidenceUrls
         .map((value) => this.decodePrivateDocument(value))
         .filter((value): value is StoredVerificationDocument => value !== null);
       const legacyEvidenceUrls = storedEvidenceUrls.filter(
         (value) => !this.decodePrivateDocument(value),
       );
+      let evidenceSource: 'PROPERTY' | 'LANDLORD' | null = storedDocuments.length || legacyEvidenceUrls.length ? 'PROPERTY' : null;
+      let evidenceStatus = latestPropertySubmission?.status ?? null;
+      if (!storedDocuments.length && !legacyEvidenceUrls.length) {
+        const matchingHostEvidence = await this.findMatchingLandlordEvidence(
+          property.ownerId,
+          [property.address, property.area, property.city],
+        );
+        if (matchingHostEvidence) {
+          storedDocuments = matchingHostEvidence.documents;
+          evidenceSource = 'LANDLORD';
+          evidenceStatus = matchingHostEvidence.status;
+        }
+      }
       const expiresAt = Math.floor(Date.now() / 1000) + PRIVATE_DOCUMENT_TTL_SECONDS;
       const documents = storedDocuments.map((document) => ({
         documentType: document.documentType,
@@ -574,7 +587,8 @@ export class VerificationService {
         id,
         kind: VerificationKind.PROPERTY,
         status: VerificationStatus.PENDING,
-        evidenceStatus: latestPropertySubmission?.status ?? null,
+        evidenceStatus,
+        evidenceSource,
         submittedAt: property.createdAt,
         user: property.owner,
         property,
@@ -646,12 +660,30 @@ export class VerificationService {
       throw new NotFoundException('Verification submission not found');
 
     const storedEvidenceUrls = submission.evidenceUrls ?? [];
-    const storedDocuments = storedEvidenceUrls
+    let storedDocuments = storedEvidenceUrls
       .map((value) => this.decodePrivateDocument(value))
       .filter((value): value is StoredVerificationDocument => value !== null);
     const legacyEvidenceUrls = storedEvidenceUrls.filter(
       (value) => !this.decodePrivateDocument(value),
     );
+    let evidenceSource: 'PROPERTY' | 'LANDLORD' | null = storedDocuments.length || legacyEvidenceUrls.length ? 'PROPERTY' : null;
+    let evidenceStatus: VerificationStatus | null = submission.status;
+    if (
+      submission.kind === VerificationKind.PROPERTY &&
+      !storedDocuments.length &&
+      !legacyEvidenceUrls.length &&
+      submission.property
+    ) {
+      const matchingHostEvidence = await this.findMatchingLandlordEvidence(
+        submission.userId,
+        [submission.property.address, submission.property.area, submission.property.city],
+      );
+      if (matchingHostEvidence) {
+        storedDocuments = matchingHostEvidence.documents;
+        evidenceSource = 'LANDLORD';
+        evidenceStatus = matchingHostEvidence.status;
+      }
+    }
     const expiresAt = Math.floor(Date.now() / 1000) + PRIVATE_DOCUMENT_TTL_SECONDS;
     const documents = storedDocuments.map((document) => ({
       documentType: document.documentType,
@@ -695,6 +727,8 @@ export class VerificationService {
 
     return {
       ...submission,
+      evidenceStatus,
+      evidenceSource,
       evidenceUrls: legacyEvidenceUrls,
       documents,
       duplicatePropertyAddressAccounts,
@@ -1320,6 +1354,52 @@ export class VerificationService {
     } catch {
       return null;
     }
+  }
+
+  private async findMatchingLandlordEvidence(
+    userId: string,
+    propertyAddressParts: Array<string | null | undefined>,
+  ): Promise<{ status: VerificationStatus; documents: StoredVerificationDocument[] } | null> {
+    const normalizeAddress = (value: string) =>
+      value.normalize('NFKC').toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+    const parts = propertyAddressParts.filter(
+      (value): value is string => Boolean(value?.trim()),
+    );
+    const propertyAddresses = new Set(
+      [
+        ...parts,
+        ...parts.flatMap((part, index) =>
+          parts.slice(index + 1).map((otherPart) => `${part} ${otherPart}`),
+        ),
+        parts.join(' '),
+      ]
+        .map(normalizeAddress)
+        .filter(Boolean),
+    );
+    if (!propertyAddresses.size) return null;
+
+    const hostSubmissions = await this.prisma.verificationSubmission.findMany({
+      where: {
+        userId,
+        kind: VerificationKind.HOST,
+      },
+      orderBy: { submittedAt: 'desc' },
+      select: { status: true, details: true, evidenceUrls: true },
+    });
+    for (const submission of hostSubmissions) {
+      const details = submission.details;
+      const hostAddress =
+        typeof details === 'object' && details !== null && !Array.isArray(details) &&
+        'propertyAddress' in details && typeof details.propertyAddress === 'string'
+          ? normalizeAddress(details.propertyAddress)
+          : '';
+      if (!hostAddress || !propertyAddresses.has(hostAddress)) continue;
+      const documents = submission.evidenceUrls
+        .map((value) => this.decodePrivateDocument(value))
+        .filter((value): value is StoredVerificationDocument => value !== null);
+      if (documents.length) return { status: submission.status, documents };
+    }
+    return null;
   }
 
   private hashPhoneCode(userId: string, code: string) {

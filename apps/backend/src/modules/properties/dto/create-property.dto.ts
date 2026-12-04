@@ -9,8 +9,11 @@ import {
   IsOptional,
   IsString,
   IsArray,
+  ArrayUnique,
   ArrayMaxSize,
+  ArrayMinSize,
   ValidateNested,
+  ValidateIf,
   IsNumber,
   Max,
   MaxLength,
@@ -23,6 +26,13 @@ import {
   PropertyType,
   RentalDuration,
 } from '@prisma/client';
+import { CreateRoomTypeDto } from './create-room-type.dto';
+
+const HOTEL_PROPERTY_TYPES = new Set<PropertyType>([
+  PropertyType.HOTEL,
+  PropertyType.GUEST_HOUSE,
+  PropertyType.RESORT,
+]);
 
 export enum NearbyLandmarkCategory {
   SCHOOL = 'SCHOOL',
@@ -186,6 +196,50 @@ export class CreatePropertyDto {
   @Min(1)
   @Max(20)
   hotelGuestsPerRoom?: number;
+
+  @ApiPropertyOptional({ minimum: 1, maximum: 5 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(5)
+  hotelStarRating?: number;
+
+  @ApiPropertyOptional({ minimum: 1, maximum: 100 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  hotelTotalFloors?: number;
+
+  @ApiPropertyOptional({ example: '14:00' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  hotelCheckInTime?: string;
+
+  @ApiPropertyOptional({ example: '11:00' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  hotelCheckOutTime?: string;
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(30)
+  @ArrayUnique()
+  @IsString({ each: true })
+  hotelFacilities?: string[];
+
+  @ApiPropertyOptional({ type: [CreateRoomTypeDto], description: 'Required for new hotel, guest-house, and resort listings. Each room type has its own nightly price and room count.' })
+  @ValidateIf((dto: CreatePropertyDto) => HOTEL_PROPERTY_TYPES.has(dto.type) && dto.hotelRoomTypes !== undefined)
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => CreateRoomTypeDto)
+  hotelRoomTypes?: CreateRoomTypeDto[];
 
   @ApiPropertyOptional({ minimum: 0 })
   @IsOptional()

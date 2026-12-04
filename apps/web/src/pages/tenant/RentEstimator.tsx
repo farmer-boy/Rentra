@@ -5,7 +5,7 @@ import Card from '../../components/ui/Card';
 import { ApiError } from '../../api/api-error';
 import { rentEstimateAPI, type RentEstimateResult } from '../../api/rentEstimate';
 
-const types = ['HOUSE', 'APARTMENT', 'FLAT', 'PORTION', 'ROOM', 'HOSTEL', 'HOTEL', 'GUEST_HOUSE', 'STUDIO', 'FARMHOUSE', 'PG', 'SHARED_ROOM'];
+const types = ['HOUSE', 'APARTMENT', 'FLAT', 'PORTION', 'ROOM', 'HOSTEL', 'HOTEL', 'GUEST_HOUSE', 'RESORT', 'STUDIO', 'FARMHOUSE', 'PG', 'SHARED_ROOM'];
 const durations = ['MONTHLY', 'LONG_TERM', 'WEEKLY', 'DAILY', 'NIGHTLY'];
 
 export default function RentEstimator() {

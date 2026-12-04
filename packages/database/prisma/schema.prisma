@@ -52,6 +52,7 @@ enum PropertyType {
   HOSTEL
   HOTEL
   GUEST_HOUSE
+  RESORT
   STUDIO
   FARMHOUSE
   PG
@@ -785,8 +786,10 @@ model Hotel {
   id           String   @id @default(cuid())
   propertyId   String   @unique
   starRating   Int?
+  totalFloors  Int?
   checkInTime  String?
   checkOutTime String?
+  facilities   String[] @default([])
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -799,8 +802,13 @@ model RoomType {
   id            String   @id @default(cuid())
   hotelId       String
   name          String
+  bedType       String   @default("DOUBLE")
+  category      String   @default("STANDARD")
+  attachedBathroom Boolean @default(false)
+  floors        String[] @default([])
   capacity      Int
   price         Int
+  mealPlan      String   @default("ROOM_ONLY")
   amenities     String[]
   numberOfRooms Int      @default(0)
   createdAt     DateTime @default(now())

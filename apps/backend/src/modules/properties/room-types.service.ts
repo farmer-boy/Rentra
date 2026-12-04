@@ -24,8 +24,13 @@ export class RoomTypesService {
           data: {
             hotelId: hotel.id,
             name: dto.name.trim(),
+            bedType: dto.bedType ?? 'DOUBLE',
+            category: dto.category ?? 'STANDARD',
+            attachedBathroom: dto.attachedBathroom ?? false,
+            floors: dto.floors ?? [],
             capacity: dto.capacity,
             price: dto.price,
+            mealPlan: dto.mealPlan ?? 'ROOM_ONLY',
             numberOfRooms: dto.numberOfRooms,
             amenities: dto.amenities ?? [],
           },
@@ -47,6 +52,7 @@ export class RoomTypesService {
             basePrice: dto.price,
           })),
         });
+        await this.syncStartingPrice(transaction, propertyId, hotel.id);
         return created;
       })
       .catch((error: unknown) => {
@@ -161,8 +167,13 @@ export class RoomTypesService {
           where: { id },
           data: {
             ...(dto.name !== undefined && { name: dto.name.trim() }),
+            ...(dto.bedType !== undefined && { bedType: dto.bedType }),
+            ...(dto.category !== undefined && { category: dto.category }),
+            ...(dto.attachedBathroom !== undefined && { attachedBathroom: dto.attachedBathroom }),
+            ...(dto.floors !== undefined && { floors: dto.floors }),
             ...(dto.capacity !== undefined && { capacity: dto.capacity }),
             ...(dto.price !== undefined && { price: dto.price }),
+            ...(dto.mealPlan !== undefined && { mealPlan: dto.mealPlan }),
             numberOfRooms: targetCount,
             ...(dto.amenities !== undefined && { amenities: dto.amenities }),
           },
@@ -176,6 +187,7 @@ export class RoomTypesService {
             },
           });
         }
+        await this.syncStartingPrice(transaction, ownedRoomType.hotel.propertyId, roomType.hotelId);
       })
       .catch((error: unknown) => {
         this.throwRoomTypeConflict(error);
@@ -187,6 +199,8 @@ export class RoomTypesService {
     const roomType = await this.getOwnedRoomType(id, userId);
     await this.prisma.$transaction(async (transaction) => {
       await this.lockPropertyInventory(transaction, roomType.hotel.propertyId);
+      const roomTypeCount = await transaction.roomType.count({ where: { hotelId: roomType.hotelId } });
+      if (roomTypeCount <= 1) throw new BadRequestException('A hotel must keep at least one room type');
       const activeBooking = await transaction.booking.findFirst({
         where: {
           hotelRoom: { roomTypeId: id },
@@ -200,6 +214,7 @@ export class RoomTypesService {
         );
       await transaction.hotelRoom.deleteMany({ where: { roomTypeId: id } });
       await transaction.roomType.delete({ where: { id } });
+      await this.syncStartingPrice(transaction, roomType.hotel.propertyId, roomType.hotelId);
     });
     return { id, deleted: true };
   }
@@ -223,7 +238,8 @@ export class RoomTypesService {
     if (!property) throw new NotFoundException('Property not found');
     if (
       property.propertyType !== PropertyType.HOTEL &&
-      property.propertyType !== PropertyType.GUEST_HOUSE
+      property.propertyType !== PropertyType.GUEST_HOUSE &&
+      property.propertyType !== PropertyType.RESORT
     ) {
       throw new BadRequestException(
         'Room types are only available for hotels and guest houses',
@@ -256,6 +272,24 @@ export class RoomTypesService {
       }
     }
     return roomNumbers;
+  }
+
+  private async syncStartingPrice(
+    transaction: Prisma.TransactionClient,
+    propertyId: string,
+    hotelId: string,
+  ) {
+    const lowest = await transaction.roomType.aggregate({
+      where: { hotelId },
+      _min: { price: true },
+    });
+    if (lowest._min.price == null) return;
+    const inventory = await transaction.roomType.aggregate({
+      where: { hotelId },
+      _sum: { numberOfRooms: true },
+    });
+    await transaction.property.update({ where: { id: propertyId }, data: { price: lowest._min.price } });
+    await transaction.listing.updateMany({ where: { propertyId }, data: { rent: lowest._min.price, roomCount: inventory._sum.numberOfRooms ?? 0 } });
   }
 
   private throwRoomTypeConflict(error: unknown): never {

@@ -42,6 +42,11 @@ import {
 } from './property-image-validation';
 
 const EARTH_RADIUS_KM = 6371.0088;
+const HOTEL_PROPERTY_TYPES = new Set<PropertyType>([
+  PropertyType.HOTEL,
+  PropertyType.GUEST_HOUSE,
+  PropertyType.RESORT,
+]);
 
 @Injectable()
 export class PropertiesService {
@@ -55,6 +60,25 @@ export class PropertiesService {
 
   async create(ownerId: string, dto: CreatePropertyDto) {
     this.validateCoordinates(dto.latitude, dto.longitude);
+    const usesHotelInventory = HOTEL_PROPERTY_TYPES.has(dto.type);
+    const hotelRoomTypes = usesHotelInventory
+      ? (dto.hotelRoomTypes?.length ? dto.hotelRoomTypes : [{
+          name: 'Standard', capacity: dto.hotelGuestsPerRoom ?? 2,
+          price: dto.price, numberOfRooms: dto.hotelRoomCount ?? 1,
+        }])
+      : [];
+    if (hotelRoomTypes.some((roomType) => roomType.price <= 0)) {
+      throw new BadRequestException('Every hotel room type must have a nightly price greater than zero');
+    }
+    const propertyPrice = usesHotelInventory
+      ? Math.min(...hotelRoomTypes.map((roomType) => roomType.price))
+      : dto.price;
+    const hotelRoomCount = usesHotelInventory
+      ? hotelRoomTypes.reduce((count, roomType) => count + roomType.numberOfRooms, 0)
+      : 0;
+    if (hotelRoomCount > 500) {
+      throw new BadRequestException('Hotel inventory cannot exceed 500 rooms per property');
+    }
     const hostelRoomCount = dto.hostelRoomCount ?? 1;
     const hostelBedsPerRoom = dto.hostelBedsPerRoom ?? 1;
     const hostelCapacity = hostelRoomCount * hostelBedsPerRoom;
@@ -82,8 +106,8 @@ export class PropertiesService {
       sizeMarla > 0 &&
       dto.city.trim().length > 0 &&
       dto.area.trim().length > 0 &&
-      (dto.rentalMode === RentalDuration.MONTHLY ||
-        dto.rentalMode === RentalDuration.LONG_TERM)
+      (!usesHotelInventory && (dto.rentalMode === RentalDuration.MONTHLY ||
+        dto.rentalMode === RentalDuration.LONG_TERM))
         ? await this.rentEstimateService.estimateForListing({
             city: dto.city,
             area: dto.area,
@@ -123,13 +147,13 @@ export class PropertiesService {
           title: dto.title.trim(),
           description: dto.description,
           propertyType: dto.type,
-          rentalMode: dto.rentalMode,
-          price: dto.price,
+          rentalMode: usesHotelInventory ? RentalDuration.NIGHTLY : dto.rentalMode,
+          price: propertyPrice,
           securityDeposit: dto.securityDeposit,
           estimatedUtilities: dto.estimatedUtilities,
           utilitiesIncluded: dto.utilitiesIncluded,
-          bedrooms: dto.type === PropertyType.HOSTEL ? 0 : dto.bedrooms,
-          bathrooms: dto.type === PropertyType.HOSTEL ? 0 : dto.bathrooms,
+          bedrooms: dto.type === PropertyType.HOSTEL || usesHotelInventory ? 0 : dto.bedrooms,
+          bathrooms: dto.type === PropertyType.HOSTEL || usesHotelInventory ? 0 : dto.bathrooms,
           areaSizeSqft: dto.areaSizeSqft,
           areaSizeMarla: dto.areaSizeMarla,
           areaSizeUnit: dto.areaSizeUnit,
@@ -159,23 +183,23 @@ export class PropertiesService {
               city: dto.city.trim(),
               address: dto.address.trim(),
               type: dto.type,
-              bedrooms: dto.type === PropertyType.HOSTEL ? 0 : dto.bedrooms,
-              bathrooms: dto.type === PropertyType.HOSTEL ? 0 : dto.bathrooms,
+              bedrooms: dto.type === PropertyType.HOSTEL || usesHotelInventory ? 0 : dto.bedrooms,
+              bathrooms: dto.type === PropertyType.HOSTEL || usesHotelInventory ? 0 : dto.bathrooms,
               unitCount: 1,
               roomCount: dto.type === PropertyType.HOSTEL
                 ? hostelRoomCount
-                : dto.type === PropertyType.HOTEL || dto.type === PropertyType.GUEST_HOUSE
-                  ? dto.hotelRoomCount ?? 1
+                : HOTEL_PROPERTY_TYPES.has(dto.type)
+                  ? hotelRoomCount
                   : dto.bedrooms,
               sqft: dto.areaSizeSqft ?? 0,
-              rent: dto.price,
+              rent: propertyPrice,
               estimatedRent: rentEstimate?.estimatedRent ?? null,
               priceBadge: rentEstimate?.priceBadge ?? null,
               deposit: dto.securityDeposit,
               estimatedUtilities: dto.estimatedUtilities,
               utilitiesIncluded: dto.utilitiesIncluded,
-              rentalDuration: dto.rentalMode,
-              listingMode: this.toListingMode(dto.rentalMode),
+              rentalDuration: usesHotelInventory ? RentalDuration.NIGHTLY : dto.rentalMode,
+              listingMode: this.toListingMode(usesHotelInventory ? RentalDuration.NIGHTLY : dto.rentalMode),
               latitude: dto.latitude,
               longitude: dto.longitude,
               nearbyLandmarks: (dto.nearbyLandmarks ?? []) as unknown as Prisma.InputJsonValue,
@@ -224,29 +248,44 @@ export class PropertiesService {
         },
         include: this.propertyInclude(),
       });
-      if (dto.type === PropertyType.HOTEL || dto.type === PropertyType.GUEST_HOUSE) {
+      if (HOTEL_PROPERTY_TYPES.has(dto.type)) {
         const hotel = await transaction.hotel.create({
-          data: { propertyId: createdProperty.id },
-        });
-        const roomType = await transaction.roomType.create({
           data: {
-            hotelId: hotel.id,
-            name: 'Standard',
-            capacity: dto.hotelGuestsPerRoom ?? 2,
-            price: dto.price,
-            numberOfRooms: dto.hotelRoomCount ?? 1,
+            propertyId: createdProperty.id,
+            starRating: dto.hotelStarRating,
+            totalFloors: dto.hotelTotalFloors,
+            checkInTime: dto.hotelCheckInTime,
+            checkOutTime: dto.hotelCheckOutTime,
+            facilities: dto.hotelFacilities ?? [],
           },
         });
-        await transaction.hotelRoom.createMany({
-          data: Array.from({ length: dto.hotelRoomCount ?? 1 }, (_, roomIndex) => ({
-            hotelId: hotel.id,
-            roomTypeId: roomType.id,
-            roomNumber: `Room ${roomIndex + 1}`,
-            capacity: dto.hotelGuestsPerRoom ?? 2,
-            basePrice: dto.price,
-            isAvailable: true,
-          })),
-        });
+        for (const roomInput of hotelRoomTypes) {
+          const roomType = await transaction.roomType.create({
+            data: {
+              hotelId: hotel.id,
+              name: roomInput.name.trim(),
+              bedType: roomInput.bedType ?? 'DOUBLE',
+              category: roomInput.category ?? 'STANDARD',
+              attachedBathroom: roomInput.attachedBathroom ?? false,
+              floors: roomInput.floors ?? [],
+              capacity: roomInput.capacity,
+              price: roomInput.price,
+              mealPlan: roomInput.mealPlan ?? 'ROOM_ONLY',
+              amenities: roomInput.amenities ?? [],
+              numberOfRooms: roomInput.numberOfRooms,
+            },
+          });
+          await transaction.hotelRoom.createMany({
+            data: Array.from({ length: roomInput.numberOfRooms }, (_, roomIndex) => ({
+              hotelId: hotel.id,
+              roomTypeId: roomType.id,
+              roomNumber: `${roomType.name} ${roomIndex + 1}`,
+              capacity: roomInput.capacity,
+              basePrice: roomInput.price,
+              isAvailable: true,
+            })),
+          });
+        }
       }
       return transaction.property.findUniqueOrThrow({
         where: { id: createdProperty.id },
@@ -857,6 +896,33 @@ export class PropertiesService {
     };
 
     await this.prisma.$transaction(async (transaction) => {
+      const hotelMetadataProvided = [
+        dto.hotelStarRating, dto.hotelTotalFloors, dto.hotelCheckInTime,
+        dto.hotelCheckOutTime, dto.hotelFacilities,
+      ].some((value) => value !== undefined);
+      if (hotelMetadataProvided && !HOTEL_PROPERTY_TYPES.has(dto.type ?? current.propertyType)) {
+        throw new BadRequestException('Hotel details can only be set for a hotel or guest house');
+      }
+      if (hotelMetadataProvided) {
+        await transaction.hotel.upsert({
+          where: { propertyId: id },
+          create: {
+            propertyId: id,
+            starRating: dto.hotelStarRating,
+            totalFloors: dto.hotelTotalFloors,
+            checkInTime: dto.hotelCheckInTime,
+            checkOutTime: dto.hotelCheckOutTime,
+            facilities: dto.hotelFacilities ?? [],
+          },
+          update: {
+            ...(dto.hotelStarRating !== undefined && { starRating: dto.hotelStarRating }),
+            ...(dto.hotelTotalFloors !== undefined && { totalFloors: dto.hotelTotalFloors }),
+            ...(dto.hotelCheckInTime !== undefined && { checkInTime: dto.hotelCheckInTime }),
+            ...(dto.hotelCheckOutTime !== undefined && { checkOutTime: dto.hotelCheckOutTime }),
+            ...(dto.hotelFacilities !== undefined && { facilities: dto.hotelFacilities }),
+          },
+        });
+      }
       await transaction.property.update({ where: { id }, data: propertyData });
       if (
         materialDetailsChanged &&
@@ -908,13 +974,11 @@ export class PropertiesService {
             ...(dto.bedrooms !== undefined && {
               bedrooms: (dto.type ?? current.propertyType) === PropertyType.HOSTEL ? 0 : dto.bedrooms,
               ...((dto.type ?? current.propertyType) !== PropertyType.HOSTEL &&
-                (dto.type ?? current.propertyType) !== PropertyType.HOTEL &&
-                (dto.type ?? current.propertyType) !== PropertyType.GUEST_HOUSE &&
+                !HOTEL_PROPERTY_TYPES.has(dto.type ?? current.propertyType) &&
                 { roomCount: dto.bedrooms }),
             }),
             ...(dto.hostelRoomCount !== undefined && { roomCount: dto.hostelRoomCount }),
-            ...(((dto.type ?? current.propertyType) === PropertyType.HOTEL ||
-              (dto.type ?? current.propertyType) === PropertyType.GUEST_HOUSE) &&
+            ...(HOTEL_PROPERTY_TYPES.has(dto.type ?? current.propertyType) &&
               dto.hotelRoomCount !== undefined && { roomCount: dto.hotelRoomCount }),
             ...(dto.bathrooms !== undefined && {
               bathrooms: (dto.type ?? current.propertyType) === PropertyType.HOSTEL ? 0 : dto.bathrooms,
@@ -962,16 +1026,8 @@ export class PropertiesService {
         if ((dto.type ?? current.propertyType) === PropertyType.HOSTEL && dto.price !== undefined) {
           await transaction.hostelRoom.updateMany({ where: { listingId }, data: { price: dto.hostelRentPerBed ?? dto.price } });
         }
-        if (((dto.type ?? current.propertyType) === PropertyType.HOTEL ||
-          (dto.type ?? current.propertyType) === PropertyType.GUEST_HOUSE) && dto.price !== undefined) {
-          const hotel = await transaction.hotel.findUnique({ where: { propertyId: id }, select: { id: true } });
-          if (hotel) {
-            await transaction.roomType.updateMany({ where: { hotelId: hotel.id }, data: { price: dto.price } });
-            await transaction.hotelRoom.updateMany({ where: { hotelId: hotel.id }, data: { basePrice: dto.price } });
-          }
-        }
         const nextType = dto.type ?? current.propertyType;
-        if ((nextType === PropertyType.HOTEL || nextType === PropertyType.GUEST_HOUSE) && dto.hotelRoomCount !== undefined) {
+        if (HOTEL_PROPERTY_TYPES.has(nextType) && dto.hotelRoomCount !== undefined) {
           let hotel = await transaction.hotel.findUnique({
             where: { propertyId: id },
             include: { rooms: { take: 1 }, roomTypes: { where: { name: 'Standard' } } },
@@ -1068,6 +1124,28 @@ export class PropertiesService {
         throw new BadRequestException(
           'Only verified properties can be reposted',
         );
+      const usesHotelInventory = HOTEL_PROPERTY_TYPES.has(property.propertyType);
+      const hotel = usesHotelInventory
+        ? await transaction.hotel.findUnique({
+            where: { propertyId: property.id },
+            select: { id: true },
+          })
+        : null;
+      const hotelInventory = hotel
+        ? await transaction.roomType.aggregate({
+            where: { hotelId: hotel.id },
+            _min: { price: true },
+            _sum: { numberOfRooms: true },
+          })
+        : null;
+      const repostPrice = hotelInventory?._min.price ?? property.price;
+      const hotelRoomCount = hotelInventory?._sum.numberOfRooms ?? 0;
+      if (usesHotelInventory && hotelInventory?._min.price != null && repostPrice !== property.price) {
+        await transaction.property.update({
+          where: { id: property.id },
+          data: { price: repostPrice, rentalMode: RentalDuration.NIGHTLY },
+        });
+      }
       const activeAgreement = await transaction.agreement.findFirst({
         where: {
           propertyId: id,
@@ -1134,17 +1212,21 @@ export class PropertiesService {
           city: property.city ?? '',
           address: property.address,
           type: property.propertyType,
-          bedrooms: property.propertyType === PropertyType.HOSTEL ? 0 : property.bedrooms,
-          bathrooms: property.propertyType === PropertyType.HOSTEL ? 0 : property.bathrooms,
+          bedrooms: property.propertyType === PropertyType.HOSTEL || usesHotelInventory ? 0 : property.bedrooms,
+          bathrooms: property.propertyType === PropertyType.HOSTEL || usesHotelInventory ? 0 : property.bathrooms,
           unitCount: 1,
-          roomCount: property.propertyType === PropertyType.HOSTEL ? hostelRoomCount : property.bedrooms,
+          roomCount: property.propertyType === PropertyType.HOSTEL
+            ? hostelRoomCount
+            : usesHotelInventory
+              ? hotelRoomCount
+              : property.bedrooms,
           sqft: property.areaSizeSqft ?? 0,
-          rent: property.price,
+          rent: repostPrice,
           deposit: property.securityDeposit,
           estimatedUtilities: property.estimatedUtilities,
           utilitiesIncluded: property.utilitiesIncluded,
-          rentalDuration: property.rentalMode,
-          listingMode: this.toListingMode(property.rentalMode),
+          rentalDuration: usesHotelInventory ? RentalDuration.NIGHTLY : property.rentalMode,
+          listingMode: this.toListingMode(usesHotelInventory ? RentalDuration.NIGHTLY : property.rentalMode),
           latitude: property.latitude,
           longitude: property.longitude,
           nearbyLandmarks: property.nearbyLandmarks as Prisma.InputJsonValue,
@@ -1528,7 +1610,12 @@ export class PropertiesService {
           hostelDetails: true,
         },
       },
-      hotel: { select: { rooms: { select: { capacity: true } } } },
+      hotel: {
+        include: {
+          roomTypes: { orderBy: [{ price: 'asc' }, { name: 'asc' }] },
+          rooms: { select: { capacity: true } },
+        },
+      },
       images: { orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] },
       amenities: {
         include: { amenity: true },

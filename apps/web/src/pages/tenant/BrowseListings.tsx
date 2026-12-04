@@ -26,7 +26,7 @@ import { useAuthStore } from '../../store/authStore';
 import { AREA_UNITS, convertAreaToSquareFeet, formatAreaFromSquareFeet, getAreaUnit } from '../../utils/areaUnits';
 import PriceBadge from '../../components/ui/PriceBadge';
 
-const propertyTypes = ['HOSTEL', 'HOTEL', 'GUEST_HOUSE', 'HOUSE', 'APARTMENT', 'FLAT', 'ROOM', 'PORTION', 'STUDIO', 'FARMHOUSE', 'PG', 'SHARED_ROOM'];
+const propertyTypes = ['HOSTEL', 'HOTEL', 'GUEST_HOUSE', 'RESORT', 'HOUSE', 'APARTMENT', 'FLAT', 'ROOM', 'PORTION', 'STUDIO', 'FARMHOUSE', 'PG', 'SHARED_ROOM'];
 const furnishing = ['FURNISHED', 'SEMI_FURNISHED', 'UNFURNISHED'];
 const durations = ['DAILY', 'NIGHTLY', 'WEEKLY', 'MONTHLY', 'LONG_TERM'];
 const amenities = ['WiFi', 'Parking', 'Electricity', 'Gas', 'Water', 'Generator', 'AC', 'Heating', 'Laundry', 'Security', 'CCTV', 'Lift', 'Furnished', 'Kitchen', 'Mess'];
@@ -428,7 +428,7 @@ export default function BrowseListings() {
                   <Popup>
                     <div className="min-w-[180px]">
                       <strong>{listing.title}</strong>
-                      <p>Rs. {listing.rent.toLocaleString()} / {listing.rentalDuration.toLowerCase().replace('_', ' ')}</p>
+                      <p>{['HOTEL', 'GUEST_HOUSE', 'RESORT'].includes(listing.type) ? 'Starting from ' : ''}Rs. {listing.rent.toLocaleString()} / {['HOTEL', 'GUEST_HOUSE', 'RESORT'].includes(listing.type) ? 'night' : listing.rentalDuration.toLowerCase().replace('_', ' ')}</p>
                       <p className="text-xs text-gray-500">{listing.area}, {listing.city}</p>
                   <button onClick={() => openListing(listing.id)} className="mt-2 rounded bg-emerald-600 px-2 py-1 text-xs font-semibold text-primary-contrast">View property</button>
                     </div>
@@ -479,8 +479,8 @@ export default function BrowseListings() {
                   </p>
                 </button>
                 <div className="mt-4 flex items-baseline gap-1.5 border-t border-border pt-3">
-                  <span className="text-xl font-extrabold tracking-tight text-primary">Rs. {listing.rent.toLocaleString()}</span>
-                  <span className="text-xs capitalize text-text-muted">/ {listing.rentalDuration.toLowerCase().replaceAll('_', ' ')}</span>
+                  <span className="text-xl font-extrabold tracking-tight text-primary">{['HOTEL', 'GUEST_HOUSE', 'RESORT'].includes(listing.type) ? 'From ' : ''}Rs. {listing.rent.toLocaleString()}</span>
+                  <span className="text-xs capitalize text-text-muted">/ {['HOTEL', 'GUEST_HOUSE', 'RESORT'].includes(listing.type) ? 'night' : listing.rentalDuration.toLowerCase().replaceAll('_', ' ')}</span>
                   <PriceBadge badge={listing.priceBadge} />
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-text-muted">

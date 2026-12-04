@@ -61,6 +61,9 @@ export const propertiesAPI = {
     (await api.get<T[]>(`/properties/${id}/room-types`)).data,
   createRoomType: async <T = unknown>(id: string, body: Record<string, unknown>) =>
     (await api.post<T>(`/properties/${id}/room-types`, body)).data,
+  updateRoomType: async <T = unknown>(id: string, body: Record<string, unknown>) =>
+    (await api.patch<T>(`/room-types/${id}`, body)).data,
+  deleteRoomType: async (id: string) => (await api.delete(`/room-types/${id}`)).data,
   uploadImages: async <T = unknown>(id: string, formData: FormData) =>
     (await api.post<T>(`/properties/${id}/images`, formData)).data,
   updateImage: async <T = unknown>(
