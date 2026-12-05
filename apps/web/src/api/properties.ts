@@ -1,4 +1,4 @@
-import api from './client';
+import api, { propertyWorkflowTimeoutMs, uploadRequestTimeoutMs } from './client';
 export interface PropertyRecord {
   id: string;
   title: string;
@@ -60,19 +60,19 @@ export const propertiesAPI = {
   getRoomTypes: async <T = unknown>(id: string) =>
     (await api.get<T[]>(`/properties/${id}/room-types`)).data,
   createRoomType: async <T = unknown>(id: string, body: Record<string, unknown>) =>
-    (await api.post<T>(`/properties/${id}/room-types`, body)).data,
+    (await api.post<T>(`/properties/${id}/room-types`, body, { timeout: propertyWorkflowTimeoutMs })).data,
   updateRoomType: async <T = unknown>(id: string, body: Record<string, unknown>) =>
-    (await api.patch<T>(`/room-types/${id}`, body)).data,
-  deleteRoomType: async (id: string) => (await api.delete(`/room-types/${id}`)).data,
+    (await api.patch<T>(`/room-types/${id}`, body, { timeout: propertyWorkflowTimeoutMs })).data,
+  deleteRoomType: async (id: string) => (await api.delete(`/room-types/${id}`, { timeout: propertyWorkflowTimeoutMs })).data,
   uploadImages: async <T = unknown>(id: string, formData: FormData) =>
-    (await api.post<T>(`/properties/${id}/images`, formData)).data,
+    (await api.post<T>(`/properties/${id}/images`, formData, { timeout: uploadRequestTimeoutMs })).data,
   updateImage: async <T = unknown>(
     id: string,
     imageId: string,
     body: PropertyImageUpdateInput,
-  ) => (await api.patch<T>(`/properties/${id}/images/${imageId}`, body)).data,
+  ) => (await api.patch<T>(`/properties/${id}/images/${imageId}`, body, { timeout: propertyWorkflowTimeoutMs })).data,
   deleteImage: async (id: string, imageId: string) =>
-    (await api.delete(`/properties/${id}/images/${imageId}`)).data,
+    (await api.delete(`/properties/${id}/images/${imageId}`, { timeout: propertyWorkflowTimeoutMs })).data,
   addAmenities: async <T = unknown>(id: string, amenityIds: string[]) =>
     (await api.post<T>(`/properties/${id}/amenities`, { amenityIds })).data,
   removeAmenity: async (id: string, amenityId: string) =>

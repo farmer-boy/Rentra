@@ -49,7 +49,11 @@ type RoomType = {
   mealPlan: string;
   amenities: string[];
   numberOfRooms: number;
-  rooms: Array<{ id: string; roomNumber: string; capacity: number; basePrice: number; isAvailable: boolean }>;
+  rooms: Array<{ id: string; roomNumber: string; floor: string | null; capacity: number; basePrice: number | null; isAvailable: boolean }>;
+};
+
+type HotelUnitAvailability = {
+  units?: Array<{ hotelRoomId: string; roomNumber: string; floor: string | null; roomTypeId: string | null; status: string }>;
 };
 
 type HotelListingDetails = {
@@ -97,6 +101,17 @@ export default function ListingDetails() {
     queryKey: ['properties', 'hotel-details', listing?.propertyId],
     queryFn: () => propertiesAPI.details<HotelListingDetails>(listing?.propertyId ?? ''),
     enabled: Boolean(listing?.propertyId && ['HOTEL', 'GUEST_HOUSE', 'RESORT'].includes(listing.type)),
+  });
+  const hasValidStay = Boolean(checkIn && checkOut && checkIn < checkOut);
+  const hotelAvailabilityQuery = useQuery({
+    queryKey: ['properties', 'hotel-room-availability', listing?.propertyId, checkIn, checkOut],
+    queryFn: async () => await availabilityAPI.forProperty(listing?.propertyId ?? '', {
+      startDate: checkIn,
+      endDate: checkOut,
+    }) as HotelUnitAvailability,
+    enabled: Boolean(listing?.propertyId && ['HOTEL', 'GUEST_HOUSE', 'RESORT'].includes(listing.type) && hasValidStay),
+    refetchInterval: hasValidStay ? 15_000 : false,
+    refetchOnWindowFocus: true,
   });
   const toggleFavorite = useToggleFavorite();
   const saved = favoriteQuery.data?.saved ?? false;
@@ -249,12 +264,18 @@ export default function ListingDetails() {
   const isShortTerm = ['DAILY', 'NIGHTLY', 'WEEKLY'].includes(listing.rentalDuration);
   const usesHotelInventory = ['HOTEL', 'GUEST_HOUSE', 'RESORT'].includes(listing.type);
   const usesHostelInventory = listing.type === 'HOSTEL';
+  const hotelRoomAvailability = new Map((hotelAvailabilityQuery.data?.units ?? []).map((unit) => [unit.hotelRoomId, unit.status]));
   const hotelRoomOptions = roomTypesQuery.data?.flatMap((roomType) =>
-    roomType.rooms.filter((room) => room.isAvailable).map((room) => ({
+    roomType.rooms.filter((room) => room.isAvailable && (!hasValidStay || hotelRoomAvailability.get(room.id) === 'AVAILABLE')).map((room) => ({
       ...room,
       typeName: `${roomType.category.replaceAll('_', ' ')} ${roomType.bedType.replaceAll('_', ' ')}`,
     })),
   ) ?? [];
+  useEffect(() => {
+    if (hasValidStay && !hotelAvailabilityQuery.isPending && !hotelAvailabilityQuery.isError && selectedHotelRoomId && !hotelRoomOptions.some((room) => room.id === selectedHotelRoomId)) {
+      setSelectedHotelRoomId('');
+    }
+  }, [hasValidStay, hotelAvailabilityQuery.isPending, hotelAvailabilityQuery.isError, hotelRoomOptions, selectedHotelRoomId]);
   const hostelBedOptions = listing.hostelRooms?.flatMap((room) =>
     room.beds.filter((bed) => bed.status === 'AVAILABLE').map((bed) => ({
       ...bed,
@@ -347,6 +368,26 @@ export default function ListingDetails() {
                   <p className="mt-2 text-xs text-text-muted">{roomType.attachedBathroom ? 'Attached bathroom' : 'Shared bathroom'} · {roomType.mealPlan.replaceAll('_', ' ').toLowerCase()}{roomType.floors.length ? ` · Floor: ${roomType.floors.join(', ')}` : ''}</p>
                   {!!roomType.amenities.length && <p className="mt-1 text-xs text-text-muted">Facilities: {roomType.amenities.join(', ')}</p>}
                 </article>)}</div> : <p className="mt-2 text-sm text-text-muted">Room type details have not been added yet.</p>}
+            {!!roomTypesQuery.data?.some((roomType) => roomType.rooms.length) && <section className="mt-4 rounded-lg border border-border bg-surface p-3">
+              <h3 className="font-semibold">Individual room availability</h3>
+              <p className="mt-1 text-xs text-text-muted">Choose check-in and check-out dates to see the status of each exact room. A booking blocks that room for its dates; other rooms stay available.</p>
+              {hotelAvailabilityQuery.isError && hasValidStay && <p role="alert" className="mt-2 text-xs text-red-600">Room availability could not be checked. <button type="button" className="underline" onClick={() => void hotelAvailabilityQuery.refetch()}>Retry</button></p>}
+              <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{roomTypesQuery.data.flatMap((roomType) => roomType.rooms.map((room) => {
+                const status = !room.isAvailable ? 'UNAVAILABLE'
+                  : !hasValidStay ? 'SELECT DATES'
+                    : hotelAvailabilityQuery.isPending ? 'CHECKING'
+                      : hotelAvailabilityQuery.isError ? 'CHECK FAILED'
+                        : hotelRoomAvailability.get(room.id) ?? 'UNAVAILABLE';
+                const statusClass = status === 'AVAILABLE' ? 'bg-emerald-50 text-emerald-800'
+                  : status === 'BOOKED' || status === 'HOLD' ? 'bg-rose-50 text-rose-800'
+                    : status === 'SELECT DATES' || status === 'CHECKING' ? 'bg-blue-50 text-blue-800'
+                      : 'bg-gray-100 text-gray-700';
+                return <div key={room.id} className="flex items-center justify-between gap-2 rounded-md border border-border px-2.5 py-2 text-xs">
+                  <span><strong>Room {room.roomNumber}</strong>{room.floor ? ` · Floor ${room.floor}` : ''}<span className="block text-text-muted">{roomType.category.replaceAll('_', ' ')} · {roomType.bedType.replaceAll('_', ' ')} · Rs. {(room.basePrice ?? roomType.price).toLocaleString()} / night</span></span>
+                  <span className={`shrink-0 rounded-full px-2 py-1 font-semibold ${statusClass}`}>{status}</span>
+                </div>;
+              }))}</div>
+            </section>}
           </section>}
           <div className="flex flex-wrap gap-2 border-t border-border pt-4">
             <span className="rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary"><Check size={13} className="mr-1 inline" />{listing.furnishedStatus.replaceAll('_', ' ')}</span>
@@ -445,11 +486,12 @@ export default function ListingDetails() {
                   ? <div role="alert" className="text-xs text-red-600">Room inventory could not be loaded. <button onClick={() => void roomTypesQuery.refetch()} className="underline">Retry</button></div>
                   : <label className="block text-xs">Available hotel / guest-house room
                     <select value={selectedHotelRoomId} onChange={(event) => setSelectedHotelRoomId(event.target.value)} className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15">
-                      <option value="">{roomTypesQuery.isPending ? 'Loading room inventory...' : 'Select a room'}</option>
-                      {hotelRoomOptions.map((room) => <option key={room.id} value={room.id}>{room.typeName} · Room {room.roomNumber} · Rs. {room.basePrice.toLocaleString()}</option>)}
+                      <option value="">{roomTypesQuery.isPending ? 'Loading room inventory...' : hasValidStay && hotelAvailabilityQuery.isPending ? 'Checking room availability...' : 'Select a room'}</option>
+                      {hotelRoomOptions.filter((room) => room.capacity >= guests).map((room) => <option key={room.id} value={room.id}>{room.typeName} · Room {room.roomNumber}{room.floor ? ` · Floor ${room.floor}` : ''} · Rs. {(room.basePrice ?? 0).toLocaleString()}</option>)}
                     </select>
                   </label>)}
-                {usesHotelInventory && !roomTypesQuery.isPending && !roomTypesQuery.isError && hotelRoomOptions.length === 0 && <p className="text-xs text-amber-700">No available room inventory is currently listed.</p>}
+                {usesHotelInventory && hasValidStay && hotelAvailabilityQuery.isError && <p role="alert" className="text-xs text-red-600">Could not check room availability for these dates. <button type="button" className="underline" onClick={() => void hotelAvailabilityQuery.refetch()}>Retry</button></p>}
+                {usesHotelInventory && !roomTypesQuery.isPending && !roomTypesQuery.isError && !hotelAvailabilityQuery.isPending && hotelRoomOptions.filter((room) => room.capacity >= guests).length === 0 && <p className="text-xs text-amber-700">No rooms are available for the selected dates and guest count.</p>}
                 {usesHostelInventory && <label className="block text-xs">Available hostel bed
                   <select value={selectedHostelBedId} onChange={(event) => setSelectedHostelBedId(event.target.value)} className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15">
                     <option value="">Select a bed</option>

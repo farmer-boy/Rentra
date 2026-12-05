@@ -1,4 +1,4 @@
-import api from './client';
+import api, { propertyWorkflowTimeoutMs } from './client';
 import type { CreateListingRequest, Listing } from './types';
 
 export type CreateListingInput = CreateListingRequest;
@@ -68,7 +68,7 @@ export const listingsAPI = {
   updateHostelBedStatus: async (listingId: string, bedId: string, status: 'AVAILABLE' | 'OCCUPIED' | 'MAINTENANCE') =>
     (await api.patch(`/listings/${listingId}/hostel-beds/${bedId}/status`, { status })).data,
   setAmenities: async (id: string, amenities: string[]) =>
-    (await api.put(`/listings/${id}/amenities`, { amenities })).data,
+    (await api.put(`/listings/${id}/amenities`, { amenities }, { timeout: propertyWorkflowTimeoutMs })).data,
   publish: async <T = Listing>(id: string) =>
     (await api.patch<{ data: T }>(`/listings/${id}/publish`)).data.data,
   unpublish: async <T = Listing>(id: string) =>

@@ -12,6 +12,7 @@ interface VerificationSubmission {
   kind: string;
   status: string;
   propertyId?: string | null;
+  evidenceCount?: number;
   reviewNotes?: string | null;
   submittedAt: string;
   reviewedAt?: string | null;
@@ -377,7 +378,8 @@ export default function LandlordVerification() {
             <p className="text-sm text-gray-500">Property review is separate from host verification. The backend requires host and identity approvals before it can approve a property.</p>
             {overview.properties.length === 0 ? <p className="text-sm text-gray-500">No properties are associated with this account yet.</p> : overview.properties.map((property) => {
               const submission = overview.submissions.find((item) => item.propertyId === property.id);
-              const hasPendingSubmission = overview.submissions.some((item) => item.propertyId === property.id && item.kind === 'PROPERTY' && item.status === 'PENDING');
+              const pendingSubmission = overview.submissions.find((item) => item.propertyId === property.id && item.kind === 'PROPERTY' && item.status === 'PENDING');
+              const hasPendingSubmission = Boolean(pendingSubmission && (pendingSubmission.evidenceCount ?? 0) > 0);
               const isOwner = propertyOwnerStatus[property.id] ?? true;
               const documents = propertyFiles[property.id] ?? {};
               const fields = [
@@ -391,6 +393,7 @@ export default function LandlordVerification() {
               return <div key={property.id} className="space-y-3 rounded-lg border p-4">
                 <div><p className="font-semibold">{property.title}</p><p className="text-xs text-gray-500">Verification: {property.verificationStatus.replaceAll('_', ' ')}</p>{submission?.reviewNotes && <p className="mt-2 text-xs"><strong>{reviewLabel(submission.status)}:</strong> <span className={reviewTextClass(submission.status)}>{submission.reviewNotes}</span></p>}</div>
                 {hasPendingSubmission && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Your property documents were submitted and are waiting for admin review.</p>}
+                {pendingSubmission && !hasPendingSubmission && <p className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">The property review is pending, but no readable evidence was saved. Upload the documents again to complete this existing submission.</p>}
                 {property.verificationStatus !== 'APPROVED' && !hasPendingSubmission && <>
                   <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={isOwner} onChange={(event) => setPropertyOwnerStatus((current) => ({ ...current, [property.id]: event.target.checked }))} />I am the owner of this property</label>
                   <div className="grid gap-3 sm:grid-cols-2">

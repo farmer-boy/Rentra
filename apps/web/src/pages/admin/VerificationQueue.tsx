@@ -58,6 +58,8 @@ interface VerificationDetail extends VerificationItem {
   details?: unknown;
   evidenceStatus?: string | null;
   evidenceSource?: 'PROPERTY' | 'LANDLORD' | null;
+  evidenceAddress?: string | null;
+  evidenceAddressMatches?: boolean | null;
   evidenceUrls?: string[];
   documents?: Array<{ documentType: string; mimeType: string; url: string; expiresAt: string }>;
   duplicatePropertyAddressAccounts?: Array<{ fullName: string; email: string }>;
@@ -77,6 +79,54 @@ const isHostNonOwnerSubmission = (details: unknown) =>
 
 const requiresDocumentChecklist = (submission: VerificationDetail | null) =>
   Boolean(submission);
+
+function AdminPdfPreview({
+  submissionId,
+  index,
+  title,
+}: {
+  submissionId: string;
+  index: number;
+  title: string;
+}) {
+  const [previewUrl, setPreviewUrl] = useState('');
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    let objectUrl = '';
+    setPreviewUrl('');
+    setFailed(false);
+    void verificationAPI.adminDocument(submissionId, index).then((blob) => {
+      if (!active) return;
+      objectUrl = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+      setPreviewUrl(objectUrl);
+    }).catch(() => {
+      if (active) setFailed(true);
+    });
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [submissionId, index]);
+
+  if (!previewUrl) {
+    return (
+      <div className="grid h-72 place-items-center bg-gray-100 p-4 text-center text-sm text-gray-600" role="status">
+        {failed ? 'The PDF could not be loaded. Reopen the submission and try again.' : 'Loading secure PDF preview…'}
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <iframe title={`${title} PDF preview`} src={previewUrl} className="h-72 w-full bg-gray-100" />
+      <a href={previewUrl} target="_blank" rel="noreferrer" className="block p-3 text-xs font-semibold text-blue-700 underline">
+        Open PDF in a new tab
+      </a>
+    </>
+  );
+}
 
 export default function VerificationQueue({ kind }: { kind: VerificationQueueKind }) {
   const [searchParams] = useSearchParams();
@@ -222,7 +272,7 @@ export default function VerificationQueue({ kind }: { kind: VerificationQueueKin
   const rentPeriod = listing?.rentalDuration ?? property?.rentalMode;
 
   return (
-    <section className="space-y-5">
+    <section className="min-w-0 space-y-5">
       <header>
         <h1 className="text-2xl font-bold text-gray-900 ">{kind === 'ALL' ? 'Verification Queue' : kind === 'PROPERTY' ? 'Property Verification' : 'User Verification'}</h1>
         <p className="mt-1 text-sm text-gray-600 ">
@@ -234,7 +284,7 @@ export default function VerificationQueue({ kind }: { kind: VerificationQueueKin
         </p>
       </header>
       {error && <p role="alert" className="text-sm text-red-600 ">{error}</p>}
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-4">
+      <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <Card className="p-0">
           {loading ? <p className="p-5 text-sm text-gray-500">Loading submissions...</p> : queueItems.length === 0 ? (
             <p className="p-5 text-sm text-gray-500">{kind === 'ALL' ? 'No pending verification submissions.' : kind === 'PROPERTY' ? 'No pending property reviews.' : 'No pending user verification submissions.'}</p>
@@ -262,11 +312,11 @@ export default function VerificationQueue({ kind }: { kind: VerificationQueueKin
             </ul>
           )}
         </Card>
-        <Card className="p-5">
+        <Card className="min-w-0 p-5">
           {!selected ? (
             <p className="text-sm text-gray-500">Select a submission to inspect its information and evidence.</p>
           ) : (
-            <div className="space-y-4">
+            <div className="min-w-0 space-y-4">
               <div>
                 <h2 className="font-bold text-gray-900 ">{selected.kind} verification</h2>
                 <p className="break-all text-xs text-gray-500">{selected.id}</p>
@@ -280,14 +330,14 @@ export default function VerificationQueue({ kind }: { kind: VerificationQueueKin
                 </dl>
               )}
               {property && (
-                <section className="space-y-4 rounded-xl border border-border bg-surface p-4 shadow-sm sm:p-5">
+                <section className="min-w-0 w-full max-w-full space-y-4 overflow-hidden rounded-xl border border-border bg-surface p-4 shadow-sm sm:p-5">
                   <h3 className="text-lg font-bold">Property preview <span className="text-sm font-normal text-text-muted">(tenant view)</span></h3>
-                  <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
-                    <div className="space-y-2">
+                  <div className="grid min-w-0 max-w-full gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+                    <div className="min-w-0 space-y-2">
                       <div className="h-56 overflow-hidden rounded-lg bg-surface2 sm:h-72">{gallery[selectedImage] ? <img src={gallery[selectedImage]} alt={property.title} className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-sm text-text-muted">No property photos</div>}</div>
                       {gallery.length > 1 && <div className="flex gap-2 overflow-x-auto">{gallery.map((url, index) => <button key={`${url}-${index}`} type="button" aria-label={`Show property photo ${index + 1}`} onClick={() => setSelectedImage(index)} className={`h-14 w-16 shrink-0 overflow-hidden rounded border-2 ${selectedImage === index ? 'border-primary' : 'border-transparent'}`}><img src={url} alt={`${property.title} ${index + 1}`} className="h-full w-full object-cover" /></button>)}</div>}
                     </div>
-                    <div className="space-y-3">
+                    <div className="min-w-0 space-y-3 break-words [overflow-wrap:anywhere]">
                       <p className="text-xs font-bold uppercase tracking-widest text-primary">{type?.replaceAll('_', ' ') ?? 'Property'}</p>
                       <h4 className="text-2xl font-extrabold">{listing?.title ?? property.title}</h4>
                       <p className="text-sm text-text-muted">{[area, city].filter(Boolean).join(', ') || 'Location unavailable'}</p>
@@ -321,23 +371,26 @@ export default function VerificationQueue({ kind }: { kind: VerificationQueueKin
                   <div>
                     <h3 className="font-semibold">Private verification documents</h3>
                     <p className="text-xs text-gray-500">Admin-only signed links expire in 5 minutes. Reopen this submission to refresh them.</p>
-                    {selected.evidenceSource === 'LANDLORD' && <p className="text-xs text-blue-700">These documents came from the landlord’s verification submission and matched this property’s address.</p>}
+                    {selected.evidenceSource === 'LANDLORD' && selected.evidenceAddressMatches === true && <p className="text-xs text-blue-700">These documents came from the landlord’s verification submission and matched this property’s address.</p>}
+                    {selected.evidenceSource === 'LANDLORD' && selected.evidenceAddressMatches === false && <p className="rounded-md bg-amber-50 p-2 text-xs text-amber-900">These are the landlord’s latest verification documents, submitted for “{selected.evidenceAddress || 'an unspecified address'}”. The address did not match exactly; compare the documents with this property manually before approval.</p>}
                     {selected.evidenceStatus && selected.evidenceStatus !== 'PENDING' && <p className="text-xs text-amber-700">These are from the latest {selected.evidenceStatus.toLowerCase()} submission.</p>}
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    {selected.documents.map((document) => (
+                    {selected.documents.map((document, index) => (
                       <article key={document.documentType} className="overflow-hidden rounded-lg border">
                         <div className="border-b bg-gray-50 px-3 py-2 text-sm font-semibold">{document.documentType.replaceAll('_', ' ').toLowerCase()}</div>
                         {document.mimeType.startsWith('image/') ? (
                           <a href={document.url} target="_blank" rel="noreferrer" className="block bg-gray-100">
                             <img src={document.url} alt={document.documentType.replaceAll('_', ' ').toLowerCase()} className="h-56 w-full object-contain" />
                           </a>
-                        ) : document.mimeType === 'video/mp4' ? (
+                        ) : document.mimeType.toLowerCase() === 'video/mp4' ? (
                           <video src={document.url} controls preload="metadata" className="h-56 w-full bg-black object-contain" />
+                        ) : document.mimeType.toLowerCase() === 'application/pdf' ? (
+                          <AdminPdfPreview submissionId={selected.id} index={index} title={document.documentType.replaceAll('_', ' ').toLowerCase()} />
                         ) : (
                           <iframe title={document.documentType.replaceAll('_', ' ').toLowerCase()} src={document.url} className="h-56 w-full" />
                         )}
-                        <a href={document.url} target="_blank" rel="noreferrer" className="block p-3 text-xs font-semibold text-blue-700 underline">Open document</a>
+                        {document.mimeType.toLowerCase() !== 'application/pdf' && <a href={document.url} target="_blank" rel="noreferrer" aria-label={`Open ${document.documentType.replaceAll('_', ' ').toLowerCase()} in a new tab`} className="block p-3 text-xs font-semibold text-blue-700 underline">Open document</a>}
                       </article>
                     ))}
                   </div>
@@ -348,7 +401,7 @@ export default function VerificationQueue({ kind }: { kind: VerificationQueueKin
                   This property address appears in another verification submission: {selected.duplicatePropertyAddressAccounts.map((account) => `${account.fullName} (${account.email})`).join(', ')}. Review manually before deciding.
                 </div>
               )}
-              {selected.kind === 'PROPERTY' && !selected.evidenceUrls?.length && !selected.documents?.length && <p className="rounded-lg border border-dashed border-border p-4 text-sm text-text-muted">No property documents or landlord verification documents matching this property address were found.</p>}
+              {selected.kind === 'PROPERTY' && !selected.evidenceUrls?.length && !selected.documents?.length && <p className="rounded-lg border border-dashed border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">No verification files are attached to this property submission. The upload may have timed out before the evidence was saved. Keep approval disabled and ask the landlord to resubmit the ownership proof and utility bill from Dashboard → Verification (or edit and resubmit this property).</p>}
               {selected.kind !== 'PROPERTY' && !selected.evidenceUrls?.length && !selected.documents?.length && (
                 <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
                   This submission has no verification documents. Ask the applicant to resubmit before approving.

@@ -825,6 +825,7 @@ model HotelRoom {
   id          String   @id @default(cuid())
   hotelId     String
   roomNumber  String
+  floor       String?
   roomTypeId  String?
   capacity    Int
   basePrice   Int?

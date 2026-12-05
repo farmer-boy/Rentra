@@ -9,6 +9,9 @@ const apiBaseURL =
   import.meta.env.VITE_API_URL ||
   'http://localhost:3000/api';
 const timeout = Number(import.meta.env.VITE_API_TIMEOUT_MS) || 15000;
+// Cloud image/document uploads can take longer than ordinary JSON requests.
+export const uploadRequestTimeoutMs = 120_000;
+export const propertyWorkflowTimeoutMs = 60_000;
 let refreshTokenInMemory: string | null = null;
 let refreshRequest: Promise<string> | null = null;
 

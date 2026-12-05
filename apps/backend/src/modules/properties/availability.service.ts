@@ -60,7 +60,23 @@ export class AvailabilityService {
         rentalMode: true,
         listings: { select: { id: true } },
         hotel: {
-          select: { rooms: { select: { id: true, isAvailable: true } } },
+          select: {
+            rooms: {
+              orderBy: { roomNumber: 'asc' },
+              select: {
+                id: true,
+                roomNumber: true,
+                floor: true,
+                roomTypeId: true,
+                capacity: true,
+                basePrice: true,
+                isAvailable: true,
+                roomType: {
+                  select: { name: true, bedType: true, category: true },
+                },
+              },
+            },
+          },
         },
       },
     });
@@ -182,12 +198,55 @@ export class AvailabilityService {
       }),
     ]);
 
+    const hotelUnits = property.hotel?.rooms.map((room) => {
+      const globalBlock = availabilityRows.find(
+        (row) =>
+          (row.propertyId === propertyId ||
+            (row.listingId && listingIds.includes(row.listingId))) &&
+          !row.hotelRoomId &&
+          !row.hostelRoomId &&
+          !row.hostelBedId &&
+          UNAVAILABLE_STATUSES.includes(row.status),
+      );
+      const roomBlock = availabilityRows.find(
+        (row) =>
+          row.hotelRoomId === room.id &&
+          UNAVAILABLE_STATUSES.includes(row.status),
+      );
+      const roomBooking = bookings.find(
+        (booking) => booking.hotelRoomId === room.id,
+      );
+      const globalBooking = bookings.some(
+        (booking) => !booking.hotelRoomId && !booking.hostelBedId,
+      );
+      const status = !room.isAvailable
+        ? 'UNAVAILABLE'
+        : globalBooking || roomBooking
+          ? roomBooking?.status === BookingStatus.CONFIRMED || globalBooking
+            ? 'BOOKED'
+            : 'HOLD'
+          : globalBlock?.status ?? roomBlock?.status ?? 'AVAILABLE';
+      return {
+        hotelRoomId: room.id,
+        roomNumber: room.roomNumber,
+        floor: room.floor,
+        roomTypeId: room.roomTypeId,
+        roomTypeName: room.roomType?.name ?? null,
+        bedType: room.roomType?.bedType ?? null,
+        category: room.roomType?.category ?? null,
+        capacity: room.capacity,
+        price: room.basePrice,
+        status,
+      };
+    });
+
     return {
       propertyId,
       rentalMode: property.rentalMode,
       granularity: 'DAY',
       startDate: range.startDate,
       endDate: range.endDate,
+      ...(!range.hotelRoomId && { units: hotelUnits ?? [] }),
       dates: dates.map((date) => {
         const dateKey = this.dateKey(date);
         const rows = availabilityRows.filter(

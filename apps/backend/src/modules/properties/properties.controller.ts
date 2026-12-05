@@ -130,7 +130,7 @@ export class PropertiesController {
   }
 
   @Get(':id/room-types')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(OptionalJwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'List room types, units, prices, capacities, and amenities',
@@ -142,12 +142,12 @@ export class PropertiesController {
   }
 
   @Get(':id/availability')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(OptionalJwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary: 'Get daily availability for a date range',
     description:
-      'Returns one row per calendar day for DAILY, NIGHTLY, WEEKLY, and MONTHLY rental modes. The start date is inclusive and end date exclusive; ranges are limited to 366 days. Optionally provide exactly one hotelRoomId, hostelRoomId, or hostelBedId to check a specific unit. Without a unit ID, unit inventory is aggregated and a date is BOOKED only when all available units are unavailable.',
+      'Returns one row per calendar day for DAILY, NIGHTLY, WEEKLY, and MONTHLY rental modes. The start date is inclusive and end date exclusive; ranges are limited to 366 days. Without a hotelRoomId filter, the response also includes a status for every individual hotel room across the selected stay dates. Optionally provide exactly one hotelRoomId, hostelRoomId, or hostelBedId to check a specific unit. Without a unit ID, a date is BOOKED only when all available units are unavailable.',
   })
   getAvailability(
     @Param('id') id: string,

@@ -582,12 +582,13 @@ export default function LandlordPostProperty() {
     if (submitForVerification && propertyId && verificationStatus === 'PENDING') {
       try {
         const result = await verificationAPI.mine() as {
-          submissions?: Array<{ propertyId?: string | null; kind?: string; status?: string }>;
+          submissions?: Array<{ propertyId?: string | null; kind?: string; status?: string; evidenceCount?: number }>;
         };
         hasPendingPropertySubmission = Boolean(result.submissions?.some((submission) =>
           submission.propertyId === propertyId &&
           submission.kind === 'PROPERTY' &&
-          submission.status === 'PENDING',
+          submission.status === 'PENDING' &&
+          (submission.evidenceCount ?? 0) > 0,
         ));
       } catch (cause) {
         const message = toApiError(cause).message || 'Verification status could not be checked.';
@@ -625,6 +626,7 @@ export default function LandlordPostProperty() {
     setSubmitting(true);
     setSubmitError('');
     let savedProperty: EditableProperty | null = null;
+    let followUpAction = 'saving property details';
     try {
       const payload = {
         title: form.title.trim(),
@@ -718,6 +720,7 @@ export default function LandlordPostProperty() {
           return duplicates ? `${baseName} ${duplicates + 1}` : baseName;
         };
         for (const [index, roomType] of form.hotelRoomTypes.entries()) {
+          followUpAction = `saving room type ${index + 1}`;
           const body = {
             name: roomTypeName(roomType, index),
             bedType: roomType.bedType,
@@ -741,12 +744,14 @@ export default function LandlordPostProperty() {
 
       const linkedListingId = savedProperty.listings?.[0]?.id;
       if (linkedListingId) {
+        followUpAction = 'saving listing facilities';
         await listingsAPI.setAmenities(linkedListingId, form.amenities.split(',').map((value) => value.trim()).filter(Boolean));
       } else if (form.amenities.trim()) {
         throw new Error('The property was saved, but no linked listing was returned for its amenities.');
       }
 
       const removedImages = initialImages.filter((image) => !existingImages.some((current) => current.id === image.id));
+      followUpAction = 'updating property photos';
       await Promise.all(removedImages.map((image) => propertiesAPI.deleteImage(savedProperty!.id, image.id)));
       await Promise.all(existingImages.map((image, index) =>
         propertiesAPI.updateImage(savedProperty!.id, image.id, {
@@ -757,6 +762,7 @@ export default function LandlordPostProperty() {
       ));
 
       if (files.length) {
+        followUpAction = `uploading ${files.length} property photo(s)`;
         const body = new FormData();
         files.forEach((file) => body.append('files', file));
         body.append('photoCategories', JSON.stringify(files.map((file) => photoTags[fileKey(file)] ?? 'OTHER')));
@@ -764,6 +770,7 @@ export default function LandlordPostProperty() {
       }
 
       if (submitForVerification && !hasPendingPropertySubmission) {
+        followUpAction = 'uploading private verification documents';
         const verificationBody = new FormData();
         verificationBody.set('isOwner', String(verificationIsOwner));
         const documentTypes = [
@@ -790,7 +797,7 @@ export default function LandlordPostProperty() {
       const message = toApiError(cause).message || 'The property could not be saved.';
       if (savedProperty) {
         localStorage.removeItem(draftKey);
-        toast.error(`Property ${propertyId ? 'changes were saved' : 'was created'}, but a follow-up action failed: ${message}`);
+        toast.error(`Property ${propertyId ? 'changes were saved' : 'was created'}, but ${followUpAction} failed: ${message}. Open it from My Properties to finish or retry.`);
         navigate('/dashboard/properties');
       } else {
         setSubmitError(message);
@@ -897,6 +904,7 @@ export default function LandlordPostProperty() {
                   <label className="block text-sm font-medium">Rooms of this type<input className={inputClass} type="number" min="1" max="500" value={roomType.numberOfRooms} onChange={(event) => updateHotelRoomType(index, { numberOfRooms: event.target.value })} /></label>
                   <label className="block text-sm font-medium">Price per night (PKR)<input className={inputClass} type="number" min="1" step="1" value={roomType.price} onChange={(event) => updateHotelRoomType(index, { price: event.target.value })} placeholder="e.g. 6000" required /></label>
                   <label className="block text-sm font-medium">Floor(s)<input className={inputClass} value={roomType.floors} onChange={(event) => updateHotelRoomType(index, { floors: event.target.value })} placeholder="Ground, 1st, 2nd" /></label>
+                  <p className="text-xs text-text-muted sm:col-span-2">Rooms in this type will be assigned across these floors in order. Each room keeps its own floor and booking status.</p>
                   <label className="block text-sm font-medium">Meal plan<select className={inputClass} value={roomType.mealPlan} onChange={(event) => updateHotelRoomType(index, { mealPlan: event.target.value })}><option value="ROOM_ONLY">Room only</option><option value="BREAKFAST_INCLUDED">Breakfast included</option><option value="FULL_BOARD">Full board</option></select></label>
                   <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium"><input type="checkbox" checked={roomType.attachedBathroom} onChange={(event) => updateHotelRoomType(index, { attachedBathroom: event.target.checked })} />Attached bathroom</label>
                 </div>

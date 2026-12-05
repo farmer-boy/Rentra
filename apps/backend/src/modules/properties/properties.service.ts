@@ -259,6 +259,7 @@ export class PropertiesService {
             facilities: dto.hotelFacilities ?? [],
           },
         });
+        let nextHotelRoomNumber = 1;
         for (const roomInput of hotelRoomTypes) {
           const roomType = await transaction.roomType.create({
             data: {
@@ -279,7 +280,10 @@ export class PropertiesService {
             data: Array.from({ length: roomInput.numberOfRooms }, (_, roomIndex) => ({
               hotelId: hotel.id,
               roomTypeId: roomType.id,
-              roomNumber: `${roomType.name} ${roomIndex + 1}`,
+              roomNumber: `Room ${nextHotelRoomNumber++}`,
+              floor: roomInput.floors?.length
+                ? roomInput.floors[roomIndex % roomInput.floors.length]
+                : null,
               capacity: roomInput.capacity,
               basePrice: roomInput.price,
               isAvailable: true,

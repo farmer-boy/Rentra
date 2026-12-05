@@ -5,6 +5,7 @@ import {
   Param,
   Patch,
   Post,
+  StreamableFile,
   UseGuards,
   UseInterceptors,
   UploadedFiles,
@@ -141,6 +142,22 @@ export class VerificationController {
   })
   getSubmissionForAdmin(@Param('id') id: string) {
     return this.verificationService.getSubmissionForAdmin(id);
+  }
+
+  @Get('admin/submissions/:id/documents/:index/content')
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Stream a private verification document to an administrator' })
+  async getPrivateDocumentForAdmin(
+    @Param('id') id: string,
+    @Param('index') rawIndex: string,
+  ) {
+    const index = Number(rawIndex);
+    const document = await this.verificationService.getPrivateDocumentForAdmin(id, index);
+    return new StreamableFile(document.buffer, {
+      type: document.mimeType,
+      disposition: `inline; filename="${document.fileName}"`,
+    });
   }
 
   @Patch('admin/submissions/:id')

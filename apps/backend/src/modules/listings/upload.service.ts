@@ -128,7 +128,11 @@ export class UploadService {
             documentType,
             publicId: result.public_id,
             resourceType,
-            format: result.format,
+            format: result.format || (resourceType === 'raw'
+              ? 'pdf'
+              : resourceType === 'video'
+                ? 'mp4'
+                : file.mimetype.split('/')[1] || 'bin'),
             mimeType: file.mimetype,
           });
         },
