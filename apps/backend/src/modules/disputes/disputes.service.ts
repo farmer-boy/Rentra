@@ -211,7 +211,7 @@ export class DisputesService {
           .filter((ref): ref is string => Boolean(ref))
           .sort();
         for (const ref of refs) {
-          await transaction.$queryRaw(
+          await transaction.$executeRaw(
             Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${ref}))`,
           );
         }

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101214">
+  <title>Hotel room type selector</title>
+  <style>
+    :root{color-scheme:dark;--bg:#101214;--panel:#181b1e;--panel2:#202428;--line:#353b40;--text:#f4f5f6;--muted:#a8b0b7;--accent:#d5b06b;--single:#4da3ff;--double:#54c66b;--twin:#ff9257;--triple:#ad87ff;--family:#ec74ae;--dormitory:#26c5a5}
+    *{box-sizing:border-box}
+    body{margin:0;background:radial-gradient(ellipse at 50% -30%,#27313b 0,transparent 55%),var(--bg);color:var(--text);font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+    main{width:min(100%,1040px);margin:0 auto;padding:22px 16px 36px}
+    header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:18px}
+    .eyebrow{margin:0 0 5px;color:var(--accent);font-size:11px;font-weight:800;letter-spacing:.18em;text-transform:uppercase}
+    h1{margin:0;font-size:clamp(22px,4vw,32px);letter-spacing:-.035em}
+    .sub{margin:5px 0 0;color:var(--muted)}
+    .badge{border:1px solid #594c35;background:#292318;color:#f1d8a5;border-radius:999px;padding:7px 11px;font-size:12px;white-space:nowrap}
+    section{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,var(--panel) 94%,transparent);box-shadow:0 12px 32px #0003}
+    h2{margin:0 0 12px;font-size:15px}
+    .floors{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+    button{font:inherit;color:inherit;cursor:pointer}
+    .floor{min-height:54px;padding:7px 4px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);font-weight:800;transition:.15s}
+    .floor small{display:block;color:var(--muted);font-size:10px;font-weight:600}
+    .floor.active{border-color:var(--accent);background:#362c1d;box-shadow:0 0 0 1px #d5b06b44 inset;color:#ffe2a9}
+    .types{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+    .type{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:42px;padding:8px 10px;border:1px solid color-mix(in srgb,var(--type) 48%,var(--line));border-radius:10px;background:color-mix(in srgb,var(--type) 13%,var(--panel));text-align:left}
+    .type strong{color:var(--type);font-size:12px}
+    .type span{font-size:11px;font-weight:750;color:var(--text);white-space:nowrap}
+    .type.active{outline:2px solid var(--type);outline-offset:1px;background:color-mix(in srgb,var(--type) 23%,var(--panel))}
+    .hint{margin:9px 0 0;color:var(--muted);font-size:11px}
+    .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+    .action{min-height:38px;padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:#24292d;font-size:12px;font-weight:750}
+    .action.primary{border-color:#b28c4e;background:linear-gradient(135deg,#c9a45f,#9d7840);color:#17130c}
+    .action.danger{color:#ffb3a7}
+    .floor-summary{margin:12px 0 9px;color:var(--muted);font-size:12px}
+    .floor-summary strong{color:var(--text)}
+    .grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+    .room{display:grid;place-items:center;align-content:center;gap:2px;min-height:49px;padding:4px;border:1px solid var(--line);border-radius:9px;background:#202428;color:#d5d9dc;transition:transform .12s,border-color .12s,background .12s}
+    .room:hover{transform:translateY(-1px);border-color:#717980}
+    .room .number{font-size:12px;font-weight:750}
+    .room .label{font-size:9px;color:var(--muted)}
+    .room.assigned{border-color:color-mix(in srgb,var(--type) 60%,var(--line));background:color-mix(in srgb,var(--type) 18%,#202428)}
+    .room.assigned .number,.room.assigned .label{color:var(--type)}
+    .table-wrap{overflow:auto}
+    table{width:100%;border-collapse:collapse;min-width:600px;font-size:12px}
+    th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+    th:first-child,td:first-child{text-align:left}
+    th{color:var(--muted);font-size:10px;letter-spacing:.04em;text-transform:uppercase}
+    tfoot{font-weight:800}
+    .table-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+    .table-head h2{margin:0}
+    .notice{min-height:18px;margin:8px 0 0;color:#bde7cc;font-size:11px}
+    @media(max-width:540px){main{padding:16px 10px 28px}section{padding:11px;border-radius:13px}.floors{gap:5px}.floor{min-height:49px;font-size:12px}.types{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.type{padding:7px 8px}.grid{gap:5px}.room{min-height:43px;border-radius:7px}.room .number{font-size:11px}.room .label{font-size:8px}.badge{font-size:10px;padding:6px 8px}}
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div><p class="eyebrow">Hotel inventory</p><h1>Assign room types</h1><p class="sub">Choose a floor, then tap rooms to set or clear their type.</p></div>
+      <div class="badge">6 floors · 240 rooms</div>
+    </header>
+    <section>
+      <h2>Choose floor</h2>
+      <div class="floors" id="floors"></div>
+    </section>
+    <section>
+      <h2>Choose room type</h2>
+      <div class="types" id="types"></div>
+      <p class="hint">Room numbers include the floor number: Floor 1 is 101–140, Floor 2 is 201–240, and so on.</p>
+      <div class="actions">
+        <button class="action primary" id="applyType">Floor par yehi type lagayein</button>
+        <button class="action" id="copyFloor">Ye floor sab floors par copy</button>
+        <button class="action danger" id="clearFloor">Floor clear</button>
+      </div>
+      <p class="floor-summary" id="floorSummary"></p>
+      <div class="grid" id="rooms" aria-label="Rooms on selected floor"></div>
+    </section>
+    <section>
+      <div class="table-head"><h2>Hotel summary</h2><button class="action" id="copySummary">Copy summary</button></div>
+      <div class="table-wrap"><table id="summary"></table></div>
+      <p class="notice" id="notice" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+  <script>
+    const types=[
+      {id:'single',name:'Single',color:'var(--single)'},
+      {id:'double',name:'Double',color:'var(--double)'},
+      {id:'twin',name:'Twin (2 single)',color:'var(--twin)'},
+      {id:'triple',name:'Triple',color:'var(--triple)'},
+      {id:'family',name:'Family',color:'var(--family)'},
+      {id:'dormitory',name:'Dormitory',color:'var(--dormitory)'}
+    ];
+    const floorCount=6,roomsPerFloor=40;
+    const inventory=Array.from({length:floorCount},()=>Array(roomsPerFloor).fill(null));
+    let selectedFloor=0,selectedType='single';
+    const floorsEl=document.querySelector('#floors'),typesEl=document.querySelector('#types'),roomsEl=document.querySelector('#rooms'),summaryEl=document.querySelector('#summary'),noticeEl=document.querySelector('#notice');
+    const roomNumber=(floor,index)=>`${floor+1}${String(index+1).padStart(2,'0')}`;
+    const getType=id=>types.find(type=>type.id===id);
+    const floorTotal=floor=>inventory[floor].filter(Boolean).length;
+    const countType=(floor,id)=>inventory[floor].filter(value=>value===id).length;
+    function renderFloors(){floorsEl.innerHTML='';for(let floor=0;floor<floorCount;floor++){const button=document.createElement('button');button.className=`floor${floor===selectedFloor?' active':''}`;button.innerHTML=`F${floor+1}<small>${floorTotal(floor)}/${roomsPerFloor}</small>`;button.setAttribute('aria-pressed',String(floor===selectedFloor));button.onclick=()=>{selectedFloor=floor;render()};floorsEl.append(button)}}
+    function renderTypes(){typesEl.innerHTML='';for(const type of types){const button=document.createElement('button');button.className=`type${type.id===selectedType?' active':''}`;button.style.setProperty('--type',type.color);button.innerHTML=`<strong>${type.name}</strong><span>${countType(selectedFloor,type.id)} / ${inventory.flatMap(floor=>floor).filter(value=>value===type.id).length}</span>`;button.setAttribute('aria-pressed',String(type.id===selectedType));button.onclick=()=>{selectedType=type.id;render()};typesEl.append(button)}}
+    function renderRooms(){roomsEl.innerHTML='';for(let index=0;index<roomsPerFloor;index++){const typeId=inventory[selectedFloor][index],type=typeId?getType(typeId):null,button=document.createElement('button');button.className=`room${type?' assigned':''}`;if(type)button.style.setProperty('--type',type.color);button.setAttribute('aria-label',`Room ${roomNumber(selectedFloor,index)}${type?`, ${type.name}`:', no type assigned'}`);button.setAttribute('aria-pressed',String(Boolean(type)));button.innerHTML=`<span class="number">${roomNumber(selectedFloor,index)}</span><span class="label">${type?type.name:'—'}</span>`;button.onclick=()=>{inventory[selectedFloor][index]=typeId===selectedType?null:selectedType;render()};roomsEl.append(button)}const assigned=floorTotal(selectedFloor),hotel=inventory.flatMap(floor=>floor).filter(Boolean).length;document.querySelector('#floorSummary').innerHTML=`Floor ${selectedFloor+1}: <strong>${assigned} / ${roomsPerFloor}</strong> rooms assigned · Hotel: <strong>${hotel} / ${floorCount*roomsPerFloor}</strong> rooms assigned`}
+    function renderSummary(){const head=`<thead><tr><th>Floor</th>${types.map(type=>`<th>${type.name}</th>`).join('')}<th>Total</th></tr></thead>`;const rows=inventory.map((floor,index)=>`<tr><td>Floor ${index+1}</td>${types.map(type=>`<td>${countType(index,type.id)}</td>`).join('')}<td>${floorTotal(index)} / ${roomsPerFloor}</td></tr>`).join('');const totals=types.map(type=>`<td>${inventory.flatMap(floor=>floor).filter(value=>value===type.id).length}</td>`).join('');summaryEl.innerHTML=`${head}<tbody>${rows}</tbody><tfoot><tr><td>Hotel total</td>${totals}<td>${inventory.flatMap(floor=>floor).filter(Boolean).length} / ${floorCount*roomsPerFloor}</td></tr></tfoot>`}
+    function render(){renderFloors();renderTypes();renderRooms();renderSummary()}
+    document.querySelector('#applyType').onclick=()=>{inventory[selectedFloor].fill(selectedType);render();noticeEl.textContent=`${getType(selectedType).name} assigned to all rooms on Floor ${selectedFloor+1}.`};
+    document.querySelector('#copyFloor').onclick=()=>{for(let floor=0;floor<floorCount;floor++)inventory[floor]=[...inventory[selectedFloor]];render();noticeEl.textContent=`Floor ${selectedFloor+1} room types copied to all six floors.`};
+    document.querySelector('#clearFloor').onclick=()=>{inventory[selectedFloor].fill(null);render();noticeEl.textContent=`Floor ${selectedFloor+1} cleared.`};
+    document.querySelector('#copySummary').onclick=async()=>{const lines=[['Floor',...types.map(type=>type.name),'Total'].join('\t'),...inventory.map((floor,index)=>[`Floor ${index+1}`,...types.map(type=>countType(index,type.id)),floorTotal(index)].join('\t')),['Hotel total',...types.map(type=>inventory.flatMap(items=>items).filter(value=>value===type.id).length),inventory.flatMap(items=>items).filter(Boolean).length].join('\t')];try{await navigator.clipboard.writeText(lines.join('\n'));noticeEl.textContent='Summary copied. Paste it into your hotel listing.'}catch{const area=document.createElement('textarea');area.value=lines.join('\n');document.body.append(area);area.select();document.execCommand('copy');area.remove();noticeEl.textContent='Summary copied. Paste it into your hotel listing.'}};
+    render();
+  </script>
+</body>
+</html>

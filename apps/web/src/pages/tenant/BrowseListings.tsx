@@ -52,6 +52,7 @@ type Listing = {
   images?: Array<{ url: string }>;
   hostelDetails?: { availableBeds: number; bedCapacity: number } | null;
   hostelRooms?: Array<{ roomNumber: string; capacity: number; availableBeds: number; beds?: Array<{ bedNumber: string; status: string }> }>;
+  property?: { hotel?: { rooms: Array<{ roomNumber: string; floor: string | null; isAvailable: boolean; roomType?: { category: string; bedType: string } | null; rentalRequests?: Array<{ id: string }> }> } | null } | null;
 };
 type Filters = Record<string, string>;
 
@@ -487,6 +488,8 @@ export default function BrowseListings() {
                   {listing.type === 'HOSTEL' ? <>
                     <span className="inline-flex items-center gap-1.5"><BedDouble size={14} className="text-[var(--text3)]" />{listing.hostelRooms?.length ?? 0} rooms</span>
                     <span className="inline-flex items-center gap-1.5"><BedDouble size={14} className="text-[var(--text3)]" />{listing.hostelDetails?.availableBeds ?? listing.hostelRooms?.reduce((sum, room) => sum + room.availableBeds, 0) ?? 0}/{listing.hostelDetails?.bedCapacity ?? listing.hostelRooms?.reduce((sum, room) => sum + room.capacity, 0) ?? 0} beds free</span>
+                  </> : ['HOTEL', 'GUEST_HOUSE', 'RESORT'].includes(listing.type) ? <>
+                    <span className="inline-flex items-center gap-1.5"><BedDouble size={14} className="text-[var(--text3)]" />{listing.property?.hotel?.rooms.filter((room) => room.isAvailable).length ?? 0}/{listing.property?.hotel?.rooms.length ?? 0} rooms available</span>
                   </> : <>
                     <span className="inline-flex items-center gap-1.5"><BedDouble size={14} className="text-[var(--text3)]" />{listing.bedrooms} beds</span>
                     <span className="inline-flex items-center gap-1.5"><Bath size={14} className="text-[var(--text3)]" />{listing.bathrooms} baths</span>
@@ -498,6 +501,7 @@ export default function BrowseListings() {
                   const occupied = room.beds?.filter((bed) => bed.status === 'OCCUPIED').length ?? 0;
                   return `${room.roomNumber}: ${room.availableBeds} free${reserved ? ` · ${reserved} reserved` : ''}${occupied ? ` · ${occupied} booked` : ''}`;
                 }).join(' | ')}</p>}
+                {['HOTEL', 'GUEST_HOUSE', 'RESORT'].includes(listing.type) && !!listing.property?.hotel?.rooms.length && <p className="mt-2 line-clamp-2 text-xs leading-5 text-text-muted">{listing.property.hotel.rooms.slice(0, 5).map((room) => `${room.roomNumber}: ${room.isAvailable ? 'available' : room.rentalRequests?.length ? 'reserved' : 'booked'}`).join(' · ')}{listing.property.hotel.rooms.length > 5 ? ` · +${listing.property.hotel.rooms.length - 5} more` : ''}</p>}
                 <div className="mt-4 flex items-center justify-between gap-2 border-t border-border pt-3">
                   <span className="truncate text-xs text-text-muted">{listing.furnishedStatus.replaceAll('_', ' ').toLowerCase()}</span>
                   <button type="button" onClick={(event) => { event.stopPropagation(); openListing(listing.id); }} className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary-soft">

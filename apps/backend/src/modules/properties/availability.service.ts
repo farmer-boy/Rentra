@@ -398,7 +398,7 @@ export class AvailabilityService {
     await this.assertCanManage(propertyId, userId);
     const { start, end, dates } = this.parseRange(dto);
     return this.prisma.$transaction(async (transaction) => {
-      await transaction.$queryRaw(Prisma.sql`
+      await transaction.$executeRaw(Prisma.sql`
         SELECT pg_advisory_xact_lock(hashtext(${propertyId}))
       `);
       const scope = await this.resolveScope(transaction, propertyId, dto);
@@ -508,7 +508,7 @@ export class AvailabilityService {
     await this.assertCanManage(propertyId, userId);
     const { start, end } = this.parseRange(range);
     return this.prisma.$transaction(async (transaction) => {
-      await transaction.$queryRaw(Prisma.sql`
+      await transaction.$executeRaw(Prisma.sql`
         SELECT pg_advisory_xact_lock(hashtext(${propertyId}))
       `);
       const scope = await this.resolveScope(transaction, propertyId, range);

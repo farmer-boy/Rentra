@@ -55,7 +55,7 @@ export class ReportsService {
           `report-rate:${reporterId}`,
         ].sort();
         for (const lockKey of lockKeys) {
-          await transaction.$queryRaw(
+          await transaction.$executeRaw(
             Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`,
           );
         }

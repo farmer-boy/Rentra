@@ -181,12 +181,12 @@ export class CreatePropertyDto {
   @Max(1000)
   hostelInitiallyOccupiedBeds?: number;
 
-  @ApiPropertyOptional({ minimum: 1, maximum: 100, default: 1, description: 'Physical hotel or guest-house rooms created for short-stay booking inventory.' })
+  @ApiPropertyOptional({ minimum: 1, maximum: 500, default: 1, description: 'Total physical hotel or guest-house rooms; room type quantities must add up to this value.' })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(100)
+  @Max(500)
   hotelRoomCount?: number;
 
   @ApiPropertyOptional({ minimum: 1, maximum: 20, default: 2, description: 'Maximum guests in each hotel or guest-house room.' })

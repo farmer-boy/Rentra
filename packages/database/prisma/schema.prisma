@@ -837,6 +837,7 @@ model HotelRoom {
   roomType     RoomType?      @relation(fields: [roomTypeId], references: [id], onDelete: SetNull)
   bookings     Booking[]
   availability Availability[]
+  rentalRequests RentalRequest[] @relation("RentalRequestHotelRoom")
 
   @@unique([hotelId, roomNumber])
   @@index([hotelId])
@@ -1003,6 +1004,7 @@ model RentalRequest {
   occupants      Int                 @default(1)
   selectedHostelRoomId String?
   selectedHostelBedId  String?
+  selectedHotelRoomId  String?
   message        String?
   status         RentalRequestStatus @default(PENDING)
   respondedAt    DateTime?
@@ -1016,6 +1018,7 @@ model RentalRequest {
   agreements Agreement[] @relation("AgreementRequest")
   selectedHostelRoom HostelRoom? @relation("RentalRequestHostelRoom", fields: [selectedHostelRoomId], references: [id], onDelete: SetNull)
   selectedHostelBed  HostelBed?  @relation("RentalRequestHostelBed", fields: [selectedHostelBedId], references: [id], onDelete: SetNull)
+  selectedHotelRoom  HotelRoom?  @relation("RentalRequestHotelRoom", fields: [selectedHotelRoomId], references: [id], onDelete: SetNull)
   payments   Payment[]
 
   @@index([listingId, tenantId])
@@ -1025,6 +1028,7 @@ model RentalRequest {
   @@index([listingId, status])
   @@index([selectedHostelRoomId, status])
   @@index([selectedHostelBedId, status])
+  @@index([selectedHotelRoomId, status])
 }
 
 model Agreement {

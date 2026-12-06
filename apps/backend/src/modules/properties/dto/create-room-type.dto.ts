@@ -9,6 +9,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  ValidateNested,
   Max,
   MaxLength,
   Min,
@@ -29,6 +30,22 @@ function parseAmenities(value: unknown): unknown {
 
 function trimString(value: unknown) {
   return typeof value === 'string' ? value.trim() : value;
+}
+
+export class FloorRoomCountDto {
+  @ApiProperty({ example: 'Floor 1' })
+  @Transform(({ value }) => trimString(value))
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(40)
+  floor!: string;
+
+  @ApiProperty({ example: 10, minimum: 0, maximum: 500 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(500)
+  numberOfRooms!: number;
 }
 
 export class CreateRoomTypeDto {
@@ -62,6 +79,14 @@ export class CreateRoomTypeDto {
   @MaxLength(40, { each: true })
   @IsString({ each: true })
   floors?: string[];
+
+  @ApiPropertyOptional({ type: [FloorRoomCountDto], example: [{ floor: 'Floor 1', numberOfRooms: 10 }] })
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique((item: FloorRoomCountDto) => item.floor)
+  @ValidateNested({ each: true })
+  @Type(() => FloorRoomCountDto)
+  floorRoomCounts?: FloorRoomCountDto[];
 
   @ApiPropertyOptional({ enum: ['ROOM_ONLY', 'BREAKFAST_INCLUDED', 'FULL_BOARD'] })
   @IsOptional()

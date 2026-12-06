@@ -53,7 +53,7 @@ export class BookingsService {
       throw new BadRequestException('checkIn cannot be in the past');
 
     const booking = await this.prisma.$transaction(async (transaction) => {
-      await transaction.$queryRaw(
+      await transaction.$executeRaw(
         Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${propertyId}))`,
       );
 
@@ -383,7 +383,7 @@ export class BookingsService {
     }
     const updated: unknown = await this.prisma.$transaction(
       async (transaction) => {
-        await transaction.$queryRaw(Prisma.sql`
+        await transaction.$executeRaw(Prisma.sql`
         SELECT pg_advisory_xact_lock(hashtext(${booking.propertyId ?? booking.listingId ?? id}))
       `);
         const cancelled = await transaction.booking.update({

@@ -68,6 +68,12 @@ export default function LandlordBookings() {
     return () => { active = false; };
   }, [reload, user?.id]);
 
+  useEffect(() => {
+    const bookingId = searchParams.get('bookingId');
+    if (!bookingId || loading) return;
+    document.getElementById(`property-booking-${bookingId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [bookings, loading, searchParams]);
+
   const filtered = useMemo(() => {
     const now = new Date();
     return bookings.filter((booking) => {
@@ -97,7 +103,8 @@ export default function LandlordBookings() {
           {filtered.map((booking) => {
             const property = booking.property ?? booking.listing;
             const location = [property?.area, property?.city].filter(Boolean).join(', ');
-            return <Card key={booking.id} className="p-4 sm:p-5">
+            const isTargetBooking = searchParams.get('bookingId') === booking.id;
+            return <Card key={booking.id} id={`property-booking-${booking.id}`} className={`p-4 sm:p-5 ${isTargetBooking ? 'ring-2 ring-emerald-500 ring-offset-2' : ''}`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="font-bold">{property?.title ?? propertyTitles.get(booking.propertyId ?? booking.listingId ?? '') ?? 'Property details unavailable'}</h2>

@@ -125,7 +125,7 @@ export class BoostService {
     return this.prisma.$transaction(async (transaction) => {
       if (idempotencyKey) {
         const lockKey = `boost-order:${userId}:${idempotencyKey}`;
-        await transaction.$queryRaw(
+        await transaction.$executeRaw(
           Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`,
         );
         const existing = await transaction.boostOrder.findFirst({

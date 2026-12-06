@@ -40,6 +40,7 @@ interface Agreement {
   rentalRequest?: {
     selectedHostelRoom?: { roomNumber: string } | null;
     selectedHostelBed?: { bedNumber: string } | null;
+    selectedHotelRoom?: { roomNumber: string; floor?: string | null; roomType?: { name: string; category: string; bedType: string } | null } | null;
   } | null;
 }
 
@@ -158,6 +159,7 @@ const LandlordAgreements = () => {
                         <p className="mt-2 font-semibold text-gray-900">{agreement.property?.title || agreement.listing?.title || listingNames.get(agreement.listingId) || 'Property name unavailable'}</p>
                         <p className="text-sm text-gray-600">{niceType(agreement.property?.propertyType || agreement.listing?.type)}{[agreement.property?.area || agreement.listing?.area, agreement.property?.city || agreement.listing?.city].filter(Boolean).length ? ` · ${[agreement.property?.area || agreement.listing?.area, agreement.property?.city || agreement.listing?.city].filter(Boolean).join(', ')}` : ''}</p>
                         {agreement.rentalRequest?.selectedHostelRoom && <p className="mt-1 rounded-md bg-blue-50 px-2 py-1 text-sm font-semibold text-blue-900">Booked accommodation: Hostel {agreement.rentalRequest.selectedHostelRoom.roomNumber}{agreement.rentalRequest.selectedHostelBed ? `, Bed ${agreement.rentalRequest.selectedHostelBed.bedNumber}` : ', entire room'}</p>}
+                        {agreement.rentalRequest?.selectedHotelRoom && <p className="mt-1 rounded-md bg-blue-50 px-2 py-1 text-sm font-semibold text-blue-900">Booked accommodation: Room {agreement.rentalRequest.selectedHotelRoom.roomNumber}{agreement.rentalRequest.selectedHotelRoom.floor ? `, Floor ${agreement.rentalRequest.selectedHotelRoom.floor}` : ''}{agreement.rentalRequest.selectedHotelRoom.roomType ? ` · ${agreement.rentalRequest.selectedHotelRoom.roomType.category} ${agreement.rentalRequest.selectedHotelRoom.roomType.bedType}` : ''}</p>}
                         {(agreement.property?.address || agreement.listing?.address) && <p className="text-xs text-gray-500">{agreement.property?.address || agreement.listing?.address}</p>}
                         <p className="mt-1 text-[10px] text-gray-500">Agreement ref: {agreement.id.slice(-8).toUpperCase()}</p>
                       </div>

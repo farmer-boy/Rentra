@@ -49,7 +49,7 @@ type RoomType = {
   mealPlan: string;
   amenities: string[];
   numberOfRooms: number;
-  rooms: Array<{ id: string; roomNumber: string; floor: string | null; capacity: number; basePrice: number | null; isAvailable: boolean }>;
+  rooms: Array<{ id: string; roomNumber: string; floor: string | null; capacity: number; basePrice: number | null; isAvailable: boolean; rentalRequests?: Array<{ id: string }> }>;
 };
 
 type HotelUnitAvailability = {
@@ -73,7 +73,9 @@ export default function ListingDetails() {
   const [checkIn, setCheckIn] = useState('');
   const [checkOut, setCheckOut] = useState('');
   const [guests, setGuests] = useState(1);
+  const [selectedHotelFloor, setSelectedHotelFloor] = useState('');
   const [selectedHotelRoomId, setSelectedHotelRoomId] = useState('');
+  const [rentalHotelRoomId, setRentalHotelRoomId] = useState('');
   const [selectedHostelBedId, setSelectedHostelBedId] = useState('');
   const [hostelRequestRoomId, setHostelRequestRoomId] = useState('');
   const [hostelRequestMode, setHostelRequestMode] = useState<'ROOM' | 'BED'>('BED');
@@ -123,6 +125,33 @@ export default function ListingDetails() {
       : '';
   const loading = listingQuery.isPending;
   const ratingError = ratingQuery.isError;
+  const usesHotelInventory = ['HOTEL', 'GUEST_HOUSE', 'RESORT'].includes(listing?.type ?? '');
+  const usesHostelInventory = listing?.type === 'HOSTEL';
+  const hotelRoomAvailability = new Map((hotelAvailabilityQuery.data?.units ?? []).map((unit) => [unit.hotelRoomId, unit.status]));
+  const configuredHotelFloors = Array.from({ length: Math.min(100, hotelDetailsQuery.data?.hotel?.totalFloors ?? 0) }, (_, index) => `Floor ${index + 1}`);
+  const observedHotelFloors = roomTypesQuery.data?.flatMap((roomType) => roomType.rooms.map((room) => room.floor ?? 'Unassigned')) ?? [];
+  const hotelFloorOptions = [...new Set([...configuredHotelFloors, ...observedHotelFloors])].sort((left, right) => {
+    const leftNumber = Number(left.match(/\d+/)?.[0] ?? Number.MAX_SAFE_INTEGER);
+    const rightNumber = Number(right.match(/\d+/)?.[0] ?? Number.MAX_SAFE_INTEGER);
+    return leftNumber - rightNumber || left.localeCompare(right);
+  });
+  const activeHotelFloor = selectedHotelFloor || hotelFloorOptions[0] || '';
+  useEffect(() => {
+    if (hotelFloorOptions.length && !hotelFloorOptions.includes(selectedHotelFloor)) {
+      setSelectedHotelFloor(hotelFloorOptions[0]);
+    }
+  }, [hotelFloorOptions.join('|'), selectedHotelFloor]);
+  const hotelRoomOptions = roomTypesQuery.data?.flatMap((roomType) =>
+    roomType.rooms.filter((room) => (room.floor ?? 'Unassigned') === activeHotelFloor && room.isAvailable && (!hasValidStay || hotelRoomAvailability.get(room.id) === 'AVAILABLE')).map((room) => ({
+      ...room,
+      typeName: `${roomType.category.replaceAll('_', ' ')} ${roomType.bedType.replaceAll('_', ' ')}`,
+    })),
+  ) ?? [];
+  useEffect(() => {
+    if (hasValidStay && !hotelAvailabilityQuery.isPending && !hotelAvailabilityQuery.isError && selectedHotelRoomId && !hotelRoomOptions.some((room) => room.id === selectedHotelRoomId)) {
+      setSelectedHotelRoomId('');
+    }
+  }, [hasValidStay, hotelAvailabilityQuery.isPending, hotelAvailabilityQuery.isError, hotelRoomOptions, selectedHotelRoomId]);
   useEffect(() => {
     if (!id || isAdmin) return;
     const sessionKey = 'rentra-view-session';
@@ -182,6 +211,7 @@ export default function ListingDetails() {
       toast.error('Choose a free hostel room and either the whole room or one free bed.');
       return;
     }
+    if (usesHotelInventory && !rentalHotelRoomId) { toast.error('Choose an available hotel room first.'); return; }
     setActionPending(true);
     try {
       await rentalRequestsAPI.create(listing.propertyId, {
@@ -191,6 +221,7 @@ export default function ListingDetails() {
         message: requestMessage.trim() || undefined,
         ...(usesHostelInventory && { selectedHostelRoomId: hostelRequestRoomId }),
         ...(usesHostelInventory && hostelRequestMode === 'BED' && { selectedHostelBedId: hostelRequestBedId }),
+        ...(usesHotelInventory && { selectedHotelRoomId: rentalHotelRoomId }),
       });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['rental-requests'] }),
@@ -262,20 +293,6 @@ export default function ListingDetails() {
   const roles = user?.roles ?? (user?.role ? [user.role] : []);
   const canRent = roles.includes('TENANT');
   const isShortTerm = ['DAILY', 'NIGHTLY', 'WEEKLY'].includes(listing.rentalDuration);
-  const usesHotelInventory = ['HOTEL', 'GUEST_HOUSE', 'RESORT'].includes(listing.type);
-  const usesHostelInventory = listing.type === 'HOSTEL';
-  const hotelRoomAvailability = new Map((hotelAvailabilityQuery.data?.units ?? []).map((unit) => [unit.hotelRoomId, unit.status]));
-  const hotelRoomOptions = roomTypesQuery.data?.flatMap((roomType) =>
-    roomType.rooms.filter((room) => room.isAvailable && (!hasValidStay || hotelRoomAvailability.get(room.id) === 'AVAILABLE')).map((room) => ({
-      ...room,
-      typeName: `${roomType.category.replaceAll('_', ' ')} ${roomType.bedType.replaceAll('_', ' ')}`,
-    })),
-  ) ?? [];
-  useEffect(() => {
-    if (hasValidStay && !hotelAvailabilityQuery.isPending && !hotelAvailabilityQuery.isError && selectedHotelRoomId && !hotelRoomOptions.some((room) => room.id === selectedHotelRoomId)) {
-      setSelectedHotelRoomId('');
-    }
-  }, [hasValidStay, hotelAvailabilityQuery.isPending, hotelAvailabilityQuery.isError, hotelRoomOptions, selectedHotelRoomId]);
   const hostelBedOptions = listing.hostelRooms?.flatMap((room) =>
     room.beds.filter((bed) => bed.status === 'AVAILABLE').map((bed) => ({
       ...bed,
@@ -292,7 +309,7 @@ export default function ListingDetails() {
   const hostelRequestBeds = listing.hostelRooms?.find((room) => room.id === hostelRequestRoomId)?.beds.filter((bed) => bed.status === 'AVAILABLE') ?? [];
   const reviews: PropertyReviewRecord[] = propertyReviewsQuery.data?.data ?? [];
   return (
-    <div className="mx-auto max-w-6xl space-y-5 px-3 pb-10 text-text sm:px-5 lg:px-6">
+    <div className="mx-auto min-w-0 max-w-6xl space-y-5 overflow-x-hidden px-3 pb-10 text-text sm:px-5 lg:px-6">
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.35fr_1fr]">
         <section className="min-w-0 space-y-3 rounded-2xl border border-border bg-surface p-3 shadow-sm sm:p-4">
           <div className="relative h-[min(55vw,440px)] min-h-[260px] overflow-hidden rounded-xl bg-surface2">
@@ -351,44 +368,6 @@ export default function ListingDetails() {
               <div className="rounded-xl border border-border bg-surface2/50 p-3"><Ruler className="mx-auto mb-1 text-primary" size={19} /><strong>{listing.sqft.toLocaleString()}</strong><p className="text-xs text-text-muted">sqft</p></div>
             </>}
           </div>
-          {usesHotelInventory && <section className="mt-4 rounded-xl border border-border bg-surface2/40 p-4">
-            <h2 className="font-bold">Hotel and room details</h2>
-            {hotelDetailsQuery.data?.hotel && <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-text-muted">
-              {hotelDetailsQuery.data.hotel.starRating != null && <span><strong>{hotelDetailsQuery.data.hotel.starRating} star</strong> rating</span>}
-              {hotelDetailsQuery.data.hotel.totalFloors != null && <span><strong>{hotelDetailsQuery.data.hotel.totalFloors}</strong> floors</span>}
-              {hotelDetailsQuery.data.hotel.checkInTime && <span>Check-in <strong>{hotelDetailsQuery.data.hotel.checkInTime}</strong></span>}
-              {hotelDetailsQuery.data.hotel.checkOutTime && <span>Check-out <strong>{hotelDetailsQuery.data.hotel.checkOutTime}</strong></span>}
-            </div>}
-            {!!hotelDetailsQuery.data?.hotel?.facilities?.length && <div className="mt-3 flex flex-wrap gap-2">{hotelDetailsQuery.data.hotel.facilities.map((facility) => <span key={facility} className="rounded-full border border-border bg-surface px-2.5 py-1 text-xs">{facility}</span>)}</div>}
-            <h3 className="mt-4 text-sm font-semibold">Room types and nightly rates</h3>
-            {roomTypesQuery.isPending ? <p className="mt-2 text-sm text-text-muted">Loading room types…</p>
-              : roomTypesQuery.isError ? <p role="alert" className="mt-2 text-sm text-red-600">Room types could not be loaded.</p>
-                : roomTypesQuery.data?.length ? <div className="mt-2 grid gap-2 sm:grid-cols-2">{roomTypesQuery.data.map((roomType) => <article key={roomType.id} className="rounded-lg border border-border bg-surface p-3 text-sm">
-                  <div className="flex items-start justify-between gap-3"><div><h4 className="font-semibold">{roomType.category.replaceAll('_', ' ')} · {roomType.bedType.replaceAll('_', ' ')}</h4><p className="mt-1 text-xs text-text-muted">Up to {roomType.capacity} guests · {roomType.numberOfRooms} rooms</p></div><strong className="shrink-0 text-primary">PKR {roomType.price.toLocaleString()} / night</strong></div>
-                  <p className="mt-2 text-xs text-text-muted">{roomType.attachedBathroom ? 'Attached bathroom' : 'Shared bathroom'} · {roomType.mealPlan.replaceAll('_', ' ').toLowerCase()}{roomType.floors.length ? ` · Floor: ${roomType.floors.join(', ')}` : ''}</p>
-                  {!!roomType.amenities.length && <p className="mt-1 text-xs text-text-muted">Facilities: {roomType.amenities.join(', ')}</p>}
-                </article>)}</div> : <p className="mt-2 text-sm text-text-muted">Room type details have not been added yet.</p>}
-            {!!roomTypesQuery.data?.some((roomType) => roomType.rooms.length) && <section className="mt-4 rounded-lg border border-border bg-surface p-3">
-              <h3 className="font-semibold">Individual room availability</h3>
-              <p className="mt-1 text-xs text-text-muted">Choose check-in and check-out dates to see the status of each exact room. A booking blocks that room for its dates; other rooms stay available.</p>
-              {hotelAvailabilityQuery.isError && hasValidStay && <p role="alert" className="mt-2 text-xs text-red-600">Room availability could not be checked. <button type="button" className="underline" onClick={() => void hotelAvailabilityQuery.refetch()}>Retry</button></p>}
-              <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{roomTypesQuery.data.flatMap((roomType) => roomType.rooms.map((room) => {
-                const status = !room.isAvailable ? 'UNAVAILABLE'
-                  : !hasValidStay ? 'SELECT DATES'
-                    : hotelAvailabilityQuery.isPending ? 'CHECKING'
-                      : hotelAvailabilityQuery.isError ? 'CHECK FAILED'
-                        : hotelRoomAvailability.get(room.id) ?? 'UNAVAILABLE';
-                const statusClass = status === 'AVAILABLE' ? 'bg-emerald-50 text-emerald-800'
-                  : status === 'BOOKED' || status === 'HOLD' ? 'bg-rose-50 text-rose-800'
-                    : status === 'SELECT DATES' || status === 'CHECKING' ? 'bg-blue-50 text-blue-800'
-                      : 'bg-gray-100 text-gray-700';
-                return <div key={room.id} className="flex items-center justify-between gap-2 rounded-md border border-border px-2.5 py-2 text-xs">
-                  <span><strong>Room {room.roomNumber}</strong>{room.floor ? ` · Floor ${room.floor}` : ''}<span className="block text-text-muted">{roomType.category.replaceAll('_', ' ')} · {roomType.bedType.replaceAll('_', ' ')} · Rs. {(room.basePrice ?? roomType.price).toLocaleString()} / night</span></span>
-                  <span className={`shrink-0 rounded-full px-2 py-1 font-semibold ${statusClass}`}>{status}</span>
-                </div>;
-              }))}</div>
-            </section>}
-          </section>}
           <div className="flex flex-wrap gap-2 border-t border-border pt-4">
             <span className="rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary"><Check size={13} className="mr-1 inline" />{listing.furnishedStatus.replaceAll('_', ' ')}</span>
             {amenities.map((amenity) => <span key={amenity} className="rounded-full border border-border bg-surface2 px-3 py-1.5 text-xs text-text-muted">{amenity}</span>)}
@@ -399,6 +378,57 @@ export default function ListingDetails() {
           </div>
         </section>
       </div>
+
+      {usesHotelInventory && <section className="min-w-0 space-y-4 rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-6">
+        <div>
+          <h2 className="text-lg font-bold">Hotel and room details</h2>
+          {hotelDetailsQuery.data?.hotel && <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-text-muted">
+            {hotelDetailsQuery.data.hotel.starRating != null && <span><strong>{hotelDetailsQuery.data.hotel.starRating} star</strong> rating</span>}
+            {hotelDetailsQuery.data.hotel.totalFloors != null && <span><strong>{hotelDetailsQuery.data.hotel.totalFloors}</strong> floors</span>}
+            {hotelDetailsQuery.data.hotel.checkInTime && <span>Check-in <strong>{hotelDetailsQuery.data.hotel.checkInTime}</strong></span>}
+            {hotelDetailsQuery.data.hotel.checkOutTime && <span>Check-out <strong>{hotelDetailsQuery.data.hotel.checkOutTime}</strong></span>}
+          </div>}
+          {!!hotelDetailsQuery.data?.hotel?.facilities?.length && <div className="mt-3 flex flex-wrap gap-2">{hotelDetailsQuery.data.hotel.facilities.map((facility) => <span key={facility} className="rounded-full border border-border bg-surface2 px-2.5 py-1 text-xs">{facility}</span>)}</div>}
+        </div>
+        <div>
+          <h3 className="text-sm font-semibold">Room types and nightly rates</h3>
+          {roomTypesQuery.isPending ? <p className="mt-2 text-sm text-text-muted">Loading room types…</p>
+            : roomTypesQuery.isError ? <p role="alert" className="mt-2 text-sm text-red-600">Room types could not be loaded.</p>
+              : roomTypesQuery.data?.length ? <div className="mt-2 grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">{roomTypesQuery.data.map((roomType) => <article key={roomType.id} className="min-w-0 overflow-hidden rounded-lg border border-border bg-surface2/40 p-3 text-sm">
+                <h4 className="break-words font-semibold">{roomType.category.replaceAll('_', ' ')} · {roomType.bedType.replaceAll('_', ' ')}</h4>
+                <p className="mt-1 text-xs text-text-muted">Up to {roomType.capacity} guests · {roomType.numberOfRooms} rooms</p>
+                <strong className="mt-2 block break-words text-primary">PKR {roomType.price.toLocaleString()} / night</strong>
+                <p className="mt-2 break-words text-xs text-text-muted">{roomType.attachedBathroom ? 'Attached bathroom' : 'Shared bathroom'} · {roomType.mealPlan.replaceAll('_', ' ').toLowerCase()}{roomType.floors.length ? ` · Floor: ${roomType.floors.join(', ')}` : ''}</p>
+                {!!roomType.amenities.length && <p className="mt-1 break-words text-xs text-text-muted">Facilities: {roomType.amenities.join(', ')}</p>}
+              </article>)}</div> : <p className="mt-2 text-sm text-text-muted">Room type details have not been added yet.</p>}
+        </div>
+        {!!roomTypesQuery.data?.some((roomType) => roomType.rooms.length) && <section className="min-w-0 rounded-xl border border-border bg-surface2/40 p-3 sm:p-4">
+          <h3 className="font-semibold">Individual room availability</h3>
+          <label className="mt-3 block w-full max-w-sm text-xs font-medium">Choose floor
+            <select value={activeHotelFloor} onChange={(event) => { setSelectedHotelFloor(event.target.value); setSelectedHotelRoomId(''); setRentalHotelRoomId(''); }} className="mt-1 w-full min-w-0 rounded-lg border border-border bg-surface px-3 py-2 text-sm">
+              {hotelFloorOptions.map((floor) => <option key={floor} value={floor}>{floor}</option>)}
+            </select>
+          </label>
+          <p className="mt-2 text-xs text-text-muted">Choose check-in and check-out dates to see each room’s status. A booking blocks that room for its dates; other rooms remain available.</p>
+          {hotelAvailabilityQuery.isError && hasValidStay && <p role="alert" className="mt-2 text-xs text-red-600">Room availability could not be checked. <button type="button" className="underline" onClick={() => void hotelAvailabilityQuery.refetch()}>Retry</button></p>}
+          <div className="mt-3 grid min-w-0 gap-2 sm:grid-cols-2 lg:grid-cols-3">{roomTypesQuery.data.flatMap((roomType) => roomType.rooms.filter((room) => (room.floor ?? 'Unassigned') === activeHotelFloor).map((room) => {
+            const status = !room.isAvailable ? room.rentalRequests?.length ? 'RESERVED' : 'BOOKED'
+              : !hasValidStay ? 'SELECT DATES'
+                : hotelAvailabilityQuery.isPending ? 'CHECKING'
+                  : hotelAvailabilityQuery.isError ? 'CHECK FAILED'
+                    : hotelRoomAvailability.get(room.id) ?? 'UNAVAILABLE';
+            const statusClass = status === 'AVAILABLE' ? 'bg-emerald-50 text-emerald-800'
+              : status === 'BOOKED' || status === 'HOLD' ? 'bg-rose-50 text-rose-800'
+                : status === 'RESERVED' ? 'bg-amber-50 text-amber-800'
+                  : status === 'SELECT DATES' || status === 'CHECKING' ? 'bg-blue-50 text-blue-800'
+                    : 'bg-gray-100 text-gray-700';
+            return <div key={room.id} className="flex min-w-0 items-center justify-between gap-2 rounded-md border border-border bg-surface px-2.5 py-2 text-xs">
+              <span className="min-w-0 break-words"><strong>Room {room.roomNumber}</strong>{room.floor ? ` · ${room.floor}` : ''}<span className="block break-words text-text-muted">{roomType.category.replaceAll('_', ' ')} · {roomType.bedType.replaceAll('_', ' ')} · Rs. {(room.basePrice ?? roomType.price).toLocaleString()} / night</span></span>
+              <span className={`shrink-0 rounded-full px-2 py-1 font-semibold ${statusClass}`}>{status}</span>
+            </div>;
+          }))}</div>
+        </section>}
+      </section>}
 
       <section className="grid grid-cols-1 items-start gap-5 md:grid-cols-[1.4fr_1fr]">
         <div className="min-w-0 space-y-5">
@@ -505,6 +535,17 @@ export default function ListingDetails() {
                 <p className="text-xs leading-5 text-gray-500">The backend rechecks the selected dates, inventory, and price. A booking request is not a completed or paid reservation. Online payment is not currently configured.</p>
               </> : <>
                 <h3 className="font-semibold">Request this rental</h3>
+                {usesHotelInventory && <div className="space-y-2 rounded-xl border border-border bg-surface2/50 p-3">
+                  <p className="text-sm font-semibold">Choose the exact hotel room for your agreement</p>
+                  {roomTypesQuery.isError ? <p role="alert" className="text-xs text-red-600">Room inventory could not be loaded. <button type="button" className="underline" onClick={() => void roomTypesQuery.refetch()}>Retry</button></p> : <label className="block text-xs">Available room
+                    <select value={rentalHotelRoomId} onChange={(event) => setRentalHotelRoomId(event.target.value)} className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm">
+                      <option value="">{roomTypesQuery.isPending ? 'Loading rooms...' : 'Select a room'}</option>
+                      {hotelRoomOptions.filter((room) => room.capacity >= guests).map((room) => <option key={room.id} value={room.id}>{room.typeName} · {room.roomNumber}{room.floor ? ` · Floor ${room.floor}` : ''}</option>)}
+                    </select>
+                  </label>}
+                  {hotelRoomOptions.length === 0 && !roomTypesQuery.isPending && <p className="text-xs text-amber-700">No unreserved hotel rooms are available. Other room types remain visible on this listing.</p>}
+                  <p className="text-xs text-text-muted">The selected room is held for this request and becomes booked if the landlord accepts and creates the agreement. Other rooms stay available.</p>
+                </div>}
                 {usesHostelInventory && <div className="space-y-2 rounded-xl border border-border bg-surface2/50 p-3">
                   <p className="text-sm font-semibold">Choose your hostel accommodation</p>
                   <label className="block text-xs">What do you need?
@@ -531,7 +572,7 @@ export default function ListingDetails() {
                 <label className="block text-xs">Duration (months)<input type="number" min={1} value={duration} onChange={(event) => setDuration(Number(event.target.value))} className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15" /></label>
                 <label className="block text-xs">Occupants<input type="number" min={1} max={usesHostelInventory ? (hostelRequestMode === 'BED' ? 1 : listing.hostelRooms?.find((room) => room.id === hostelRequestRoomId)?.capacity ?? 1) : undefined} value={guests} onChange={(event) => setGuests(Number(event.target.value))} className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15" /></label>
                 <label className="block text-xs">Message (optional)<textarea maxLength={2000} value={requestMessage} onChange={(event) => setRequestMessage(event.target.value)} className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15" /></label>
-                <button disabled={actionPending} onClick={() => void submitRentalRequest()} className="w-full rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-primary-contrast disabled:opacity-50">{actionPending ? 'Sending request...' : 'Send rental request'}</button>
+                <button disabled={actionPending || (usesHotelInventory && (roomTypesQuery.isPending || roomTypesQuery.isError || hotelRoomOptions.length === 0))} onClick={() => void submitRentalRequest()} className="w-full rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-primary-contrast disabled:opacity-50">{actionPending ? 'Sending request...' : 'Send rental request'}</button>
               </>}
             </div>
           ) : listing.propertyId && !isAuthenticated ? (

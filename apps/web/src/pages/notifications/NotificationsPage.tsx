@@ -16,7 +16,7 @@ interface Notification {
   message: string;
   isRead: boolean;
   createdAt: string;
-  data?: { href?: string; conversationId?: string; ticketId?: string; rentalRequestId?: string } | null;
+  data?: { href?: string; conversationId?: string; ticketId?: string; rentalRequestId?: string; bookingId?: string } | null;
 }
 
 export default function NotificationsPage() {
@@ -52,11 +52,17 @@ export default function NotificationsPage() {
       navigate(`${isAdmin ? '/admin' : '/dashboard'}/support?ticketId=${encodeURIComponent(data.ticketId)}`);
       return;
     }
-    if (data?.rentalRequestId && !data.href) {
+    if (data?.rentalRequestId) {
       const landlordAccess = (user?.roles ?? (user?.role ? [user.role] : [])).includes('LANDLORD');
       navigate(landlordAccess
         ? `/dashboard/received-requests?requestId=${encodeURIComponent(data.rentalRequestId)}`
-        : '/dashboard/my-requests');
+        : data.href?.startsWith('/') && !data.href.startsWith('//')
+          ? data.href
+          : '/dashboard/my-requests');
+      return;
+    }
+    if (data?.bookingId) {
+      navigate(`/dashboard/property-bookings?bookingId=${encodeURIComponent(data.bookingId)}`);
       return;
     }
     if (data?.href?.startsWith('/') && !data.href.startsWith('//')) navigate(data.href);

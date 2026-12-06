@@ -70,12 +70,26 @@ export class PropertiesService {
     if (hotelRoomTypes.some((roomType) => roomType.price <= 0)) {
       throw new BadRequestException('Every hotel room type must have a nightly price greater than zero');
     }
+    for (const roomType of hotelRoomTypes) {
+      if (roomType.floorRoomCounts) {
+        const floorTotal = roomType.floorRoomCounts.reduce((sum, item) => sum + item.numberOfRooms, 0);
+        if (floorTotal !== roomType.numberOfRooms) {
+          throw new BadRequestException(`Floor room counts for ${roomType.name} must add up to ${roomType.numberOfRooms}`);
+        }
+        if (roomType.floorRoomCounts.some((item) => item.numberOfRooms > 0 && !item.floor.trim())) {
+          throw new BadRequestException('Every assigned room must have a floor');
+        }
+      }
+    }
     const propertyPrice = usesHotelInventory
       ? Math.min(...hotelRoomTypes.map((roomType) => roomType.price))
       : dto.price;
     const hotelRoomCount = usesHotelInventory
       ? hotelRoomTypes.reduce((count, roomType) => count + roomType.numberOfRooms, 0)
       : 0;
+    if (usesHotelInventory && dto.hotelRoomCount !== undefined && dto.hotelRoomCount !== hotelRoomCount) {
+      throw new BadRequestException(`Room type quantities total ${hotelRoomCount}, but hotelRoomCount is ${dto.hotelRoomCount}`);
+    }
     if (hotelRoomCount > 500) {
       throw new BadRequestException('Hotel inventory cannot exceed 500 rooms per property');
     }
@@ -261,6 +275,13 @@ export class PropertiesService {
         });
         let nextHotelRoomNumber = 1;
         for (const roomInput of hotelRoomTypes) {
+          const floorRoomCounts = roomInput.floorRoomCounts;
+          const floors = floorRoomCounts?.length
+            ? [...new Set(floorRoomCounts.filter((item) => item.numberOfRooms > 0).map((item) => item.floor.trim()))]
+            : roomInput.floors ?? [];
+          const assignedFloors = floorRoomCounts?.length
+            ? floorRoomCounts.flatMap((item) => Array.from({ length: item.numberOfRooms }, () => item.floor.trim()))
+            : [];
           const roomType = await transaction.roomType.create({
             data: {
               hotelId: hotel.id,
@@ -268,7 +289,7 @@ export class PropertiesService {
               bedType: roomInput.bedType ?? 'DOUBLE',
               category: roomInput.category ?? 'STANDARD',
               attachedBathroom: roomInput.attachedBathroom ?? false,
-              floors: roomInput.floors ?? [],
+              floors,
               capacity: roomInput.capacity,
               price: roomInput.price,
               mealPlan: roomInput.mealPlan ?? 'ROOM_ONLY',
@@ -281,8 +302,10 @@ export class PropertiesService {
               hotelId: hotel.id,
               roomTypeId: roomType.id,
               roomNumber: `Room ${nextHotelRoomNumber++}`,
-              floor: roomInput.floors?.length
-                ? roomInput.floors[roomIndex % roomInput.floors.length]
+              floor: assignedFloors.length
+                ? assignedFloors[roomIndex]
+                : roomInput.floors?.length
+                  ? roomInput.floors[roomIndex % roomInput.floors.length]
                 : null,
               capacity: roomInput.capacity,
               basePrice: roomInput.price,
@@ -610,7 +633,7 @@ export class PropertiesService {
     });
 
     return this.prisma.$transaction(async (transaction) => {
-      await transaction.$queryRaw(Prisma.sql`
+      await transaction.$executeRaw(Prisma.sql`
         SELECT pg_advisory_xact_lock(hashtext(${propertyId}), hashtext(${identityKey}))
       `);
 
@@ -1616,7 +1639,10 @@ export class PropertiesService {
       },
       hotel: {
         include: {
-          roomTypes: { orderBy: [{ price: 'asc' }, { name: 'asc' }] },
+          roomTypes: {
+            orderBy: [{ price: 'asc' }, { name: 'asc' }],
+            include: { rooms: { select: { floor: true } } },
+          },
           rooms: { select: { capacity: true } },
         },
       },

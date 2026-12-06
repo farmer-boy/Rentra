@@ -46,11 +46,18 @@ export class RentalRequestsService {
       throw new BadRequestException('You cannot request your own property');
     }
     const isHostel = property.propertyType === PropertyType.HOSTEL;
+    const isHotelInventory = property.propertyType === PropertyType.HOTEL || property.propertyType === PropertyType.GUEST_HOUSE || property.propertyType === PropertyType.RESORT;
     if (isHostel && !dto.selectedHostelRoomId) {
       throw new BadRequestException('Choose a hostel room and either the whole room or one available bed');
     }
+    if (isHotelInventory && !dto.selectedHotelRoomId) {
+      throw new BadRequestException('Choose an available hotel room for this rental request');
+    }
     if (!isHostel && (dto.selectedHostelRoomId || dto.selectedHostelBedId)) {
       throw new BadRequestException('Hostel room or bed selection is only valid for hostel properties');
+    }
+    if (!isHotelInventory && dto.selectedHotelRoomId) {
+      throw new BadRequestException('Hotel room selection is only valid for hotel, guest-house, or resort properties');
     }
     if (dto.selectedHostelBedId && !dto.selectedHostelRoomId) {
       throw new BadRequestException('Choose the room that contains this bed');
@@ -110,6 +117,24 @@ export class RentalRequestsService {
           }
           await this.syncHostelAvailability(transaction, listingId, room.id);
         }
+        if (isHotelInventory) {
+          const room = await transaction.hotelRoom.findFirst({
+            where: {
+              id: dto.selectedHotelRoomId,
+              hotel: { propertyId },
+              isAvailable: true,
+              bookings: { none: { status: { in: ['PENDING', 'PAYMENT_PENDING', 'HELD', 'CONFIRMED'] } } },
+            },
+            select: { id: true, capacity: true },
+          });
+          if (!room) throw new ConflictException('That hotel room is no longer available. Refresh the listing and choose another room.');
+          if (room.capacity < (dto.occupants ?? 1)) throw new BadRequestException('The selected hotel room does not have enough guest capacity');
+          const reserved = await transaction.hotelRoom.updateMany({
+            where: { id: room.id, isAvailable: true },
+            data: { isAvailable: false },
+          });
+          if (reserved.count !== 1) throw new ConflictException('That hotel room was just reserved by another tenant');
+        }
         const existing = await transaction.rentalRequest.findFirst({
           where: {
             tenantId,
@@ -161,6 +186,7 @@ export class RentalRequestsService {
             occupants: dto.occupants ?? 1,
             selectedHostelRoomId: dto.selectedHostelRoomId,
             selectedHostelBedId: dto.selectedHostelBedId,
+            selectedHotelRoomId: dto.selectedHotelRoomId,
             message: dto.message?.trim(),
             status: RentalRequestStatus.PENDING,
           },
@@ -251,8 +277,9 @@ export class RentalRequestsService {
         tenantId: true,
         landlordId: true,
         status: true,
-        selectedHostelRoom: { select: { roomNumber: true } },
+      selectedHostelRoom: { select: { roomNumber: true } },
         selectedHostelBed: { select: { bedNumber: true } },
+      selectedHotelRoom: { select: { roomNumber: true, floor: true, roomType: { select: { name: true, category: true, bedType: true } } } },
         moveInDate: true,
         durationMonths: true,
         occupants: true,
@@ -380,6 +407,11 @@ export class RentalRequestsService {
         message: request.message,
         hostelRoom: request.selectedHostelRoom?.roomNumber ?? null,
         hostelBed: request.selectedHostelBed?.bedNumber ?? null,
+        hotelRoom: request.selectedHotelRoom ? {
+          roomNumber: request.selectedHotelRoom.roomNumber,
+          floor: request.selectedHotelRoom.floor,
+          roomType: request.selectedHotelRoom.roomType,
+        } : null,
         createdAt: request.createdAt,
         property: request.property
           ? {
@@ -524,6 +556,8 @@ export class RentalRequestsService {
           select: { capacity: true, price: true },
         })
       : null;
+    const isHotelInventory = request.property.propertyType === PropertyType.HOTEL || request.property.propertyType === PropertyType.GUEST_HOUSE || request.property.propertyType === PropertyType.RESORT;
+    if (isHotelInventory && !request.selectedHotelRoomId) throw new BadRequestException('This hotel request has no room selection');
     const hostelMonthlyRent = selectedHostelRoom
       ? selectedHostelRoom.price * (request.selectedHostelBedId ? 1 : selectedHostelRoom.capacity)
       : null;
@@ -550,7 +584,8 @@ export class RentalRequestsService {
       await transaction.$executeRaw(
         Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${request.propertyId}))`,
       );
-      const activeAgreement = request.property?.propertyType === PropertyType.HOSTEL
+      const usesUnitInventory = request.property?.propertyType === PropertyType.HOSTEL || isHotelInventory;
+      const activeAgreement = usesUnitInventory
         ? null
         : await transaction.agreement.findFirst({
             where: { propertyId: request.propertyId, status: AgreementStatus.ACTIVE },
@@ -574,6 +609,22 @@ export class RentalRequestsService {
             });
         if (!reservedBeds.count) throw new ConflictException('The selected hostel inventory is no longer reserved for this request');
         await this.syncHostelAvailability(transaction, listing.id, request.selectedHostelRoomId);
+      }
+      if (isHotelInventory) {
+        const selectedRoom = await transaction.hotelRoom.findFirst({
+          where: { id: request.selectedHotelRoomId!, hotel: { propertyId: request.propertyId! }, isAvailable: false },
+          select: { id: true },
+        });
+        if (!selectedRoom) throw new ConflictException('The selected hotel room is no longer reserved for this request');
+        const activeRoomAgreement = await transaction.agreement.findFirst({
+          where: {
+            propertyId: request.propertyId,
+            status: AgreementStatus.ACTIVE,
+            rentalRequest: { is: { selectedHotelRoomId: selectedRoom.id } },
+          },
+          select: { id: true },
+        });
+        if (activeRoomAgreement) throw new ConflictException('This hotel room already has an active agreement');
       }
       const transition = await transaction.rentalRequest.updateMany({
         where: {
@@ -620,12 +671,15 @@ export class RentalRequestsService {
             ] }
           : { OR: [{ selectedHostelRoomId: request.selectedHostelRoomId }, { selectedHostelRoomId: null }] }
         : {};
+      const competingInventoryFilter = request.property?.propertyType === PropertyType.HOSTEL
+        ? conflictingHostelRequests
+        : isHotelInventory ? { selectedHotelRoomId: request.selectedHotelRoomId } : {};
       const competingRequests = await transaction.rentalRequest.findMany({
         where: {
           propertyId: request.propertyId,
           tenantId: { not: request.tenantId },
           status: RentalRequestStatus.PENDING,
-          ...(request.property?.propertyType === PropertyType.HOSTEL && conflictingHostelRequests),
+          ...((request.property?.propertyType === PropertyType.HOSTEL || isHotelInventory) && competingInventoryFilter),
         },
         select: { id: true, tenantId: true },
       });
@@ -733,6 +787,7 @@ export class RentalRequestsService {
           request,
         );
       }
+      if (request.selectedHotelRoomId) await transaction.hotelRoom.updateMany({ where: { id: request.selectedHotelRoomId, isAvailable: false }, data: { isAvailable: true } });
       await transaction.notification.create({
         data: {
           userId: request.tenantId,
@@ -892,6 +947,7 @@ export class RentalRequestsService {
       });
       if (transition.count !== 1) throw new BadRequestException('Only pending requests can be cancelled');
       await this.releaseHostelRequestInventory(transaction, requestId, request.listingId ?? undefined);
+      if (request.selectedHotelRoomId) await transaction.hotelRoom.updateMany({ where: { id: request.selectedHotelRoomId, isAvailable: false }, data: { isAvailable: true } });
       return transaction.rentalRequest.findUniqueOrThrow({
         where: { id: requestId },
         include: this.requestInclude(),
@@ -928,13 +984,17 @@ export class RentalRequestsService {
     knownRequest?: {
       selectedHostelRoomId: string | null;
       selectedHostelBedId: string | null;
+      selectedHotelRoomId: string | null;
       listingId: string | null;
     },
   ) {
     const request = knownRequest ?? await transaction.rentalRequest.findUnique({
       where: { id: requestId },
-      select: { selectedHostelRoomId: true, selectedHostelBedId: true, listingId: true },
+      select: { selectedHostelRoomId: true, selectedHostelBedId: true, selectedHotelRoomId: true, listingId: true },
     });
+    if (request?.selectedHotelRoomId) {
+      await transaction.hotelRoom.updateMany({ where: { id: request.selectedHotelRoomId, isAvailable: false }, data: { isAvailable: true } });
+    }
     if (!request?.selectedHostelRoomId) return;
     const statuses = includeOccupied
       ? { in: [HostelBedStatus.RESERVED, HostelBedStatus.OCCUPIED] }
@@ -1047,6 +1107,7 @@ export class RentalRequestsService {
       },
       selectedHostelRoom: { select: { id: true, roomNumber: true, capacity: true } },
       selectedHostelBed: { select: { id: true, bedNumber: true } },
+      selectedHotelRoom: { select: { id: true, roomNumber: true, floor: true, roomType: { select: { name: true, category: true, bedType: true } } } },
     } satisfies Prisma.RentalRequestInclude;
   }
 }

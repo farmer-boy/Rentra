@@ -165,12 +165,12 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
       const lockKey = dto.bookingId
         ? `booking:${dto.bookingId}`
         : `agreement:${dto.agreementId}:${dto.billingMonth}`;
-      await transaction.$queryRaw(
+      await transaction.$executeRaw(
         Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`,
       );
       if (idempotencyKey) {
         const idempotencyLockKey = `idempotency:${userId}:${idempotencyKey}`;
-        await transaction.$queryRaw(
+        await transaction.$executeRaw(
           Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${idempotencyLockKey}))`,
         );
       }
@@ -400,7 +400,7 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
       );
     }
     const payment = await this.prisma.$transaction(async (transaction) => {
-      await transaction.$queryRaw(
+      await transaction.$executeRaw(
         Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${created.payment.id}))`,
       );
       await transaction.payment.updateMany({
@@ -433,7 +433,7 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
   ) {
     const billingMonth = new Date(`${dto.billingMonth}-01T00:00:00.000Z`);
     const payment = await this.prisma.$transaction(async (transaction) => {
-      await transaction.$queryRaw(
+      await transaction.$executeRaw(
         Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`manual-rent:${agreementId}:${dto.billingMonth}`}))`,
       );
       const agreement = await transaction.agreement.findFirst({
@@ -671,7 +671,7 @@ export class PaymentsService implements OnModuleInit, OnModuleDestroy {
     if (FINAL_PAYMENT_STATUSES.includes(payment.status)) return payment;
 
     return this.prisma.$transaction(async (transaction) => {
-      await transaction.$queryRaw(
+      await transaction.$executeRaw(
         Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${payment.id}))`,
       );
       const current = await transaction.payment.findUnique({

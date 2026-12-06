@@ -889,7 +889,7 @@ export class AgreementsService {
           status: AgreementStatus.ACTIVE,
           endDate: { lte: new Date() },
         },
-        select: { id: true, rentalRequestId: true },
+      select: { id: true, rentalRequestId: true },
       });
       if (!elapsed.length) return;
       await transaction.agreement.updateMany({
@@ -908,9 +908,13 @@ export class AgreementsService {
   ) {
     const request = await transaction.rentalRequest.findUnique({
       where: { id: rentalRequestId },
-      select: { selectedHostelRoomId: true, selectedHostelBedId: true, listingId: true },
+      select: { selectedHostelRoomId: true, selectedHostelBedId: true, selectedHotelRoomId: true, listingId: true },
     });
-    if (!request?.selectedHostelRoomId) return;
+    if (!request) return;
+    if (request.selectedHotelRoomId) {
+      await transaction.hotelRoom.updateMany({ where: { id: request.selectedHotelRoomId, isAvailable: false }, data: { isAvailable: true } });
+    }
+    if (!request.selectedHostelRoomId) return;
     const status = { in: [HostelBedStatus.RESERVED, HostelBedStatus.OCCUPIED] };
     if (request.selectedHostelBedId) {
       await transaction.hostelBed.updateMany({ where: { id: request.selectedHostelBedId, status }, data: { status: HostelBedStatus.AVAILABLE } });
@@ -972,6 +976,7 @@ export class AgreementsService {
           durationMonths: true,
           selectedHostelRoom: { select: { id: true, roomNumber: true } },
           selectedHostelBed: { select: { id: true, bedNumber: true } },
+          selectedHotelRoom: { select: { id: true, roomNumber: true, floor: true, roomType: { select: { name: true, category: true, bedType: true } } } },
         },
       },
       payments: {

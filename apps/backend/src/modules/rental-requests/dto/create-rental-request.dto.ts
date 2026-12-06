@@ -45,6 +45,12 @@ export class CreateRentalRequestDto {
   @MaxLength(128)
   selectedHostelBedId?: string;
 
+  @ApiPropertyOptional({ description: 'Exact hotel, guest-house, or resort room to reserve for a long-term agreement.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  selectedHotelRoomId?: string;
+
   @ApiPropertyOptional({ maxLength: 2000 })
   @IsOptional()
   @IsString()

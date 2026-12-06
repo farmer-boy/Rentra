@@ -41,6 +41,7 @@ const ACTIVE_HOSTEL_BOOKING_STATUSES = [
   'HELD',
   'CONFIRMED',
 ] as const;
+const HOTEL_INVENTORY_PROPERTY_TYPES: PropertyType[] = [PropertyType.HOTEL, PropertyType.GUEST_HOUSE, PropertyType.RESORT];
 type ListingImageProjection = {
   id?: string;
   url: string;
@@ -49,11 +50,11 @@ type ListingImageProjection = {
   altText?: string | null;
 };
 
-// A hostel is a collection of separately rentable beds. An active agreement
-// for one bed must not hide the listing while other beds remain available.
+// Hostels and hotel-style properties contain separately rentable inventory.
+// An active agreement for one unit must not hide the listing while units remain.
 const publicListingAgreementFilter = (): Prisma.ListingWhereInput => ({
   OR: [
-    { type: PropertyType.HOSTEL },
+    { type: { in: [PropertyType.HOSTEL, ...HOTEL_INVENTORY_PROPERTY_TYPES] } },
     {
       agreements: {
         none: {
@@ -61,6 +62,22 @@ const publicListingAgreementFilter = (): Prisma.ListingWhereInput => ({
           OR: [{ endDate: null }, { endDate: { gt: new Date() } }],
         },
       },
+    },
+  ],
+});
+
+const publicAvailableInventoryFilter = (): Prisma.ListingWhereInput => ({
+  OR: [
+    { type: PropertyType.HOSTEL, hostelDetails: { is: { availableBeds: { gt: 0 } } } },
+    { type: { notIn: [PropertyType.HOSTEL, ...HOTEL_INVENTORY_PROPERTY_TYPES] } },
+    {
+      type: { in: HOTEL_INVENTORY_PROPERTY_TYPES },
+      OR: [
+        { propertyId: null },
+        { property: { is: { hotel: null } } },
+        { property: { is: { hotel: { is: { rooms: { none: {} } } } } } },
+        { property: { is: { hotel: { is: { rooms: { some: { isAvailable: true } } } } } } },
+      ],
     },
   ],
 });
@@ -286,13 +303,7 @@ export class ListingsService {
         { hostelDetails: { buildingName: { contains: term, mode: 'insensitive' } } },
       ] });
     }
-    const availableInventoryFilter: Prisma.ListingWhereInput = {
-      OR: [
-        { type: { not: PropertyType.HOSTEL } },
-        { hostelDetails: { is: { availableBeds: { gt: 0 } } } },
-      ],
-    };
-    where.AND = [availableInventoryFilter, ...textSearchClauses];
+    where.AND = [publicAvailableInventoryFilter(), ...textSearchClauses];
     if (query.country || query.province || query.blockSector) {
       const locationIds = await this.locationsService.findDescendantIds({
         COUNTRY: query.country,
@@ -431,15 +442,7 @@ export class ListingsService {
     const items = await this.prisma.listing.findMany({
       where: {
         publicationStatus: ListingPublicationStatus.PUBLISHED,
-        AND: [
-          {
-            OR: [
-              { type: { not: PropertyType.HOSTEL } },
-              { hostelDetails: { is: { availableBeds: { gt: 0 } } } },
-            ],
-          },
-          publicListingAgreementFilter(),
-        ],
+        AND: [publicAvailableInventoryFilter(), publicListingAgreementFilter()],
       },
       orderBy: { createdAt: 'desc' },
       take: 3,
@@ -488,15 +491,7 @@ export class ListingsService {
       where: {
         publicationStatus: ListingPublicationStatus.PUBLISHED,
         availability: ListingAvailability.AVAILABLE,
-        AND: [
-          {
-            OR: [
-              { type: { not: PropertyType.HOSTEL } },
-              { hostelDetails: { is: { availableBeds: { gt: 0 } } } },
-            ],
-          },
-          publicListingAgreementFilter(),
-        ],
+        AND: [publicAvailableInventoryFilter(), publicListingAgreementFilter()],
         city: { contains: city, mode: 'insensitive' },
         rentalDuration: query.rentalDuration ?? RentalDuration.MONTHLY,
       },
@@ -613,15 +608,7 @@ export class ListingsService {
       where: {
         publicationStatus: ListingPublicationStatus.PUBLISHED,
         availability: ListingAvailability.AVAILABLE,
-        AND: [
-          {
-            OR: [
-              { type: { not: PropertyType.HOSTEL } },
-              { hostelDetails: { is: { availableBeds: { gt: 0 } } } },
-            ],
-          },
-          publicListingAgreementFilter(),
-        ],
+        AND: [publicAvailableInventoryFilter(), publicListingAgreementFilter()],
         city: { contains: normalizedCity, mode: 'insensitive' },
         ...(area?.trim()
           ? { area: { contains: area.trim(), mode: 'insensitive' } }
@@ -941,7 +928,7 @@ export class ListingsService {
     }
 
     return this.prisma.$transaction(async (transaction) => {
-      await transaction.$queryRaw(Prisma.sql`
+      await transaction.$executeRaw(Prisma.sql`
         SELECT pg_advisory_xact_lock(hashtext(${listing.propertyId ?? listingId}))
       `);
       const bed = await transaction.hostelBed.findFirst({
@@ -1146,6 +1133,20 @@ export class ListingsService {
             orderBy: { reviewedAt: 'desc' as const },
             take: 1,
             select: { reviewedAt: true },
+          },
+          hotel: {
+            select: {
+              rooms: {
+                orderBy: { roomNumber: 'asc' as const },
+                select: {
+                  roomNumber: true,
+                  floor: true,
+                  isAvailable: true,
+                  roomType: { select: { category: true, bedType: true } },
+                  rentalRequests: { where: { status: 'PENDING' as const }, select: { id: true } },
+                },
+              },
+            },
           },
         },
       },
