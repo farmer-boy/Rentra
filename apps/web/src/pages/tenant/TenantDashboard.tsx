@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import StatCard from '../../components/ui/StatCard';
 import Card from '../../components/ui/Card';
 import Pill from '../../components/ui/Pill';
-import { Bot, Lightbulb, Star, FileText, CreditCard, Home, Sparkles, Heart, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { ShieldAlert, Lightbulb, Star, FileText, CreditCard, Home, Sparkles, Heart, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { usersAPI } from '../../api/users';
 import { agreementsAPI } from '../../api/agreements';
 import { disputesAPI } from '../../api/disputes';
@@ -133,7 +133,7 @@ export default function TenantDashboard() {
 
   const quickActions = [
     { icon: <Home size={16} />, label: 'Browse Listings', path: '/tenant/listings', color: 'bg-blue-500/20 text-blue-600' },
-    { icon: <Bot size={16} />, label: 'Fake Detector', path: '/tenant/detector', color: 'bg-red-500/20 text-red-600' },
+    { icon: <ShieldAlert size={16} />, label: 'Fake Detector', path: '/tenant/detector', color: 'bg-orange-500/15 text-orange-700' },
     { icon: <Lightbulb size={16} />, label: 'Rent Estimator', path: '/tenant/estimator', color: 'bg-amber-500/20 text-amber-600' },
     { icon: <Star size={16} />, label: 'Trust Scores', path: '/tenant/trust', color: 'bg-green-500/20 text-green-600' },
     { icon: <FileText size={16} />, label: 'Agreements', path: '/tenant/agreement', color: 'bg-purple-500/20 text-purple-600' },
