@@ -16,6 +16,7 @@ import { viewingAPI } from '../../api/rentalExtras';
 import { ApiError, toApiError } from '../../api/api-error';
 import { useAuthStore } from '../../store/authStore';
 import PriceBadge from '../../components/ui/PriceBadge';
+import { cloudinaryImageUrl } from '../../utils/cloudinaryImage';
 import {
   rentraQueryKeys,
   useFavoriteStatus,
@@ -363,7 +364,7 @@ export default function ListingDetails() {
         <section className="min-w-0 space-y-3 rounded-2xl border border-border bg-surface p-3 shadow-sm sm:p-4">
           <div className="relative h-[min(55vw,440px)] min-h-[260px] overflow-hidden rounded-xl bg-surface2">
             {gallery[selectedImage]
-              ? <img src={gallery[selectedImage]} alt={listing.title} className="h-full w-full object-cover" />
+              ? <img src={cloudinaryImageUrl(gallery[selectedImage], 'gallery')} alt={listing.title} decoding="async" className="h-full w-full object-cover" />
               : <div className="flex h-full items-center justify-center text-sm text-text-muted">No property image available</div>}
             {listing.isRentraVerified && (
               <span className="absolute left-4 top-4 inline-flex items-center gap-1 rounded-full border border-primary/20 bg-surface px-3 py-1.5 text-xs font-semibold text-primary shadow-sm">
@@ -375,7 +376,7 @@ export default function ListingDetails() {
             <div className="flex gap-2 overflow-x-auto">
               {gallery.map((image, index) => (
                 <button key={image} onClick={() => setSelectedImage(index)} aria-label={`Show image ${index + 1}`} className={`h-16 w-20 shrink-0 overflow-hidden rounded-lg border-2 ${index === selectedImage ? 'border-emerald-500' : 'border-transparent'}`}>
-                  <img src={image} alt={`${listing.title} ${index + 1}`} className="h-full w-full object-cover" />
+                  <img src={cloudinaryImageUrl(image, 'thumbnail')} alt={`${listing.title} ${index + 1}`} loading="lazy" decoding="async" className="h-full w-full object-cover" />
                 </button>
               ))}
             </div>

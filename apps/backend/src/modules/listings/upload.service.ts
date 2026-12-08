@@ -46,7 +46,7 @@ export class UploadService {
           folder: 'rentra/properties',
           resource_type: 'image',
           filename_override: file.originalname,
-          transformation: [
+          eager: [
             {
               width: 1600,
               height: 1600,
@@ -55,6 +55,7 @@ export class UploadService {
               fetch_format: 'auto',
             },
           ],
+          eager_async: true,
         },
         (error, result) => {
           if (error || !result) {

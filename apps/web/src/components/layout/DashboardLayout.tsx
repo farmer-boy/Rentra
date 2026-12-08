@@ -11,6 +11,8 @@ export default function DashboardLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarExpanded, setSidebarExpanded] = useState(true); // Desktop expand/collapse
   const location = useLocation();
+  const isMessagesPage = location.pathname.endsWith('/messages');
+  const [messagesViewportHeight, setMessagesViewportHeight] = useState<number | null>(null);
   const user = useAuthStore((state) => state.user);
   const roles = user?.roles ?? (user?.role ? [user.role] : []);
   const hasLandlordAccess = roles.includes('LANDLORD');
@@ -30,6 +32,22 @@ export default function DashboardLayout() {
   }, [pathWorkspace, user?.id]);
 
   useEffect(() => {
+    if (!isMessagesPage) {
+      setMessagesViewportHeight(null);
+      return;
+    }
+    const viewport = window.visualViewport;
+    const updateHeight = () => setMessagesViewportHeight(viewport?.height ?? window.innerHeight);
+    updateHeight();
+    viewport?.addEventListener('resize', updateHeight);
+    window.addEventListener('resize', updateHeight);
+    return () => {
+      viewport?.removeEventListener('resize', updateHeight);
+      window.removeEventListener('resize', updateHeight);
+    };
+  }, [isMessagesPage]);
+
+  useEffect(() => {
     if (!sidebarOpen) return;
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setSidebarOpen(false);
@@ -39,7 +57,7 @@ export default function DashboardLayout() {
   }, [sidebarOpen]);
 
   return (
-    <div className="flex h-[100dvh] min-h-0 flex-col overflow-hidden" style={{ backgroundColor: 'var(--bg)' }}>
+    <div className="flex h-[100dvh] min-h-0 flex-col overflow-hidden" style={{ height: messagesViewportHeight ? `${messagesViewportHeight}px` : undefined, backgroundColor: 'var(--bg)' }}>
       <Navbar onMenuClick={() => setSidebarOpen(!sidebarOpen)} sidebarOpen={sidebarOpen} />
 
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
@@ -73,7 +91,7 @@ export default function DashboardLayout() {
           </div>
         )}
 
-        <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-3 transition-all duration-300 sm:p-4 lg:p-6" style={{ backgroundColor: 'var(--bg)' }}>
+        <main className={`min-h-0 min-w-0 flex-1 overflow-x-hidden p-3 transition-all duration-300 sm:p-4 lg:p-6 ${isMessagesPage ? 'flex flex-col overflow-y-hidden' : 'overflow-y-auto'}`} style={{ backgroundColor: 'var(--bg)' }}>
           {!isLandlordDashboard && <BackToDashboard />}
           <Outlet />
         </main>

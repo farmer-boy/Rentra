@@ -26,6 +26,7 @@ import { useFavorites, useListingSearch, useToggleFavorite } from '../../hooks/u
 import { useAuthStore } from '../../store/authStore';
 import { AREA_UNITS, convertAreaToSquareFeet, formatAreaFromSquareFeet, getAreaUnit } from '../../utils/areaUnits';
 import PriceBadge from '../../components/ui/PriceBadge';
+import { cloudinaryImageUrl } from '../../utils/cloudinaryImage';
 
 const propertyTypes = ['HOSTEL', 'HOTEL', 'GUEST_HOUSE', 'RESORT', 'HOUSE', 'APARTMENT', 'FLAT', 'ROOM', 'PORTION', 'STUDIO', 'FARMHOUSE', 'PG', 'SHARED_ROOM'];
 const furnishing = ['FURNISHED', 'SEMI_FURNISHED', 'UNFURNISHED'];
@@ -474,7 +475,7 @@ export default function BrowseListings() {
             >
               <div className="relative aspect-[4/3] overflow-hidden bg-surface2">
                 {listing.images?.[0]?.url
-                  ? <img src={listing.images[0].url} alt={listing.title} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]" />
+                  ? <img src={cloudinaryImageUrl(listing.images[0].url, 'card')} alt={listing.title} loading="lazy" decoding="async" className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]" />
                   : <div className="flex h-full flex-col items-center justify-center gap-2 text-sm text-[var(--text3)]"><Home size={28} />Photo coming soon</div>}
                 <span className="absolute left-3 top-3 rounded-full border border-white/30 bg-black/55 px-3 py-1 text-[11px] font-semibold capitalize text-white backdrop-blur-sm">
                   {listing.type.replaceAll('_', ' ').toLowerCase()}
