@@ -23,13 +23,13 @@ export class AiController {
   constructor(private readonly ai: AiService) {}
 
   @Post('search/parse')
-  @Roles('TENANT', 'LANDLORD')
+  @Roles('TENANT', 'LANDLORD', 'ADMIN')
   parseSearch(@Body() dto: AiSearchDto) {
     return this.ai.parseSearch(dto);
   }
 
   @Post('listing/copy')
-  @Roles('LANDLORD')
+  @Roles('LANDLORD', 'ADMIN')
   listingCopy(@CurrentUser() user: JwtPayload, @Body() dto: AiListingCopyDto) {
     return this.ai.listingCopy(user, dto);
   }
@@ -45,7 +45,7 @@ export class AiController {
   }
 
   @Post('rent/guidance')
-  @Roles('TENANT', 'LANDLORD')
+  @Roles('TENANT', 'LANDLORD', 'ADMIN')
   rentGuidance(@Body() dto: AiRentGuidanceDto) {
     return this.ai.rentGuidance(dto);
   }
@@ -77,13 +77,13 @@ export class AiController {
   }
 
   @Post('maintenance/triage')
-  @Roles('TENANT')
+  @Roles('TENANT', 'ADMIN')
   triageMaintenance(@Body() dto: AiMaintenanceDto) {
     return this.ai.triageMaintenance(dto);
   }
 
   @Post('reviews/summary')
-  @Roles('TENANT', 'LANDLORD')
+  @Roles('TENANT', 'LANDLORD', 'ADMIN')
   reviewSummary(@CurrentUser() user: JwtPayload, @Body() dto: AiConsentDto) {
     return this.ai.summarizeReviews(user.sub, dto.consent);
   }

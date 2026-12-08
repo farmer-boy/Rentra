@@ -8,6 +8,7 @@ import { listingsAPI } from '../../api/listings';
 import { messagesAPI, type ConversationRecord } from '../../api/messages';
 import { agreementsAPI } from '../../api/agreements';
 import type { Agreement } from '../../api/types';
+import { getSavedWorkspace } from '../../components/layout/workspace';
 
 type ListingOption = { id: string; title: string; city?: string; type?: string; status?: string; publicationStatus?: string };
 type SearchPreviewListing = {
@@ -36,6 +37,11 @@ const cards: { key: ToolKey; title: string; description: string }[] = [
   { key: 'reviews', title: 'Review overview', description: 'Summarize ratings and optional quick tags; review comments are excluded.' },
   { key: 'risk', title: 'Admin listing checklist', description: 'Surface metadata checks for a human moderator.' },
 ];
+const roleTools: Record<'tenant' | 'landlord' | 'admin', ToolKey[]> = {
+  tenant: ['search', 'recommendations', 'scan', 'rent', 'agreement', 'chat', 'maintenance', 'reviews'],
+  landlord: ['copy', 'scan', 'rent', 'agreement', 'chat', 'reviews'],
+  admin: ['search', 'recommendations', 'copy', 'scan', 'rent', 'maintenance', 'reviews', 'risk'],
+};
 
 function pretty(value: unknown) {
   return JSON.stringify(value, null, 2);
@@ -76,7 +82,21 @@ export default function RentraAI({ admin = false }: { admin?: boolean }) {
   const roles = user?.roles ?? (user?.role ? [user.role] : []);
   const hasAdminRole = roles.includes('ADMIN');
   const hasLandlordRole = roles.includes('LANDLORD');
-  const available = cards.filter((item) => item.key !== 'risk' || admin).filter((item) => item.key !== 'copy' || admin || roles.includes('LANDLORD'));
+  const isAdminTools = admin || hasAdminRole;
+  const activeToolRole = isAdminTools
+    ? 'admin'
+    : hasLandlordRole && (!roles.includes('TENANT') || getSavedWorkspace(user?.id) === 'landlord')
+      ? 'landlord'
+      : 'tenant';
+  const available = cards.filter((item) => roleTools[activeToolRole].includes(item.key));
+
+  useEffect(() => {
+    if (!roleTools[activeToolRole].includes(selected)) {
+      setSelected(roleTools[activeToolRole][0] ?? 'search');
+      setResult(null);
+      setError('');
+    }
+  }, [activeToolRole, selected]);
 
   useEffect(() => {
     if (!['scan', 'risk'].includes(selected)) return;
@@ -244,8 +264,9 @@ export default function RentraAI({ admin = false }: { admin?: boolean }) {
   return <main className="mx-auto max-w-6xl space-y-5 p-5 text-[var(--text)]">
         <header><p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">Rentra assistant</p><h1 className="mt-1 text-3xl font-bold">Local AI tools</h1><p className="mt-2 text-sm text-text-muted">These assistants run in Rentra’s backend with local rules. No external AI provider or separate AI service is needed.</p></header>
     <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-sm">Privacy: the selected information is processed by Rentra’s backend only for this request; no external AI provider receives it. These are explainable local rules, templates, and Rentra-data comparisons—not a generative language model. Photo pixels are not analyzed. Check suggestions before acting.</div>
+    {activeToolRole === 'admin' && <p className="text-xs text-text-muted">Agreement explanations and reply drafts are limited to the tenant or landlord who participates in that agreement or conversation.</p>}
     <div className="grid gap-5 lg:grid-cols-[280px_1fr]">
-      <nav className="space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3">{available.map((card) => <button key={card.key} onClick={() => { setSelected(card.key); setResult(null); setError(''); }} className={`w-full rounded-xl px-3 py-3 text-left ${selected === card.key ? 'bg-primary text-primary-contrast' : 'hover:bg-[var(--surface-muted)]'}`}><span className="block font-semibold">{card.title}</span><span className="mt-1 block text-xs opacity-80">{card.description}</span></button>)}</nav>
+      <nav aria-label={`${activeToolRole} AI tools`} className="space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3"><p className="px-3 pb-1 text-xs font-bold uppercase tracking-wide text-text-muted">{activeToolRole === 'admin' ? 'Admin tools' : activeToolRole === 'landlord' ? 'Landlord tools' : 'Tenant tools'}</p>{available.map((card) => <button key={card.key} onClick={() => { setSelected(card.key); setResult(null); setError(''); }} className={`w-full rounded-xl px-3 py-3 text-left ${selected === card.key ? 'bg-primary text-primary-contrast' : 'hover:bg-[var(--surface-muted)]'}`}><span className="block font-semibold">{card.title}</span><span className="mt-1 block text-xs opacity-80">{card.description}</span></button>)}</nav>
       <section className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
         <h2 className="text-xl font-semibold">{cards.find((c) => c.key === selected)?.title}</h2>
         {selected === 'search' && field('What are you looking for?', query, setQuery, '2 bedroom furnished flat in Lahore under Rs. 60,000')}
