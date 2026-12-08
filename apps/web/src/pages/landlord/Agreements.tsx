@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { FileText } from 'lucide-react';
 import Card from '../../components/ui/Card';
@@ -148,7 +149,16 @@ const LandlordAgreements = () => {
           ) : (
             <div className="space-y-4">
               {visibleAgreements.map((agreement) => (
-                <Card key={agreement.id} className="p-5">
+                <details key={agreement.id} className="group">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl border border-border bg-surface p-4 shadow-sm marker:hidden [&::-webkit-details-marker]:hidden">
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold text-text">{agreement.property?.title || agreement.listing?.title || listingNames.get(agreement.listingId) || 'Property name unavailable'}</span>
+                      <span className="mt-1 block truncate text-xs text-text-muted">Tenant: {agreement.tenant?.fullName || 'Details unavailable'} · PKR {Number(agreement.monthlyRent).toLocaleString()} / month</span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-2"><span className={`rounded px-2 py-1 text-xs font-semibold ${agreement.status === 'ACTIVE' ? 'bg-green-100 text-green-800' : agreement.status === 'PENDING' ? 'bg-amber-100 text-amber-800' : 'bg-gray-100 text-gray-700'}`}>{agreement.status.replace(/_/g, ' ')}</span><ChevronDown size={18} className="transition-transform group-open:rotate-180" aria-hidden="true" /></span>
+                  </summary>
+                  <div className="mt-2">
+                <Card className="p-5">
                   <AgreementPresencePulse agreementId={agreement.id} />
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="flex items-start gap-3">
@@ -201,6 +211,8 @@ const LandlordAgreements = () => {
                   {['ENDED', 'EXPIRED', 'TERMINATED'].includes(agreement.status) && !agreement.terminationRequests?.some((request) => request.status === 'APPROVED') && <div className="mt-4"><AgreementReviewCard agreement={agreement} /></div>}
                   {agreement.pdfUrl && <a href={agreement.pdfUrl} target="_blank" rel="noreferrer" className="mt-4 inline-block text-sm font-semibold text-blue-600 hover:underline">View agreement document</a>}
                 </Card>
+                  </div>
+                </details>
               ))}
             </div>
           )}

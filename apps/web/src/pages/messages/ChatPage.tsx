@@ -439,7 +439,7 @@ export default function ChatPage() {
 
   return (
     <div
-      className="flex h-[calc(100dvh-5rem)] min-h-[24rem] w-full min-w-0 overflow-hidden sm:h-[calc(100dvh-5.5rem)] lg:h-[calc(100dvh-6.5rem)]"
+      className="flex h-[calc(100dvh-5rem)] min-h-0 w-full min-w-0 overflow-hidden pb-[env(safe-area-inset-bottom)] sm:h-[calc(100dvh-5.5rem)] lg:h-[calc(100dvh-6.5rem)]"
       style={{ backgroundColor: "var(--bg)" }}
     >
       {/* Conversations List */}
@@ -581,7 +581,7 @@ export default function ChatPage() {
       </div>
 
       {/* Chat Window */}
-      <div className={`${currentConversation ? "flex" : "hidden lg:flex"} min-w-0 flex-1 flex-col`}>
+      <div className={`${currentConversation ? "flex" : "hidden lg:flex"} min-h-0 min-w-0 flex-1 flex-col`}>
         {currentConversation ? (
           <>
             {/* Chat Header */}
@@ -635,7 +635,7 @@ export default function ChatPage() {
             </div>}
 
             {/* Messages */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-4">
               {messageError && <p role="alert" className="text-sm text-red-600">{messageError}</p>}
               {messageNotice && <p role="status" className="text-sm text-emerald-600">{messageNotice}</p>}
               {isSelectingMessages && <p className="sticky top-0 z-10 rounded-lg bg-surface2 px-3 py-2 text-xs font-semibold text-text">{selectedMessageIds.length} message{selectedMessageIds.length === 1 ? '' : 's'} selected</p>}
@@ -759,9 +759,9 @@ export default function ChatPage() {
             </div>}
 
             {/* Message Input */}
-            {officialNoticeChat ? <div className="border-t p-4 text-center text-sm" style={{ borderColor: "var(--border)", color: "var(--text2)" }}>Official notices from Rentra Support. Replies are disabled.</div> : <><div className="flex items-center justify-end gap-2 border-t px-4 pt-2 text-xs" style={{ borderColor: "var(--border)", color: "var(--text2)" }}><label className="flex items-center gap-1.5"><input type="checkbox" checked={aiDraftConsent} onChange={(event) => setAiDraftConsent(event.target.checked)} />Use private local assistant for a reply draft</label><button type="button" onClick={() => void draftLocalReply()} disabled={!aiDraftConsent || aiDraftLoading || !currentConversation} className="rounded-lg border px-2.5 py-1.5 font-semibold disabled:opacity-50"><Sparkles size={14} className="mr-1 inline" />{aiDraftLoading ? 'Drafting…' : 'Draft reply'}</button></div><form
+            {officialNoticeChat ? <div className="border-t p-4 text-center text-sm" style={{ borderColor: "var(--border)", color: "var(--text2)" }}>Official notices from Rentra Support. Replies are disabled.</div> : <><div className="flex flex-wrap items-center justify-between gap-2 border-t px-3 pt-2 text-xs sm:px-4" style={{ borderColor: "var(--border)", color: "var(--text2)" }}><label className="flex min-w-0 items-center gap-1.5"><input type="checkbox" checked={aiDraftConsent} onChange={(event) => setAiDraftConsent(event.target.checked)} />Use private local assistant for a reply draft</label><button type="button" onClick={() => void draftLocalReply()} disabled={!aiDraftConsent || aiDraftLoading || !currentConversation} className="shrink-0 rounded-lg border px-2.5 py-1.5 font-semibold disabled:opacity-50"><Sparkles size={14} className="mr-1 inline" />{aiDraftLoading ? 'Drafting…' : 'Draft reply'}</button></div><form
               onSubmit={handleSendMessage}
-              className="p-4 border-t flex gap-2"
+              className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-t p-3 sm:flex sm:p-4"
               style={{ borderColor: "var(--border)" }}
             >
               <input
@@ -771,7 +771,7 @@ export default function ChatPage() {
                 onChange={(e) => setMessageInput(e.target.value)}
                 placeholder="Type a message..."
                 readOnly={isLoading}
-                className={`min-w-0 flex-1 px-4 py-2 rounded-lg border text-sm ${isLoading ? "opacity-70" : ""}`}
+                className={`col-span-2 w-full min-w-0 rounded-lg border px-4 py-2 text-sm sm:col-span-1 sm:flex-1 ${isLoading ? "opacity-70" : ""}`}
                 style={{
                   backgroundColor: "var(--surface2)",
                   borderColor: "var(--border)",
@@ -783,7 +783,7 @@ export default function ChatPage() {
                 value={attachmentUrl}
                 onChange={(e) => setAttachmentUrl(e.target.value)}
                 placeholder="Image URL"
-                className="w-24 shrink-0 px-2 py-2 rounded-lg border text-xs sm:w-32"
+                className="w-full min-w-0 rounded-lg border px-2 py-2 text-xs sm:w-32 sm:shrink-0"
                 style={{
                   backgroundColor: "var(--surface2)",
                   borderColor: "var(--border)",

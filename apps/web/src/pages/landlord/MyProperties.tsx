@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Edit3, Eye, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { ChevronDown, Edit3, Eye, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
 import Card from '../../components/ui/Card';
 import { listingsAPI, type ListingPage } from '../../api/listings';
 import { propertiesAPI } from '../../api/properties';
@@ -188,7 +188,13 @@ export default function MyProperties() {
         <>
           <div className="grid gap-4 md:grid-cols-2">
             {visibleListings.map((listing) => (
-              <Card key={listing.id} className="space-y-4 p-5">
+              <details key={listing.id} className="group">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl border border-border bg-surface p-4 shadow-sm marker:hidden [&::-webkit-details-marker]:hidden">
+                  <span className="min-w-0"><span className="block truncate font-semibold">{listing.title}</span><span className="mt-1 block truncate text-xs text-gray-500">{[listing.area, listing.city].filter(Boolean).join(', ')} · PKR {listing.rent.toLocaleString()}</span></span>
+                  <span className="flex shrink-0 items-center gap-2"><span className="rounded-full bg-gray-100 px-2 py-1 text-[10px] font-bold">{formatStatus(listing.property?.status ?? listing.status)}</span><ChevronDown size={18} className="transition-transform group-open:rotate-180" aria-hidden="true" /></span>
+                </summary>
+                <div className="mt-2">
+              <Card className="space-y-4 p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div><h2 className="font-bold">{listing.title}</h2><p className="mt-1 text-xs text-gray-500">{[listing.area, listing.city].filter(Boolean).join(', ')}</p></div>
                 <div className="flex flex-col items-end gap-1"><span className="rounded-full bg-gray-100 px-2 py-1 text-[10px] font-bold">{formatStatus(listing.property?.status ?? listing.status)}</span><span className="rounded-full bg-indigo-50 px-2 py-1 text-[10px] font-semibold text-indigo-800">{formatStatus(listing.publicationStatus)}</span></div>
@@ -208,6 +214,8 @@ export default function MyProperties() {
                   {listing.propertyId && !['EXPIRED', 'SUSPENDED'].includes(listing.property?.status ?? '') && <button type="button" disabled={busyId !== null} onClick={() => void expireProperty(listing)} className="ml-auto inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 disabled:opacity-50"><Trash2 size={14} />Expire</button>}
                 </div>
               </Card>
+                </div>
+              </details>
             ))}
           </div>
           <div className="flex items-center justify-between text-sm"><p className="text-gray-500">{filteredListings.length} properties · Page {page} of {totalPages}</p><div className="flex gap-2"><button type="button" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))} className="rounded-lg border px-3 py-1.5 disabled:opacity-40">Previous</button><button type="button" disabled={page >= totalPages} onClick={() => setPage((value) => Math.min(totalPages, value + 1))} className="rounded-lg border px-3 py-1.5 disabled:opacity-40">Next</button></div></div>

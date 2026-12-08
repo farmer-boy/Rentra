@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bath, BedDouble, Check, Heart, MapPin, MessageCircle, Ruler, ShieldCheck, Star } from 'lucide-react';
+import { Bath, BedDouble, Check, Heart, LocateFixed, MapPin, MessageCircle, Navigation, Ruler, ShieldCheck, Star } from 'lucide-react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleMarker, MapContainer, TileLayer } from 'react-leaflet';
@@ -31,6 +31,7 @@ type Listing = {
   bedrooms: number; bathrooms: number; sqft: number; furnishedStatus: string; rentalDuration: string; availableFrom?: string; photos?: string[];
   images?: Array<{ url: string; altText?: string }>; amenities?: Array<{ amenity: { name: string } }>;
   nearbyLandmarks?: Array<{ category: string; name: string; distanceKm?: number }>;
+  property?: { latitude?: number | null; longitude?: number | null } | null;
   hostelDetails?: { buildingName: string; availableBeds: number; bedCapacity: number; genderPolicy: string; messIncluded: boolean; wifiIncluded: boolean; laundryIncluded: boolean; electricityIncluded: boolean; securityIncluded: boolean };
   hostelRooms?: Array<{ id: string; roomNumber: string; roomType: string; price: number; capacity: number; availableBeds: number; beds: Array<{ id: string; bedNumber: string; status: string }> }>;
   _count?: { propertyViews: number; favorites: number; rentalRequests: number };
@@ -60,6 +61,15 @@ type HotelListingDetails = {
   hotel?: { starRating?: number | null; totalFloors?: number | null; checkInTime?: string | null; checkOutTime?: string | null; facilities?: string[] } | null;
 };
 
+function distanceInKm(fromLatitude: number, fromLongitude: number, toLatitude: number, toLongitude: number) {
+  const radians = (degrees: number) => degrees * (Math.PI / 180);
+  const latitudeDelta = radians(toLatitude - fromLatitude);
+  const longitudeDelta = radians(toLongitude - fromLongitude);
+  const value = Math.sin(latitudeDelta / 2) ** 2
+    + Math.cos(radians(fromLatitude)) * Math.cos(radians(toLatitude)) * Math.sin(longitudeDelta / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
+}
+
 export default function ListingDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -85,6 +95,10 @@ export default function ListingDetails() {
   const [requestMessage, setRequestMessage] = useState('');
   const [viewingAt, setViewingAt] = useState('');
   const [actionPending, setActionPending] = useState(false);
+  const [distanceFromMeKm, setDistanceFromMeKm] = useState<number | null>(null);
+  const [directionsOrigin, setDirectionsOrigin] = useState<string | null>(null);
+  const [locationError, setLocationError] = useState('');
+  const [checkingLocation, setCheckingLocation] = useState(false);
   const listingQuery = useListingDetails<Listing>(id ?? '');
   const listing = listingQuery.data;
   const favoriteQuery = useFavoriteStatus(id ?? '', isAuthenticated);
@@ -176,6 +190,41 @@ export default function ListingDetails() {
   const gallery = listing.images?.length ? listing.images.map((image) => image.url) : listing.photos ?? [];
   const amenities = listing.amenities?.map((item) => item.amenity.name) ?? [];
   const locationLabel = [listing.area, listing.city].filter(Boolean).join(', ');
+  const mapLatitude = listing.latitude ?? listing.property?.latitude;
+  const mapLongitude = listing.longitude ?? listing.property?.longitude;
+  const mapSearchText = [listing.address, listing.area, listing.city].filter(Boolean).join(', ');
+  const hasMapCoordinates = typeof mapLatitude === 'number' && typeof mapLongitude === 'number'
+    && Number.isFinite(mapLatitude) && Number.isFinite(mapLongitude)
+    && mapLatitude >= -90 && mapLatitude <= 90
+    && mapLongitude >= -180 && mapLongitude <= 180;
+  const directionsUrl = hasMapCoordinates
+    ? `https://www.google.com/maps/dir/?api=1&destination=${mapLatitude},${mapLongitude}${directionsOrigin ? `&origin=${encodeURIComponent(directionsOrigin)}` : ''}&travelmode=driving`
+    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapSearchText)}`;
+  const checkDistanceFromMe = () => {
+    setLocationError('');
+    setDistanceFromMeKm(null);
+    setDirectionsOrigin(null);
+    if (!navigator.geolocation) {
+      setLocationError('This browser does not support location access. You can still open the property pin in Maps.');
+      return;
+    }
+    setCheckingLocation(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        if (hasMapCoordinates) {
+          const distance = distanceInKm(position.coords.latitude, position.coords.longitude, mapLatitude!, mapLongitude!);
+          setDistanceFromMeKm(distance);
+          setDirectionsOrigin(`${position.coords.latitude},${position.coords.longitude}`);
+        }
+        setCheckingLocation(false);
+      },
+      () => {
+        setLocationError('Could not access your current location. Allow location permission in your browser and try again.');
+        setCheckingLocation(false);
+      },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
+    );
+  };
   const toggleSaved = async () => {
     if (!isAuthenticated) {
       navigate('/login', { state: { from: `${location.pathname}${location.search}` } });
@@ -443,14 +492,32 @@ export default function ListingDetails() {
               <p className="mt-1 text-text-muted">{listing.address || 'Street address not provided'}</p>
             </div>
             {!!listing.nearbyLandmarks?.length && <div className="mt-4"><h3 className="mb-2 font-semibold">Nearby places</h3><ul className="grid gap-2 sm:grid-cols-2">{listing.nearbyLandmarks.map((place, index) => <li key={`${place.category}-${place.name}-${index}`} className="rounded-lg border border-border bg-surface2 p-3 text-sm"><span className="font-medium">{place.category.replaceAll('_', ' ')}</span><span className="text-text-muted"> · {place.name}{place.distanceKm != null ? ` · ${place.distanceKm} km` : ''}</span></li>)}</ul><p className="mt-2 text-xs text-text-muted">Nearby-place names and distances are provided by the landlord.</p></div>}
-            {typeof listing.latitude === 'number' && typeof listing.longitude === 'number'
-              ? <div className="mt-3 h-64 overflow-hidden rounded-xl border">
-                <MapContainer center={[listing.latitude, listing.longitude]} zoom={14} scrollWheelZoom={false} className="h-full w-full">
-                  <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-                  <CircleMarker center={[listing.latitude, listing.longitude]} radius={8} pathOptions={{ color: 'rgb(var(--rentra-primary))' }} />
-                </MapContainer>
-              </div>
-              : <p className="mt-3 rounded-lg border border-dashed border-border p-3 text-xs text-text-muted">Map location has not been provided for this listing.</p>}
+            {hasMapCoordinates
+              ? <>
+                <div className="mt-3 h-64 overflow-hidden rounded-xl border">
+                  <MapContainer center={[mapLatitude!, mapLongitude!]} zoom={14} scrollWheelZoom={false} className="h-full w-full">
+                    <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                    <CircleMarker center={[mapLatitude!, mapLongitude!]} radius={8} pathOptions={{ color: 'rgb(var(--rentra-primary))' }} />
+                  </MapContainer>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <a href={directionsUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-contrast">
+                    <Navigation size={16} /> Open directions
+                  </a>
+                  <button type="button" onClick={checkDistanceFromMe} disabled={checkingLocation} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold disabled:cursor-wait disabled:opacity-60">
+                    <LocateFixed size={16} /> {checkingLocation ? 'Finding your location…' : 'Distance from me'}
+                  </button>
+                </div>
+                {distanceFromMeKm !== null && <p className="mt-2 text-sm font-medium" role="status">This property is approximately {distanceFromMeKm < 1 ? `${Math.round(distanceFromMeKm * 1000)} m` : `${distanceFromMeKm.toFixed(1)} km`} from your current location in a straight line. Road distance and travel time may differ.</p>}
+                {locationError && <p className="mt-2 text-sm text-red-600" role="alert">{locationError}</p>}
+                <p className="mt-2 text-xs text-text-muted">Your location is requested only when you tap “Distance from me”. Open directions sends the destination to Google Maps.</p>
+              </>
+              : <>
+                <p className="mt-3 rounded-lg border border-dashed border-border p-3 text-xs text-text-muted">This listing has no saved map pin. You can still search its address and area in Google Maps.</p>
+                <a href={directionsUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-contrast">
+                  <Navigation size={16} /> Open area in Maps
+                </a>
+              </>}
           </div>
           {listing.hostelDetails && (
             <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">

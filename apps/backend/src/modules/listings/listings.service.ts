@@ -1120,6 +1120,8 @@ export class ListingsService {
       property: {
         select: {
           id: true,
+          latitude: true,
+          longitude: true,
           status: true,
           verificationStatus: true,
           estimatedUtilities: true,

@@ -11,6 +11,7 @@ import {
   List,
   Map,
   MapPin,
+  Navigation,
   Ruler,
   Search,
   SlidersHorizontal,
@@ -52,7 +53,7 @@ type Listing = {
   images?: Array<{ url: string }>;
   hostelDetails?: { availableBeds: number; bedCapacity: number } | null;
   hostelRooms?: Array<{ roomNumber: string; capacity: number; availableBeds: number; beds?: Array<{ bedNumber: string; status: string }> }>;
-  property?: { hotel?: { rooms: Array<{ roomNumber: string; floor: string | null; isAvailable: boolean; roomType?: { category: string; bedType: string } | null; rentalRequests?: Array<{ id: string }> }> } | null } | null;
+  property?: { latitude?: number | null; longitude?: number | null; hotel?: { rooms: Array<{ roomNumber: string; floor: string | null; isAvailable: boolean; roomType?: { category: string; bedType: string } | null; rentalRequests?: Array<{ id: string }> }> } | null } | null;
 };
 type Filters = Record<string, string>;
 
@@ -446,7 +447,16 @@ export default function BrowseListings() {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          {listings.map((listing) => (
+          {listings.map((listing) => {
+            const latitude = listing.latitude ?? listing.property?.latitude;
+            const longitude = listing.longitude ?? listing.property?.longitude;
+            const hasCoordinates = typeof latitude === 'number' && typeof longitude === 'number'
+              && Number.isFinite(latitude) && Number.isFinite(longitude)
+              && latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180;
+            const directionsUrl = hasCoordinates
+              ? `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}&travelmode=driving`
+              : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([listing.area, listing.city].filter(Boolean).join(', '))}`;
+            return (
             <article
               key={listing.id}
               role="link"
@@ -504,13 +514,19 @@ export default function BrowseListings() {
                 {['HOTEL', 'GUEST_HOUSE', 'RESORT'].includes(listing.type) && !!listing.property?.hotel?.rooms.length && <p className="mt-2 line-clamp-2 text-xs leading-5 text-text-muted">{listing.property.hotel.rooms.slice(0, 5).map((room) => `${room.roomNumber}: ${room.isAvailable ? 'available' : room.rentalRequests?.length ? 'reserved' : 'booked'}`).join(' · ')}{listing.property.hotel.rooms.length > 5 ? ` · +${listing.property.hotel.rooms.length - 5} more` : ''}</p>}
                 <div className="mt-4 flex items-center justify-between gap-2 border-t border-border pt-3">
                   <span className="truncate text-xs text-text-muted">{listing.furnishedStatus.replaceAll('_', ' ').toLowerCase()}</span>
-                  <button type="button" onClick={(event) => { event.stopPropagation(); openListing(listing.id); }} className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary-soft">
-                    View details <ChevronRight size={14} />
-                  </button>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <a href={directionsUrl} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()} className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary-soft">
+                      <Navigation size={13} /> Location
+                    </a>
+                    <button type="button" onClick={(event) => { event.stopPropagation(); openListing(listing.id); }} className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary-soft">
+                      View details <ChevronRight size={14} />
+                    </button>
+                  </div>
                 </div>
               </div>
             </article>
-          ))}
+            );
+          })}
           {listings.length === 0 && (
             <div className="col-span-full rounded-2xl border border-dashed border-border bg-surface p-10 text-center">
               <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-surface2 text-text-muted"><Search size={21} /></span>
