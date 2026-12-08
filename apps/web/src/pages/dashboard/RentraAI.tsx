@@ -6,6 +6,8 @@ import { ApiError } from '../../api/api-error';
 import { adminAPI } from '../../api/admin';
 import { listingsAPI } from '../../api/listings';
 import { messagesAPI, type ConversationRecord } from '../../api/messages';
+import { agreementsAPI } from '../../api/agreements';
+import type { Agreement } from '../../api/types';
 
 type ListingOption = { id: string; title: string; city?: string; type?: string; status?: string; publicationStatus?: string };
 type SearchPreviewListing = {
@@ -67,6 +69,9 @@ export default function RentraAI({ admin = false }: { admin?: boolean }) {
   const [conversations, setConversations] = useState<ConversationRecord[]>([]);
   const [conversationsLoading, setConversationsLoading] = useState(false);
   const [conversationsError, setConversationsError] = useState('');
+  const [agreementOptions, setAgreementOptions] = useState<Agreement[]>([]);
+  const [agreementOptionsLoading, setAgreementOptionsLoading] = useState(false);
+  const [agreementOptionsError, setAgreementOptionsError] = useState('');
 
   const roles = user?.roles ?? (user?.role ? [user.role] : []);
   const hasAdminRole = roles.includes('ADMIN');
@@ -133,6 +138,25 @@ export default function RentraAI({ admin = false }: { admin?: boolean }) {
       .finally(() => { if (!cancelled) setConversationsLoading(false); });
     return () => { cancelled = true; };
   }, [selected, user?.id]);
+
+  useEffect(() => {
+    if (selected !== 'agreement' || !user?.id || hasAdminRole) return;
+    let cancelled = false;
+    setAgreementOptionsLoading(true);
+    setAgreementOptionsError('');
+    agreementsAPI.mine<Agreement>()
+      .then((data) => {
+        if (!cancelled) setAgreementOptions(data.filter((agreement) => agreement.tenantId === user.id || agreement.landlordId === user.id));
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setAgreementOptions([]);
+          setAgreementOptionsError('Could not load your agreements. Open Agreements and try again.');
+        }
+      })
+      .finally(() => { if (!cancelled) setAgreementOptionsLoading(false); });
+    return () => { cancelled = true; };
+  }, [selected, user?.id, hasAdminRole]);
   const listingTypes = [...new Set(listingOptions.map((listing) => listing.type).filter((type): type is string => Boolean(type)))].sort();
   const visibleListingOptions = listingTypeFilter === 'ALL'
     ? listingOptions
@@ -140,6 +164,7 @@ export default function RentraAI({ admin = false }: { admin?: boolean }) {
   const run = async () => {
     if (!consented) { setError('Tick the local processing consent box first.'); return; }
     if (selected === 'chat' && !conversationId) { setError('Select a conversation from the list first.'); return; }
+    if (selected === 'agreement' && !agreementId) { setError('Select an agreement from the list first.'); return; }
     setBusy(true); setError(''); setResult(null);
     try {
       let data: unknown;
@@ -242,13 +267,13 @@ export default function RentraAI({ admin = false }: { admin?: boolean }) {
           {!listingOptionsLoading && !listingOptionsError && visibleListingOptions.length === 0 && <p className="text-xs text-text-muted">No listings match this property type.</p>}
         </div>}
         {selected === 'rent' && <div className="grid gap-3 sm:grid-cols-2">{field('City', city, setCity, 'Lahore')}{field('Area (optional)', area, setArea, 'Gulberg')}{field('Asking rent (optional)', rent, setRent, '60000')}<label className="block text-sm">Bedrooms (optional)<input type="number" min="0" max="30" className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3" value={bedrooms} onChange={(event) => setBedrooms(event.target.value)} placeholder="e.g. 3" /></label><label className="block text-sm">Property type<select className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3" value={propertyType} onChange={(event) => setPropertyType(event.target.value)}>{['APARTMENT','FLAT','HOUSE','PORTION','ROOM','HOSTEL','HOTEL','PG','SHARED_ROOM','STUDIO','FARMHOUSE','GUEST_HOUSE'].map((type) => <option key={type} value={type}>{type.replaceAll('_', ' ')}</option>)}</select></label></div>}
-        {selected === 'agreement' && field('Agreement ID', agreementId, setAgreementId, 'Paste agreement ID')}
+        {selected === 'agreement' && <div className="space-y-2"><label className="block text-sm">Choose an agreement<select className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3" value={agreementId} onChange={(event) => setAgreementId(event.target.value)}><option value="">{agreementOptionsLoading ? 'Loading agreements…' : 'Select an agreement'}</option>{agreementOptions.map((agreement) => { const title = agreement.property?.title ?? agreement.listing?.title ?? 'Rental agreement'; const otherParty = agreement.tenantId === user?.id ? agreement.landlord?.fullName : agreement.tenant?.fullName; return <option key={agreement.id} value={agreement.id}>{title}{otherParty ? ` · ${otherParty}` : ''} · {agreement.status} · PKR ${Number(agreement.monthlyRent).toLocaleString()}</option>; })}</select></label>{agreementOptionsError && <p role="status" className="text-xs text-amber-700">{agreementOptionsError} <button type="button" onClick={() => navigate(hasLandlordRole ? '/landlord/agreements' : '/dashboard/my-agreements')} className="underline">Open Agreements</button></p>}{!agreementOptionsLoading && !agreementOptionsError && agreementOptions.length === 0 && <p className="text-xs text-text-muted">No agreements found for this account.</p>}</div>}
         {selected === 'chat' && <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm">Choose a conversation<select className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3" value={conversationId} onChange={(event) => setConversationId(event.target.value)}><option value="">{conversationsLoading ? 'Loading conversations…' : 'Select a conversation'}</option>{conversations.map((conversation) => { const other = conversation.participant1Id === user?.id ? conversation.participant2 : conversation.participant1; const context = conversation.listing?.title ?? conversation.property?.title; return <option key={conversation.id} value={conversation.id}>{other.fullName}{context ? ` · ${context}` : ''}</option>; })}</select></label>{field('What should the reply address?', intent, setIntent, 'Arrange a property viewing')}{conversationsError && <p role="status" className="text-xs text-amber-700 sm:col-span-2">{conversationsError} <button type="button" onClick={() => navigate(admin ? '/admin/messages' : '/dashboard/messages')} className="underline">Open Messages</button></p>}{conversationId && <p className="break-all text-xs text-text-muted sm:col-span-2">Conversation selected. Rentra will use its latest message to prepare the draft.</p>}{!conversationsLoading && !conversationsError && conversations.length === 0 && <p className="text-xs text-text-muted sm:col-span-2">No conversations yet. Start or open a chat from Messages first.</p>}</div>}
         {selected === 'maintenance' && <div className="space-y-3">{field('Issue title', subject, setSubject, 'Water leak in bathroom')}{field('Describe the problem', description, setDescription, 'When it started and what is affected', true)}</div>}
         {selected === 'recommendations' && <p className="text-sm text-text-muted">Uses your Rentra preferences and available published listings.</p>}
         {selected === 'reviews' && <p className="text-sm text-text-muted">Only visible verified review ratings and quick tags are summarized.</p>}
         <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={consented} onChange={(e) => setConsented(e.target.checked)} className="mt-1" /><span>I agree to process the fields shown above with Rentra’s local assistant for this request.</span></label>
-        <button disabled={busy || (selected === 'chat' && (!conversationId || conversationsLoading))} onClick={() => void run()} className="rounded-xl bg-primary px-5 py-3 font-semibold text-primary-contrast disabled:opacity-60">{busy ? 'Working…' : 'Get suggestion'}</button>
+        <button disabled={busy || (selected === 'chat' && (!conversationId || conversationsLoading)) || (selected === 'agreement' && (!agreementId || agreementOptionsLoading))} onClick={() => void run()} className="rounded-xl bg-primary px-5 py-3 font-semibold text-primary-contrast disabled:opacity-60">{busy ? 'Working…' : 'Get suggestion'}</button>
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         {result !== null && <>
           {selected === 'search' && <button type="button" onClick={() => {

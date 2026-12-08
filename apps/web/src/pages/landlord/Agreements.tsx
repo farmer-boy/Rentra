@@ -18,6 +18,7 @@ import AgreementDisputeEligibilityStatus from '../../components/agreements/Agree
 import AgreementReviewCard from '../../components/agreements/AgreementReviewCard';
 import DepositLedgerPanel from '../../components/agreements/DepositLedgerPanel';
 import RentPaymentPanel from '../../components/agreements/RentPaymentPanel';
+import AgreementChatButton from '../../components/agreements/AgreementChatButton';
 
 interface Agreement {
   id: string;
@@ -184,6 +185,7 @@ const LandlordAgreements = () => {
                     <div><p className="text-gray-500 ">Monthly rent</p><p className="font-medium text-gray-900 ">PKR {agreement.monthlyRent.toLocaleString()}</p></div>
                     <div><p className="text-gray-500 ">Security deposit</p><p className="font-medium text-gray-900 ">PKR {(agreement.securityDeposit ?? 0).toLocaleString()}</p></div>
                   </div>
+                  <AgreementChatButton tenantId={agreement.tenantId} landlordId={agreement.landlordId} listingId={agreement.listingId} currentUserId={user?.id} />
                   <AgreementAmendmentsPanel agreementId={agreement.id} amendments={agreement.amendments} onUpdated={(updated) => setAgreements((current) => current.map((item) => item.id === updated.id ? { ...item, monthlyRent: updated.monthlyRent, securityDeposit: updated.securityDeposit, amendments: updated.amendments } : item))} />
                   <DepositLedgerPanel agreementId={agreement.id} />
                   <RentPaymentPanel agreementId={agreement.id} isTenant={false} active={agreement.status === 'ACTIVE'} paymentDueDay={agreement.paymentDueDay ?? 1} />
