@@ -11,7 +11,11 @@ export default function ProtectedRoute({ children, allowedRoles }: Props) {
   const { isAuthenticated, isInitialized, user } = useAuthStore();
 
   if (!isInitialized) {
-    return <div role="status" className="p-6 text-center">Restoring your session…</div>;
+    return (
+      <div role="status" className="p-6 text-center">
+        Restoring your session…
+      </div>
+    );
   }
   if (!isAuthenticated) return <Navigate to="/login" replace />;
 
@@ -25,7 +29,11 @@ export default function ProtectedRoute({ children, allowedRoles }: Props) {
     return <Navigate to="/admin" replace />;
   }
 
-  if (allowedRoles && user && !allowedRoles.some((role) => userRoles.includes(role))) {
+  if (
+    allowedRoles &&
+    user &&
+    !allowedRoles.some((role) => userRoles.includes(role))
+  ) {
     if (userRoles.includes('ADMIN')) return <Navigate to="/admin" replace />;
     return <Navigate to="/dashboard" replace />;
   }

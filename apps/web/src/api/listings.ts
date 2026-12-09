@@ -34,7 +34,10 @@ export const listingsAPI = {
     return response.data.data;
   },
 
-  update: async <T = Listing>(id: string, data: Partial<CreateListingInput>): Promise<T> => {
+  update: async <T = Listing>(
+    id: string,
+    data: Partial<CreateListingInput>,
+  ): Promise<T> => {
     const response = await api.patch<{ data: T }>(`/listings/${id}`, data);
     return response.data.data;
   },
@@ -43,8 +46,13 @@ export const listingsAPI = {
     await api.delete(`/listings/${id}`);
   },
 
-  getMyListings: async <T = Listing>(params: Record<string, unknown> = {}): Promise<T[]> => {
-    const response = await api.get<{ data: T[] }>('/listings/landlord/my-listings', { params });
+  getMyListings: async <T = Listing>(
+    params: Record<string, unknown> = {},
+  ): Promise<T[]> => {
+    const response = await api.get<{ data: T[] }>(
+      '/listings/landlord/my-listings',
+      { params },
+    );
     return response.data.data;
   },
 
@@ -65,10 +73,24 @@ export const listingsAPI = {
 
   setAvailability: async (id: string, availability: 'AVAILABLE' | 'RENTED') =>
     (await api.patch(`/listings/${id}/availability`, { availability })).data,
-  updateHostelBedStatus: async (listingId: string, bedId: string, status: 'AVAILABLE' | 'OCCUPIED' | 'MAINTENANCE') =>
-    (await api.patch(`/listings/${listingId}/hostel-beds/${bedId}/status`, { status })).data,
+  updateHostelBedStatus: async (
+    listingId: string,
+    bedId: string,
+    status: 'AVAILABLE' | 'OCCUPIED' | 'MAINTENANCE',
+  ) =>
+    (
+      await api.patch(`/listings/${listingId}/hostel-beds/${bedId}/status`, {
+        status,
+      })
+    ).data,
   setAmenities: async (id: string, amenities: string[]) =>
-    (await api.put(`/listings/${id}/amenities`, { amenities }, { timeout: propertyWorkflowTimeoutMs })).data,
+    (
+      await api.put(
+        `/listings/${id}/amenities`,
+        { amenities },
+        { timeout: propertyWorkflowTimeoutMs },
+      )
+    ).data,
   publish: async <T = Listing>(id: string) =>
     (await api.patch<{ data: T }>(`/listings/${id}/publish`)).data.data,
   unpublish: async <T = Listing>(id: string) =>

@@ -9,12 +9,23 @@ interface ButtonProps {
 }
 
 const styles = {
-  primary: 'bg-primary text-primary-contrast shadow-md shadow-primary/20 hover:bg-primary-hover hover:shadow-lg hover:shadow-primary/25 active:translate-y-px',
-  ghost: 'border border-primary/20 bg-primary-soft/40 text-text hover:border-primary/40 hover:bg-primary-soft/75',
-  danger: 'border border-danger/30 bg-danger text-danger-contrast shadow-sm shadow-danger/15 hover:bg-red-700 hover:shadow-md',
+  primary:
+    'bg-primary text-primary-contrast shadow-md shadow-primary/20 hover:bg-primary-hover hover:shadow-lg hover:shadow-primary/25 active:translate-y-px',
+  ghost:
+    'border border-primary/20 bg-primary-soft/40 text-text hover:border-primary/40 hover:bg-primary-soft/75',
+  danger:
+    'border border-danger/30 bg-danger text-danger-contrast shadow-sm shadow-danger/15 hover:bg-red-700 hover:shadow-md',
 };
 
-export default function Button({ variant = 'primary', children, onClick, type = 'button', disabled, className = '', fullWidth }: ButtonProps) {
+export default function Button({
+  variant = 'primary',
+  children,
+  onClick,
+  type = 'button',
+  disabled,
+  className = '',
+  fullWidth,
+}: ButtonProps) {
   return (
     <button
       type={type}

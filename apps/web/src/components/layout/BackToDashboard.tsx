@@ -5,7 +5,8 @@ export default function BackToDashboard() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
 
-  if (pathname === '/' || pathname === '/dashboard' || pathname === '/admin') return null;
+  if (pathname === '/' || pathname === '/dashboard' || pathname === '/admin')
+    return null;
 
   return (
     <button

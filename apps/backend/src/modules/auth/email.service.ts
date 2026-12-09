@@ -65,7 +65,11 @@ export class EmailService {
     });
   }
 
-  private async sendMail(options: { to: string; subject: string; html: string }) {
+  private async sendMail(options: {
+    to: string;
+    subject: string;
+    html: string;
+  }) {
     try {
       await this.emailDelivery.send(options);
     } catch (error) {

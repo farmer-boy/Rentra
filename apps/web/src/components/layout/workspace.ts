@@ -1,17 +1,42 @@
 export type Workspace = 'tenant' | 'landlord';
 
 const landlordRoutes = new Set([
-  'properties', 'post-property', 'received-requests', 'property-bookings',
-  'availability', 'property-agreements', 'received-payments', 'income',
-  'property-maintenance', 'host-detector', 'host-trust', 'host-verification',
-  'tenants', 'boost', 'host-profile', 'host-reviews',
+  'properties',
+  'post-property',
+  'received-requests',
+  'property-bookings',
+  'availability',
+  'property-agreements',
+  'received-payments',
+  'income',
+  'property-maintenance',
+  'host-detector',
+  'host-trust',
+  'host-verification',
+  'tenants',
+  'boost',
+  'host-profile',
+  'host-reviews',
 ]);
 
 const tenantRoutes = new Set([
-  'listings', 'saved', 'saved-searches', 'enable-hosting', 'my-requests',
-  'my-bookings', 'my-agreements', 'rental-history', 'my-payments', 'disputes',
-  'my-maintenance', 'fake-detector', 'trust-scores', 'rent-estimator',
-  'my-reviews', 'profile',
+  'listings',
+  'saved',
+  'saved-searches',
+  'superior',
+  'enable-hosting',
+  'my-requests',
+  'my-bookings',
+  'my-agreements',
+  'rental-history',
+  'my-payments',
+  'disputes',
+  'my-maintenance',
+  'fake-detector',
+  'trust-scores',
+  'rent-estimator',
+  'my-reviews',
+  'profile',
 ]);
 
 const workspaceKey = (userId: string) => `rentra.workspace.${userId}`;
@@ -23,7 +48,10 @@ export function getSavedWorkspace(userId?: string): Workspace {
     : 'tenant';
 }
 
-export function saveWorkspace(userId: string | undefined, workspace: Workspace) {
+export function saveWorkspace(
+  userId: string | undefined,
+  workspace: Workspace,
+) {
   if (!userId || typeof window === 'undefined') return;
   window.localStorage.setItem(workspaceKey(userId), workspace);
 }
@@ -38,8 +66,8 @@ export function getWorkspaceFromPath(
 
   const route = pathname.slice(dashboardPrefix.length).split('/')[0];
   if (route === 'landlord') return hasLandlordAccess ? 'landlord' : 'tenant';
-  if (landlordRoutes.has(route)) return hasLandlordAccess ? 'landlord' : 'tenant';
+  if (landlordRoutes.has(route))
+    return hasLandlordAccess ? 'landlord' : 'tenant';
   if (tenantRoutes.has(route)) return 'tenant';
   return null;
 }
-

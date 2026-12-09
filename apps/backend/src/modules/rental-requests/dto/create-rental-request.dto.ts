@@ -33,19 +33,27 @@ export class CreateRentalRequestDto {
   @Min(1)
   occupants = 1;
 
-  @ApiPropertyOptional({ description: 'Hostel room to reserve. For the whole room, omit selectedHostelBedId; for a single seat, provide both IDs.' })
+  @ApiPropertyOptional({
+    description:
+      'Hostel room to reserve. For the whole room, omit selectedHostelBedId; for a single seat, provide both IDs.',
+  })
   @IsOptional()
   @IsString()
   @MaxLength(128)
   selectedHostelRoomId?: string;
 
-  @ApiPropertyOptional({ description: 'One available hostel bed within selectedHostelRoomId.' })
+  @ApiPropertyOptional({
+    description: 'One available hostel bed within selectedHostelRoomId.',
+  })
   @IsOptional()
   @IsString()
   @MaxLength(128)
   selectedHostelBedId?: string;
 
-  @ApiPropertyOptional({ description: 'Exact hotel, guest-house, or resort room to reserve for a long-term agreement.' })
+  @ApiPropertyOptional({
+    description:
+      'Exact hotel, guest-house, or resort room to reserve for a long-term agreement.',
+  })
   @IsOptional()
   @IsString()
   @MaxLength(128)

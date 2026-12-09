@@ -71,8 +71,9 @@ export function useRemoveFavorite() {
     mutationFn: (id) => favoritesAPI.remove(id),
     onMutate: async (id) => {
       await queryClient.cancelQueries({ queryKey: rentraQueryKeys.favorites });
-      const previous =
-        queryClient.getQueryData<FavoriteRecord[]>(rentraQueryKeys.favorites);
+      const previous = queryClient.getQueryData<FavoriteRecord[]>(
+        rentraQueryKeys.favorites,
+      );
       queryClient.setQueryData<FavoriteRecord[]>(
         rentraQueryKeys.favorites,
         (favorites) => favorites?.filter((favorite) => favorite.id !== id),
@@ -171,7 +172,9 @@ export function useMarkNotificationRead() {
       queryClient.setQueryData<NotificationRecord[]>(
         rentraQueryKeys.notifications,
         (items) =>
-          items?.map((item) => (item.id === id ? { ...item, isRead: true } : item)),
+          items?.map((item) =>
+            item.id === id ? { ...item, isRead: true } : item,
+          ),
       );
       return queryClient.invalidateQueries({
         queryKey: rentraQueryKeys.notifications,
@@ -201,8 +204,13 @@ export function useClearAllNotifications() {
   return useMutation({
     mutationFn: () => notificationsAPI.clearAll(),
     onSuccess: () => {
-      queryClient.setQueryData<NotificationRecord[]>(rentraQueryKeys.notifications, []);
-      return queryClient.invalidateQueries({ queryKey: rentraQueryKeys.notifications });
+      queryClient.setQueryData<NotificationRecord[]>(
+        rentraQueryKeys.notifications,
+        [],
+      );
+      return queryClient.invalidateQueries({
+        queryKey: rentraQueryKeys.notifications,
+      });
     },
   });
 }

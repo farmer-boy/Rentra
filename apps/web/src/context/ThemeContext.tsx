@@ -5,7 +5,9 @@ const readThemeMode = (): ThemeMode => {
   try {
     if (typeof localStorage === 'undefined') return 'light';
     const savedMode = localStorage.getItem('themeMode');
-    return savedMode === 'light' || savedMode === 'dark' || savedMode === 'device'
+    return savedMode === 'light' ||
+      savedMode === 'dark' ||
+      savedMode === 'device'
       ? savedMode
       : 'light';
   } catch (error) {

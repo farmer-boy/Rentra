@@ -32,6 +32,7 @@ test('creates pending orders with prices resolved from the server catalog', asyn
   let createData: Record<string, unknown> | undefined;
   const transaction = {
     $queryRaw: async () => [],
+    $executeRaw: async () => 1,
     boostOrder: {
       findFirst: async () => null,
       create: async ({ data }: { data: Record<string, unknown> }) => {
@@ -93,6 +94,7 @@ test('returns the existing order for a matching idempotency key', async () => {
   };
   const transaction = {
     $queryRaw: async () => [],
+    $executeRaw: async () => 1,
     boostOrder: {
       findFirst: async () => existingOrder,
       create: async () => {

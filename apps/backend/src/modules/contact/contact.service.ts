@@ -85,10 +85,18 @@ export class ContactService {
           </div>
           <div style="border-top: 1px solid #ddd; padding-top: 15px; color: #999; font-size: 12px;">
             <p>Message ID: ${message.id}</p>
-            <p>Received at: ${new Date(message.createdAt).toLocaleString('en-US', {
-              year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit',
-              minute: '2-digit', second: '2-digit', timeZone: 'Asia/Karachi',
-            })}</p>
+            <p>Received at: ${new Date(message.createdAt).toLocaleString(
+              'en-US',
+              {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                timeZone: 'Asia/Karachi',
+              },
+            )}</p>
             <p><strong>Action:</strong> <a href="${adminMessagesUrl}" style="color: #22c55e; text-decoration: none;">View all messages</a></p>
           </div>
         </div>

@@ -43,20 +43,33 @@ export class PaymentsController {
   @Post('agreement/:agreementId/manual')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
-  @ApiOperation({ summary: 'Report a rent payment made outside Rentra for landlord confirmation' })
+  @ApiOperation({
+    summary:
+      'Report a rent payment made outside Rentra for landlord confirmation',
+  })
   recordManualRentPayment(
     @Param('agreementId') agreementId: string,
     @CurrentUser() user: JwtPayload,
     @Body() dto: RecordManualRentPaymentDto,
   ) {
-    return this.paymentsService.recordManualAgreementRent(user.sub, agreementId, dto);
+    return this.paymentsService.recordManualAgreementRent(
+      user.sub,
+      agreementId,
+      dto,
+    );
   }
 
   @Post(':id/confirm-received')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
-  @ApiOperation({ summary: 'Confirm receipt of a tenant-reported manual rent payment as landlord' })
-  confirmManualPaymentReceived(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
+  @ApiOperation({
+    summary:
+      'Confirm receipt of a tenant-reported manual rent payment as landlord',
+  })
+  confirmManualPaymentReceived(
+    @Param('id') id: string,
+    @CurrentUser() user: JwtPayload,
+  ) {
     return this.paymentsService.confirmManualPaymentReceived(id, user.sub);
   }
 

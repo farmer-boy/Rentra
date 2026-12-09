@@ -41,17 +41,23 @@ interface BoostOrdersResponse {
 }
 
 export const boostAPI = {
-  getCatalog: async () => (await api.get<BoostCatalogResponse>('/boost/catalog')).data,
+  getCatalog: async () =>
+    (await api.get<BoostCatalogResponse>('/boost/catalog')).data,
   createOrder: async (
     items: Array<{ productId: string; quantity: number }>,
     idempotencyKey: string,
   ) =>
     (
-      await api.post<BoostOrder>('/boost/orders', { items }, {
-        headers: { 'Idempotency-Key': idempotencyKey },
-      })
+      await api.post<BoostOrder>(
+        '/boost/orders',
+        { items },
+        {
+          headers: { 'Idempotency-Key': idempotencyKey },
+        },
+      )
     ).data,
   getMyOrders: async () =>
     (await api.get<BoostOrdersResponse>('/boost/orders/my')).data,
-  getOrder: async (id: string) => (await api.get<BoostOrder>(`/boost/orders/${id}`)).data,
+  getOrder: async (id: string) =>
+    (await api.get<BoostOrder>(`/boost/orders/${id}`)).data,
 };

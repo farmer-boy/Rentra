@@ -20,10 +20,6 @@ export interface FairRentEstimateResult {
 
 export const fairRentEstimateAPI = {
   estimate: async (input: FairRentEstimateInput) =>
-    (
-      await api.post<FairRentEstimateResult>(
-        '/listings/estimate-rent',
-        input,
-      )
-    ).data,
+    (await api.post<FairRentEstimateResult>('/listings/estimate-rent', input))
+      .data,
 };

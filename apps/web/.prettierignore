@@ -1,0 +1,9 @@
+dist
+build
+out
+coverage
+node_modules
+.next
+.turbo
+*.d.ts
+package-lock.json

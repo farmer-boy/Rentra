@@ -39,30 +39,30 @@ HttpOnly cookie-based design would require coordinated backend and CSRF work.
 Import from `src/api/` (or its central `src/api/index.ts` export) rather than
 creating feature-specific Axios instances.
 
-| API module | Backend routes used |
-| --- | --- |
-| `auth.ts` | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`; `GET /auth/me`, `/auth/verify-email` |
-| `listings.ts` | `GET /listings`, `/listings/:id`, `/listings/landlord/my-listings`, `/listings/landlord/analytics`; `POST /listings`, `/listings/:id/view`, `/listings/:id/images/upload`; `PATCH /listings/:id`, `/listings/:id/availability`; `DELETE /listings/:id` |
-| `properties.ts` | `GET /properties`, `/properties/search`, `/properties/nearby`, `/properties/:id`, `/properties/:id/availability`, `/properties/:id/room-types`; property create/update/stats/view endpoints |
-| `favorites.ts` | Authenticated `GET /favorites`, `/favorites/:listingId`; `POST` and `DELETE /favorites/:listingId` |
-| `savedSearches.ts` | `GET`, `POST /saved-searches`; `PATCH`, `DELETE /saved-searches/:id` |
-| `rentalRequests.ts` | `POST /properties/:id/rental-requests`; `GET /rental-requests/my`, `/received`; `PATCH /rental-requests/:id/{accept,reject,cancel}` |
-| `agreements.ts` | `GET /agreements/my`, `/agreements/:id`; `PATCH /agreements/:id/terminate` |
-| `bookings.ts` | `POST /bookings`; `GET /bookings/my`, `/bookings/:id`, `/properties/:id/bookings`; `PATCH /bookings/:id/cancel` |
-| `availability.ts` | `GET /properties/:id/availability`; `POST` and `DELETE /properties/:id/availability/block`; listing availability update |
-| `payments.ts` | `POST /payments`; `GET /payments`, `/payments/my`, `/payments/tenant/my-payments`, `/payments/agreement/:agreementId`, `/payments/:id`; provider verification, receipt, and refund routes |
-| `messages.ts` | Conversations, conversation messages, unread count, message notifications, and mark-read routes under `/messages` |
-| `notifications.ts` | `GET /notifications`; `PATCH /notifications/read-all` and `/notifications/:id/read` |
-| `reviews.ts` | `GET /reviews`, `/reviews/:id`, `/reviews/listing/:listingId`, `/properties/:id/reviews`, `/users/:id/reviews`; `POST /reviews`; `DELETE /reviews/:id` |
-| `users.ts` | `GET`, `PATCH /users/me`; public `GET /users/:id`; landlord-profile and trust-score routes |
-| `reports.ts` | User reports and admin report moderation routes |
-| `disputes.ts` | `POST /disputes`; `GET /disputes/my`, `/disputes/:id` |
-| `recommendations.ts` | `GET /recommendations` |
-| `admin.ts` | Admin user/listing/property/dispute moderation, verification, and dashboard routes |
-| `locations.ts` | Country/province/city/area lookup (including `GET /locations/cities`), search, and `GET /locations/:id` |
-| `contacts.ts` | `POST /contact/message`; admin-only `GET /contact/messages`, `GET /contact/message/:id`, `PATCH /contact/message/:id/read`, and `DELETE /contact/message/:id` |
-| `rentEstimate.ts` | Public `GET /listings/rent-estimate`, using only currently published and available Rentra listings as comparables |
-| `maintenance.ts` | `GET /maintenance/my`, `POST /maintenance`, landlord `GET /maintenance/received`, and landlord `PATCH /maintenance/:id/status` |
+| API module           | Backend routes used                                                                                                                                                                                                                                    |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `auth.ts`            | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`; `GET /auth/me`, `/auth/verify-email`                                                                                                                                            |
+| `listings.ts`        | `GET /listings`, `/listings/:id`, `/listings/landlord/my-listings`, `/listings/landlord/analytics`; `POST /listings`, `/listings/:id/view`, `/listings/:id/images/upload`; `PATCH /listings/:id`, `/listings/:id/availability`; `DELETE /listings/:id` |
+| `properties.ts`      | `GET /properties`, `/properties/search`, `/properties/nearby`, `/properties/:id`, `/properties/:id/availability`, `/properties/:id/room-types`; property create/update/stats/view endpoints                                                            |
+| `favorites.ts`       | Authenticated `GET /favorites`, `/favorites/:listingId`; `POST` and `DELETE /favorites/:listingId`                                                                                                                                                     |
+| `savedSearches.ts`   | `GET`, `POST /saved-searches`; `PATCH`, `DELETE /saved-searches/:id`                                                                                                                                                                                   |
+| `rentalRequests.ts`  | `POST /properties/:id/rental-requests`; `GET /rental-requests/my`, `/received`; `PATCH /rental-requests/:id/{accept,reject,cancel}`                                                                                                                    |
+| `agreements.ts`      | `GET /agreements/my`, `/agreements/:id`; `PATCH /agreements/:id/terminate`                                                                                                                                                                             |
+| `bookings.ts`        | `POST /bookings`; `GET /bookings/my`, `/bookings/:id`, `/properties/:id/bookings`; `PATCH /bookings/:id/cancel`                                                                                                                                        |
+| `availability.ts`    | `GET /properties/:id/availability`; `POST` and `DELETE /properties/:id/availability/block`; listing availability update                                                                                                                                |
+| `payments.ts`        | `POST /payments`; `GET /payments`, `/payments/my`, `/payments/tenant/my-payments`, `/payments/agreement/:agreementId`, `/payments/:id`; provider verification, receipt, and refund routes                                                              |
+| `messages.ts`        | Conversations, conversation messages, unread count, message notifications, and mark-read routes under `/messages`                                                                                                                                      |
+| `notifications.ts`   | `GET /notifications`; `PATCH /notifications/read-all` and `/notifications/:id/read`                                                                                                                                                                    |
+| `reviews.ts`         | `GET /reviews`, `/reviews/:id`, `/reviews/listing/:listingId`, `/properties/:id/reviews`, `/users/:id/reviews`; `POST /reviews`; `DELETE /reviews/:id`                                                                                                 |
+| `users.ts`           | `GET`, `PATCH /users/me`; public `GET /users/:id`; landlord-profile and trust-score routes                                                                                                                                                             |
+| `reports.ts`         | User reports and admin report moderation routes                                                                                                                                                                                                        |
+| `disputes.ts`        | `POST /disputes`; `GET /disputes/my`, `/disputes/:id`                                                                                                                                                                                                  |
+| `recommendations.ts` | `GET /recommendations`                                                                                                                                                                                                                                 |
+| `admin.ts`           | Admin user/listing/property/dispute moderation, verification, and dashboard routes                                                                                                                                                                     |
+| `locations.ts`       | Country/province/city/area lookup (including `GET /locations/cities`), search, and `GET /locations/:id`                                                                                                                                                |
+| `contacts.ts`        | `POST /contact/message`; admin-only `GET /contact/messages`, `GET /contact/message/:id`, `PATCH /contact/message/:id/read`, and `DELETE /contact/message/:id`                                                                                          |
+| `rentEstimate.ts`    | Public `GET /listings/rent-estimate`, using only currently published and available Rentra listings as comparables                                                                                                                                      |
+| `maintenance.ts`     | `GET /maintenance/my`, `POST /maintenance`, landlord `GET /maintenance/received`, and landlord `PATCH /maintenance/:id/status`                                                                                                                         |
 
 `/listings` and `/properties` are separate backend resources with separate
 response shapes. Do not substitute one for the other. The listings create

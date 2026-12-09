@@ -19,12 +19,21 @@ export default function AgreementChatButton({
   const [opening, setOpening] = useState(false);
 
   const openChat = async () => {
-    if (!currentUserId || (currentUserId !== tenantId && currentUserId !== landlordId)) return;
+    if (
+      !currentUserId ||
+      (currentUserId !== tenantId && currentUserId !== landlordId)
+    )
+      return;
     const otherUserId = currentUserId === tenantId ? landlordId : tenantId;
     setOpening(true);
     try {
-      const conversation = await messagesAPI.getOrCreateConversation(otherUserId, listingId);
-      navigate(`/dashboard/messages?conversationId=${encodeURIComponent(conversation.id)}`);
+      const conversation = await messagesAPI.getOrCreateConversation(
+        otherUserId,
+        listingId,
+      );
+      navigate(
+        `/dashboard/messages?conversationId=${encodeURIComponent(conversation.id)}`,
+      );
     } catch {
       toast.error('Could not open this agreement chat. Please try again.');
     } finally {
@@ -36,7 +45,11 @@ export default function AgreementChatButton({
     <button
       type="button"
       onClick={() => void openChat()}
-      disabled={opening || !currentUserId || (currentUserId !== tenantId && currentUserId !== landlordId)}
+      disabled={
+        opening ||
+        !currentUserId ||
+        (currentUserId !== tenantId && currentUserId !== landlordId)
+      }
       className="mt-3 inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-semibold text-text hover:bg-surface-muted disabled:opacity-60"
     >
       <MessageCircle size={16} />

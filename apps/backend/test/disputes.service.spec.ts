@@ -35,6 +35,7 @@ test('creates an agreement dispute for a verified participant and records audit 
   let auditCreated = false;
   const transaction = {
     $queryRaw: async () => [],
+    $executeRaw: async () => 1,
     dispute: {
       count: async () => 0,
       findFirst: async () => null,

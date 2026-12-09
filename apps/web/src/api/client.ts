@@ -1,7 +1,4 @@
-import axios, {
-  type AxiosError,
-  type InternalAxiosRequestConfig,
-} from 'axios';
+import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { ApiError, toApiError } from './api-error';
 
 const apiBaseURL =
@@ -47,7 +44,9 @@ const api = axios.create({
 });
 
 const isAuthEndpoint = (url = '') =>
-  /\/auth\/(?:login(?:\/verify)?|google\/login|register(?:\/(?:verify|resend-code))?|refresh|logout|forgot-password|reset-password|verify-email)(?:$|\?)/.test(url);
+  /\/auth\/(?:login(?:\/verify)?|google\/login|register(?:\/(?:verify|resend-code))?|refresh|logout|forgot-password|reset-password|verify-email)(?:$|\?)/.test(
+    url,
+  );
 
 api.interceptors.request.use((config) => {
   const token =
@@ -86,7 +85,8 @@ const refreshAccessToken = async () => {
         if (!accessToken || !refreshToken) {
           throw new ApiError({
             status: 502,
-            message: 'The authentication server returned an invalid token response.',
+            message:
+              'The authentication server returned an invalid token response.',
           });
         }
         setRefreshToken(refreshToken);

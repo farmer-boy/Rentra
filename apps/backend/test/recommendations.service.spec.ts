@@ -83,7 +83,8 @@ function createService(
     },
     recommendationFeedback: {
       findMany: async () => {
-        if (options.feedbackReadFails) throw new Error('feedback table unavailable');
+        if (options.feedbackReadFails)
+          throw new Error('feedback table unavailable');
         return options.feedback ?? [];
       },
       findUnique: async () => null,

@@ -70,7 +70,9 @@ export class RecommendationsController {
   @Delete(':listingId/interactions/feedback')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Clear the signed-in user's feedback for a listing" })
+  @ApiOperation({
+    summary: "Clear the signed-in user's feedback for a listing",
+  })
   clearFeedback(
     @CurrentUser() user: JwtPayload,
     @Param('listingId') listingId: string,

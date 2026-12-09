@@ -97,7 +97,9 @@ const reviewCategoryLabels: Record<string, string> = {
 export default function ReviewsAndRatings() {
   const { user } = useAuthStore();
   const queryClient = useQueryClient();
-  const isLandlord = Boolean(user?.roles?.includes('LANDLORD') || user?.role === 'LANDLORD');
+  const isLandlord = Boolean(
+    user?.roles?.includes('LANDLORD') || user?.role === 'LANDLORD',
+  );
   const profileQuery = useQuery({
     queryKey: ['users', 'me', 'trust-score', user?.id],
     queryFn: () => usersAPI.getTrustScore(user!.id),
@@ -107,12 +109,24 @@ export default function ReviewsAndRatings() {
   const propertyReviewsQuery = useQuery({
     queryKey: ['reviews', 'my-property-reviews', user?.id],
     queryFn: async () => {
-      const listings = await listingsAPI.getMyListings<{ id: string; title: string }>();
-      const groups = await Promise.all(listings.map(async (listing) => {
-        const summary = await reviewsAPI.getListingSummary(listing.id);
-        return summary.data.map((review) => ({ ...review, property: listing.title }));
-      }));
-      return groups.flat().sort((a, b) => b.createdAt.localeCompare(a.createdAt)) as PropertyReview[];
+      const listings = await listingsAPI.getMyListings<{
+        id: string;
+        title: string;
+      }>();
+      const groups = await Promise.all(
+        listings.map(async (listing) => {
+          const summary = await reviewsAPI.getListingSummary(listing.id);
+          return summary.data.map((review) => ({
+            ...review,
+            property: listing.title,
+          }));
+        }),
+      );
+      return groups
+        .flat()
+        .sort((a, b) =>
+          b.createdAt.localeCompare(a.createdAt),
+        ) as PropertyReview[];
     },
     enabled: Boolean(user?.id && isLandlord),
   });
@@ -194,48 +208,99 @@ export default function ReviewsAndRatings() {
           Reviews & Trust
         </h1>
         <p className={`mt-1 text-[13px] text-text-muted`}>
-          Your trust score, reviews received, and reviews you have given across your tenant and landlord activity.
+          Your trust score, reviews received, and reviews you have given across
+          your tenant and landlord activity.
         </p>
       </div>
 
       <Card className="mb-5 flex flex-wrap items-center justify-between gap-4 p-5">
-        <div><h2 className="font-bold text-text">Your trust score</h2><p className="mt-1 text-sm text-text-muted">Current score from your Rentra account profile</p></div>
-        {profileQuery.isPending ? <span className="text-sm text-text-muted">Loading…</span> : profileQuery.isError ? <span role="alert" className="text-sm text-red-600">Trust score could not be loaded.</span> : profileQuery.data?.trustScore == null ? <span className="text-sm text-text-muted">Not available</span> : <span className="rounded-full bg-primary/10 px-4 py-2 text-lg font-extrabold text-primary">{profileQuery.data.trustScore}<span className="ml-1 text-xs font-semibold">/100</span></span>}
+        <div>
+          <h2 className="font-bold text-text">Your trust score</h2>
+          <p className="mt-1 text-sm text-text-muted">
+            Current score from your Rentra account profile
+          </p>
+        </div>
+        {profileQuery.isPending ? (
+          <span className="text-sm text-text-muted">Loading…</span>
+        ) : profileQuery.isError ? (
+          <span role="alert" className="text-sm text-red-600">
+            Trust score could not be loaded.
+          </span>
+        ) : profileQuery.data?.trustScore == null ? (
+          <span className="text-sm text-text-muted">Not available</span>
+        ) : (
+          <span className="rounded-full bg-primary/10 px-4 py-2 text-lg font-extrabold text-primary">
+            {profileQuery.data.trustScore}
+            <span className="ml-1 text-xs font-semibold">/100</span>
+          </span>
+        )}
       </Card>
 
       <>
-          <Card className="p-5">
-            <div className="mb-4">
-              <h2 className="font-bold">Review a completed rental agreement</h2>
-              <p className="mt-1 text-sm text-text-muted">
-                Both parties can leave one verified review after the agreement
-                ends.
+        <Card className="p-5">
+          <div className="mb-4">
+            <h2 className="font-bold">Review a completed rental agreement</h2>
+            <p className="mt-1 text-sm text-text-muted">
+              Both parties can leave one verified review after the agreement
+              ends.
+            </p>
+          </div>
+          {agreementsQuery.isPending ? (
+            <p className="py-3 text-sm text-text-muted">Loading agreements…</p>
+          ) : agreementsQuery.isError ? (
+            <div className="py-3">
+              <p role="alert" className="text-sm text-red-700">
+                Rental agreements could not be loaded.
               </p>
+              <button
+                type="button"
+                onClick={() => void agreementsQuery.refetch()}
+                className="mt-2 text-sm font-semibold text-emerald-700"
+              >
+                Retry
+              </button>
             </div>
-            {agreementsQuery.isPending ? (
-              <p className="py-3 text-sm text-text-muted">Loading agreements…</p>
-            ) : agreementsQuery.isError ? (
-              <div className="py-3"><p role="alert" className="text-sm text-red-700">Rental agreements could not be loaded.</p><button type="button" onClick={() => void agreementsQuery.refetch()} className="mt-2 text-sm font-semibold text-emerald-700">Retry</button></div>
-            ) : completedAgreements.length ? (
-              <div className="space-y-3">
-                {completedAgreements.map((agreement) => (
-                  <AgreementReviewCard
-                    key={agreement.id}
-                    agreement={agreement}
-                  />
-                ))}
-              </div>
-            ) : (
-              <p className="py-3 text-center text-sm text-text-muted">
-                No completed rental agreements are currently eligible for
-                reviews.
-              </p>
-            )}
-          </Card>
+          ) : completedAgreements.length ? (
+            <div className="space-y-3">
+              {completedAgreements.map((agreement) => (
+                <AgreementReviewCard key={agreement.id} agreement={agreement} />
+              ))}
+            </div>
+          ) : (
+            <p className="py-3 text-center text-sm text-text-muted">
+              No completed rental agreements are currently eligible for reviews.
+            </p>
+          )}
+        </Card>
 
-          <Card className="mb-5 p-5">
-              <h2 className="mb-3 font-bold">Review a completed stay</h2>
-              {bookingsQuery.isPending || reviewsQuery.isPending ? <p className="py-3 text-sm text-text-muted">Loading bookings…</p> : bookingsQuery.isError || reviewsQuery.isError ? <div className="py-3"><p role="alert" className="text-sm text-red-700">{bookingsQuery.isError ? 'Bookings could not be loaded.' : 'Your submitted reviews could not be loaded.'}</p><button type="button" onClick={() => { void bookingsQuery.refetch(); void reviewsQuery.refetch(); }} className="mt-2 text-sm font-semibold text-emerald-700">Retry</button></div> : completedBookings.length === 0 ? <p className="py-3 text-sm text-text-muted">No completed stays are available to review.</p> : <>
+        <Card className="mb-5 p-5">
+          <h2 className="mb-3 font-bold">Review a completed stay</h2>
+          {bookingsQuery.isPending || reviewsQuery.isPending ? (
+            <p className="py-3 text-sm text-text-muted">Loading bookings…</p>
+          ) : bookingsQuery.isError || reviewsQuery.isError ? (
+            <div className="py-3">
+              <p role="alert" className="text-sm text-red-700">
+                {bookingsQuery.isError
+                  ? 'Bookings could not be loaded.'
+                  : 'Your submitted reviews could not be loaded.'}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  void bookingsQuery.refetch();
+                  void reviewsQuery.refetch();
+                }}
+                className="mt-2 text-sm font-semibold text-emerald-700"
+              >
+                Retry
+              </button>
+            </div>
+          ) : completedBookings.length === 0 ? (
+            <p className="py-3 text-sm text-text-muted">
+              No completed stays are available to review.
+            </p>
+          ) : (
+            <>
               <label className="block text-sm font-medium">
                 Completed booking
                 <select
@@ -295,226 +360,297 @@ export default function ReviewsAndRatings() {
                   </button>
                 </form>
               )}
-              </>}
-          </Card>
+            </>
+          )}
+        </Card>
 
-          <Card>
-            <h2 className={`mb-4 text-lg font-bold text-text`}>
-              Reviews I've Given ({reviews?.length ?? 0})
-            </h2>
-            {reviewsQuery.isPending ? (
-              <p className="py-6 text-center text-sm text-text-muted">Loading submitted reviews…</p>
-            ) : reviewsQuery.isError ? (
-              <div className="py-6 text-center"><p role="alert" className="text-sm text-red-700">Your submitted reviews could not be loaded.</p><button type="button" onClick={() => void reviewsQuery.refetch()} className="mt-2 text-sm font-semibold text-emerald-700">Retry</button></div>
-            ) : !reviews?.length ? (
-              <p className="py-6 text-center text-sm text-gray-500">
-                {completedBookings.length
-                  ? 'You have no reviews yet. You can review a completed stay above.'
-                  : 'No completed stays are currently eligible for review.'}
+        <Card>
+          <h2 className={`mb-4 text-lg font-bold text-text`}>
+            Reviews I've Given ({reviews?.length ?? 0})
+          </h2>
+          {reviewsQuery.isPending ? (
+            <p className="py-6 text-center text-sm text-text-muted">
+              Loading submitted reviews…
+            </p>
+          ) : reviewsQuery.isError ? (
+            <div className="py-6 text-center">
+              <p role="alert" className="text-sm text-red-700">
+                Your submitted reviews could not be loaded.
               </p>
-            ) : (
-              <div className="space-y-4">
-                {reviews.map((review) => (
-                  <div
-                    key={review.id}
-                    className="rounded-lg border border-border p-4 bg-surface-2"
-                  >
-                    <div className="mb-2 flex items-start justify-between gap-2">
-                      <div>
-                        <div className={`text-sm font-bold text-text`}>
-                          {review.listing?.title ?? 'Rental listing'}
-                        </div>
-                        <p className="text-[10px] text-gray-500">
-                          {new Date(review.createdAt).toLocaleDateString()} ·{' '}
-                          {review.reviewType.toLowerCase()} review
-                        </p>
+              <button
+                type="button"
+                onClick={() => void reviewsQuery.refetch()}
+                className="mt-2 text-sm font-semibold text-emerald-700"
+              >
+                Retry
+              </button>
+            </div>
+          ) : !reviews?.length ? (
+            <p className="py-6 text-center text-sm text-gray-500">
+              {completedBookings.length
+                ? 'You have no reviews yet. You can review a completed stay above.'
+                : 'No completed stays are currently eligible for review.'}
+            </p>
+          ) : (
+            <div className="space-y-4">
+              {reviews.map((review) => (
+                <div
+                  key={review.id}
+                  className="rounded-lg border border-border p-4 bg-surface-2"
+                >
+                  <div className="mb-2 flex items-start justify-between gap-2">
+                    <div>
+                      <div className={`text-sm font-bold text-text`}>
+                        {review.listing?.title ?? 'Rental listing'}
                       </div>
-                      <span
-                        className="text-amber-500"
-                        aria-label={`${review.rating} out of 5 stars`}
-                      >
-                        {'★'.repeat(review.rating)}
-                      </span>
+                      <p className="text-[10px] text-gray-500">
+                        {new Date(review.createdAt).toLocaleDateString()} ·{' '}
+                        {review.reviewType.toLowerCase()} review
+                      </p>
+                    </div>
+                    <span
+                      className="text-amber-500"
+                      aria-label={`${review.rating} out of 5 stars`}
+                    >
+                      {'★'.repeat(review.rating)}
+                    </span>
+                  </div>
+                  {review.comment && (
+                    <p className={`text-xs text-text-muted`}>
+                      {review.comment}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+
+        <Card className="mt-5">
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-bold text-text">
+                Reviews I've Received
+              </h2>
+              <p className="mt-1 text-sm text-text-muted">
+                Reviews for your tenant and landlord activity stay on this one
+                account.
+              </p>
+            </div>
+            <div className="text-right">
+              <p className="text-xl font-extrabold text-text">
+                {typeof receivedSummary?.averageRating === 'number'
+                  ? receivedSummary.averageRating.toFixed(2)
+                  : '—'}{' '}
+                / 5
+              </p>
+              <p className="text-xs text-text-muted">
+                {receivedSummary?.count ?? 0} review
+                {receivedSummary?.count === 1 ? '' : 's'}
+              </p>
+            </div>
+          </div>
+          {receivedSummary?.categoryAverages && (
+            <div className="mb-4 grid gap-3 sm:grid-cols-2">
+              {(
+                [
+                  [
+                    'Landlord reviews',
+                    receivedSummary.categoryAverages.landlord,
+                  ],
+                  ['Tenant reviews', receivedSummary.categoryAverages.tenant],
+                ] as const
+              ).map(([title, categories]) => {
+                const values = Object.entries(categories ?? {}).filter(
+                  (entry): entry is [string, number] =>
+                    typeof entry[1] === 'number',
+                );
+                return values.length ? (
+                  <div
+                    key={title}
+                    className="rounded-lg border border-border p-3"
+                  >
+                    <h3 className="mb-2 text-sm font-semibold text-text">
+                      {title}
+                    </h3>
+                    <div className="space-y-1.5">
+                      {values.map(([key, value]) => (
+                        <div
+                          key={key}
+                          className="flex justify-between gap-2 text-xs"
+                        >
+                          <span className="text-text-muted">
+                            {reviewCategoryLabels[key] ?? key}
+                          </span>
+                          <span className="font-semibold text-text">
+                            {value.toFixed(2)} / 5
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : null;
+              })}
+            </div>
+          )}
+          {receivedReviewsQuery.isPending ? (
+            <p className="py-4 text-center text-sm text-text-muted">
+              Loading received reviews...
+            </p>
+          ) : receivedReviewsQuery.isError ? (
+            <p role="alert" className="py-4 text-center text-sm text-red-700">
+              Received reviews could not be loaded.
+            </p>
+          ) : !receivedReviews?.length ? (
+            <p className="py-6 text-center text-sm text-text-muted">
+              No reviews have been received yet.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {receivedReviews.map((review) => {
+                const categoryValues =
+                  review.reviewType === 'TENANT'
+                    ? [
+                        ['Behaviour', review.behaviour],
+                        ['Rent payment', review.rentPayment],
+                        ['Property care', review.propertyCare],
+                        ['Communication', review.communication],
+                        [
+                          'Rule following',
+                          review.ruleFollowing ?? review.agreementCompliance,
+                        ],
+                        ['Move-out', review.moveOut ?? review.cleanliness],
+                      ]
+                    : [
+                        ['Behaviour', review.behaviour],
+                        [
+                          'Responsiveness',
+                          review.responsiveness ?? review.responseTime,
+                        ],
+                        ['Maintenance', review.maintenance],
+                        [
+                          'Property accuracy',
+                          review.propertyAccuracy ?? review.accuracy,
+                        ],
+                        ['Agreement fairness', review.agreementFairness],
+                        ['Privacy', review.privacy],
+                      ];
+                return (
+                  <article
+                    key={review.id}
+                    className="rounded-lg border border-border bg-surface-2 p-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="font-semibold text-text">
+                          {review.user?.fullName ?? 'Rentra user'}
+                        </p>
+                        <p className="text-xs text-text-muted">
+                          {review.reviewType === 'LANDLORD'
+                            ? 'Landlord review'
+                            : review.reviewType === 'TENANT'
+                              ? 'Tenant review'
+                              : 'Agreement review'}{' '}
+                          · {new Date(review.createdAt).toLocaleDateString()}
+                        </p>
+                        {review.agreementId && (
+                          <p className="mt-1 text-[10px] text-text-muted">
+                            Rental agreement · {review.agreementId}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-text">
+                          {review.rating.toFixed(2)} / 5
+                        </span>
+                        {review.verifiedRental && (
+                          <span className="rounded-full bg-green-100 px-2 py-1 text-[10px] font-semibold text-green-800">
+                            Verified rental
+                          </span>
+                        )}
+                      </div>
                     </div>
                     {review.comment && (
-                      <p className={`text-xs text-text-muted`}>
+                      <p className="mt-3 text-sm text-text-muted">
                         {review.comment}
                       </p>
                     )}
-                  </div>
+                    {review.reviewType !== 'AGREEMENT' && (
+                      <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+                        {categoryValues
+                          .filter(([, value]) => typeof value === 'number')
+                          .map(([label, value]) => (
+                            <div
+                              key={label}
+                              className="flex justify-between gap-2"
+                            >
+                              <span className="text-text-muted">{label}</span>
+                              <span className="font-semibold text-text">
+                                {value} / 5
+                              </span>
+                            </div>
+                          ))}
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </Card>
+
+        {isLandlord && (
+          <Card className="mt-5 p-5">
+            <div className="mb-4">
+              <h2 className="text-lg font-bold text-text">Property reviews</h2>
+              <p className="mt-1 text-sm text-text-muted">
+                Tenant feedback submitted for your listed properties.
+              </p>
+            </div>
+            {propertyReviewsQuery.isPending ? (
+              <p className="py-4 text-center text-sm text-text-muted">
+                Loading property reviews…
+              </p>
+            ) : propertyReviewsQuery.isError ? (
+              <p role="alert" className="py-4 text-center text-sm text-red-700">
+                Property reviews could not be loaded.
+              </p>
+            ) : !propertyReviewsQuery.data?.length ? (
+              <p className="py-6 text-center text-sm text-text-muted">
+                No property reviews have been received yet.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {propertyReviewsQuery.data.map((review) => (
+                  <article
+                    key={review.id}
+                    className="rounded-lg border border-border bg-surface-2 p-4"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <p className="font-semibold text-text">
+                          {review.user?.fullName ?? 'Rentra user'}
+                        </p>
+                        <p className="text-xs text-text-muted">
+                          {review.property} ·{' '}
+                          {new Date(review.createdAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                      <span className="font-bold text-amber-600">
+                        ★ {review.rating} / 5
+                      </span>
+                    </div>
+                    {review.comment && (
+                      <p className="mt-3 text-sm text-text-muted">
+                        {review.comment}
+                      </p>
+                    )}
+                  </article>
                 ))}
               </div>
             )}
           </Card>
-
-          <Card className="mt-5">
-            <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
-              <div>
-                <h2 className="text-lg font-bold text-text">
-                  Reviews I've Received
-                </h2>
-                <p className="mt-1 text-sm text-text-muted">
-                  Reviews for your tenant and landlord activity stay on this one
-                  account.
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="text-xl font-extrabold text-text">
-                  {typeof receivedSummary?.averageRating === 'number'
-                    ? receivedSummary.averageRating.toFixed(2)
-                    : '—'}{' '}
-                  / 5
-                </p>
-                <p className="text-xs text-text-muted">
-                  {receivedSummary?.count ?? 0} review
-                  {receivedSummary?.count === 1 ? '' : 's'}
-                </p>
-              </div>
-            </div>
-            {receivedSummary?.categoryAverages && (
-              <div className="mb-4 grid gap-3 sm:grid-cols-2">
-                {(
-                  [
-                    [
-                      'Landlord reviews',
-                      receivedSummary.categoryAverages.landlord,
-                    ],
-                    ['Tenant reviews', receivedSummary.categoryAverages.tenant],
-                  ] as const
-                ).map(([title, categories]) => {
-                  const values = Object.entries(categories ?? {}).filter(
-                    (entry): entry is [string, number] =>
-                      typeof entry[1] === 'number',
-                  );
-                  return values.length ? (
-                    <div
-                      key={title}
-                      className="rounded-lg border border-border p-3"
-                    >
-                      <h3 className="mb-2 text-sm font-semibold text-text">
-                        {title}
-                      </h3>
-                      <div className="space-y-1.5">
-                        {values.map(([key, value]) => (
-                          <div
-                            key={key}
-                            className="flex justify-between gap-2 text-xs"
-                          >
-                            <span className="text-text-muted">
-                              {reviewCategoryLabels[key] ?? key}
-                            </span>
-                            <span className="font-semibold text-text">
-                              {value.toFixed(2)} / 5
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ) : null;
-                })}
-              </div>
-            )}
-            {receivedReviewsQuery.isPending ? (
-              <p className="py-4 text-center text-sm text-text-muted">
-                Loading received reviews...
-              </p>
-            ) : receivedReviewsQuery.isError ? (
-              <p role="alert" className="py-4 text-center text-sm text-red-700">
-                Received reviews could not be loaded.
-              </p>
-            ) : !receivedReviews?.length ? (
-              <p className="py-6 text-center text-sm text-text-muted">
-                No reviews have been received yet.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {receivedReviews.map((review) => {
-                  const categoryValues =
-                    review.reviewType === 'TENANT'
-                      ? [
-                          ['Behaviour', review.behaviour],
-                          ['Rent payment', review.rentPayment],
-                          ['Property care', review.propertyCare],
-                          ['Communication', review.communication],
-                          ['Rule following', review.ruleFollowing ?? review.agreementCompliance],
-                          ['Move-out', review.moveOut ?? review.cleanliness],
-                        ]
-                      : [
-                          ['Behaviour', review.behaviour],
-                          ['Responsiveness', review.responsiveness ?? review.responseTime],
-                          ['Maintenance', review.maintenance],
-                          ['Property accuracy', review.propertyAccuracy ?? review.accuracy],
-                          ['Agreement fairness', review.agreementFairness],
-                          ['Privacy', review.privacy],
-                        ];
-                  return (
-                    <article
-                      key={review.id}
-                      className="rounded-lg border border-border bg-surface-2 p-4"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <p className="font-semibold text-text">
-                            {review.user?.fullName ?? 'Rentra user'}
-                          </p>
-                          <p className="text-xs text-text-muted">
-                            {review.reviewType === 'LANDLORD'
-                              ? 'Landlord review'
-                              : review.reviewType === 'TENANT'
-                                ? 'Tenant review'
-                                : 'Agreement review'}{' '}
-                            · {new Date(review.createdAt).toLocaleDateString()}
-                          </p>
-                          {review.agreementId && (
-                            <p className="mt-1 text-[10px] text-text-muted">
-                              Rental agreement · {review.agreementId}
-                            </p>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-text">
-                            {review.rating.toFixed(2)} / 5
-                          </span>
-                          {review.verifiedRental && (
-                            <span className="rounded-full bg-green-100 px-2 py-1 text-[10px] font-semibold text-green-800">
-                              Verified rental
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      {review.comment && (
-                        <p className="mt-3 text-sm text-text-muted">
-                          {review.comment}
-                        </p>
-                      )}
-                      {review.reviewType !== 'AGREEMENT' && (
-                        <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
-                          {categoryValues
-                            .filter(([, value]) => typeof value === 'number')
-                            .map(([label, value]) => (
-                              <div
-                                key={label}
-                                className="flex justify-between gap-2"
-                              >
-                                <span className="text-text-muted">{label}</span>
-                                <span className="font-semibold text-text">
-                                  {value} / 5
-                                </span>
-                              </div>
-                            ))}
-                        </div>
-                      )}
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </Card>
-
-          {isLandlord && <Card className="mt-5 p-5">
-            <div className="mb-4"><h2 className="text-lg font-bold text-text">Property reviews</h2><p className="mt-1 text-sm text-text-muted">Tenant feedback submitted for your listed properties.</p></div>
-            {propertyReviewsQuery.isPending ? <p className="py-4 text-center text-sm text-text-muted">Loading property reviews…</p> : propertyReviewsQuery.isError ? <p role="alert" className="py-4 text-center text-sm text-red-700">Property reviews could not be loaded.</p> : !propertyReviewsQuery.data?.length ? <p className="py-6 text-center text-sm text-text-muted">No property reviews have been received yet.</p> : <div className="space-y-3">{propertyReviewsQuery.data.map((review) => <article key={review.id} className="rounded-lg border border-border bg-surface-2 p-4"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold text-text">{review.user?.fullName ?? 'Rentra user'}</p><p className="text-xs text-text-muted">{review.property} · {new Date(review.createdAt).toLocaleDateString()}</p></div><span className="font-bold text-amber-600">★ {review.rating} / 5</span></div>{review.comment && <p className="mt-3 text-sm text-text-muted">{review.comment}</p>}</article>)}</div>}
-          </Card>}
+        )}
       </>
     </div>
   );

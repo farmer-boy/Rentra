@@ -196,7 +196,13 @@ test('keeps cancellation review ratings private from trust score until both side
     agreementTerminationReview: {
       findMany: async ({ select }: { select: Record<string, boolean> }) =>
         select.rating
-          ? [{ rating: 5, createdAt: recent, terminationRequestId: 'request-1' }]
+          ? [
+              {
+                rating: 5,
+                createdAt: recent,
+                terminationRequestId: 'request-1',
+              },
+            ]
           : [{ terminationRequestId: 'request-1', reviewerId: 'tenant-1' }],
     },
   });
@@ -225,7 +231,13 @@ test('includes a cancellation review in trust score when both parties submitted'
     agreementTerminationReview: {
       findMany: async ({ select }: { select: Record<string, boolean> }) =>
         select.rating
-          ? [{ rating: 5, createdAt: new Date(), terminationRequestId: 'request-1' }]
+          ? [
+              {
+                rating: 5,
+                createdAt: new Date(),
+                terminationRequestId: 'request-1',
+              },
+            ]
           : [
               { terminationRequestId: 'request-1', reviewerId: 'tenant-1' },
               { terminationRequestId: 'request-1', reviewerId: 'landlord-1' },

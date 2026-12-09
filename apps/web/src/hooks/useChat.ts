@@ -26,7 +26,12 @@ export interface Conversation {
   createdAt: string;
   participant1: { id: string; fullName: string; email?: string };
   participant2: { id: string; fullName: string; email?: string };
-  otherParticipant: { id: string; fullName: string; email?: string; roles?: string[] };
+  otherParticipant: {
+    id: string;
+    fullName: string;
+    email?: string;
+    roles?: string[];
+  };
   lastMessage?: Message;
   unreadCount?: number;
   isArchived?: boolean;
@@ -52,7 +57,9 @@ export const useChat = (initialConversation?: Conversation) => {
   const [currentConversation, setCurrentConversation] =
     useState<Conversation | null>(initialConversation ?? null);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [messagesLoading, setMessagesLoading] = useState(Boolean(initialConversation));
+  const [messagesLoading, setMessagesLoading] = useState(
+    Boolean(initialConversation),
+  );
   const [messagesError, setMessagesError] = useState('');
   const messagesRequestId = useRef(0);
   const [loading, setLoading] = useState(false);
@@ -62,7 +69,7 @@ export const useChat = (initialConversation?: Conversation) => {
   const fetchConversations = useCallback(async () => {
     try {
       setLoading(true);
-      const result = await messagesAPI.conversations() as Conversation[];
+      const result = (await messagesAPI.conversations()) as Conversation[];
       setConversations(result);
       return result;
     } finally {
@@ -76,7 +83,11 @@ export const useChat = (initialConversation?: Conversation) => {
       setMessagesLoading(true);
       setMessagesError('');
       try {
-        const result = await messagesAPI.messages(conversationId, limit, offset) as Message[];
+        const result = (await messagesAPI.messages(
+          conversationId,
+          limit,
+          offset,
+        )) as Message[];
         if (requestId === messagesRequestId.current) setMessages(result);
         return result;
       } catch (error) {
@@ -92,13 +103,16 @@ export const useChat = (initialConversation?: Conversation) => {
     [],
   );
 
-  const selectConversation = useCallback((conversation: Conversation | null) => {
-    messagesRequestId.current += 1;
-    setCurrentConversation(conversation);
-    setMessages([]);
-    setMessagesError('');
-    setMessagesLoading(Boolean(conversation));
-  }, []);
+  const selectConversation = useCallback(
+    (conversation: Conversation | null) => {
+      messagesRequestId.current += 1;
+      setCurrentConversation(conversation);
+      setMessages([]);
+      setMessagesError('');
+      setMessagesLoading(Boolean(conversation));
+    },
+    [],
+  );
 
   const startConversation = useCallback(
     async (otherUserId: string, listingId?: string) => {
@@ -141,8 +155,16 @@ export const useChat = (initialConversation?: Conversation) => {
 
   const updateMessage = useCallback(
     async (conversationId: string, messageId: string, content: string) => {
-      const updated = await messagesAPI.update(conversationId, messageId, content);
-      setMessages((previous) => previous.map((message) => message.id === messageId ? updated : message));
+      const updated = await messagesAPI.update(
+        conversationId,
+        messageId,
+        content,
+      );
+      setMessages((previous) =>
+        previous.map((message) =>
+          message.id === messageId ? updated : message,
+        ),
+      );
       return updated;
     },
     [],
@@ -151,7 +173,9 @@ export const useChat = (initialConversation?: Conversation) => {
   const deleteMessage = useCallback(
     async (conversationId: string, messageId: string) => {
       await messagesAPI.delete(conversationId, messageId);
-      setMessages((previous) => previous.filter((message) => message.id !== messageId));
+      setMessages((previous) =>
+        previous.filter((message) => message.id !== messageId),
+      );
     },
     [],
   );

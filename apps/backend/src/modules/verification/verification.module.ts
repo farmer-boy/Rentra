@@ -8,7 +8,13 @@ import { VerificationService } from './verification.service';
 import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
-  imports: [PrismaModule, AuditModule, TrustScoreModule, ListingsModule, NotificationsModule],
+  imports: [
+    PrismaModule,
+    AuditModule,
+    TrustScoreModule,
+    ListingsModule,
+    NotificationsModule,
+  ],
   controllers: [VerificationController],
   providers: [VerificationService],
   exports: [VerificationService],

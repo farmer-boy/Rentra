@@ -105,6 +105,7 @@ test('booking payment amount is derived from the booking and stays pending', asy
   let createData: Record<string, unknown> | undefined;
   const transaction = {
     $queryRaw: async () => [],
+    $executeRaw: async () => 1,
     booking: {
       findFirst: async () => ({
         id: 'booking-1',
@@ -170,6 +171,7 @@ test('verified success confirms a payment-pending booking transactionally', asyn
   let bookingConfirmations = 0;
   const transaction = {
     $queryRaw: async () => [],
+    $executeRaw: async () => 1,
     payment: {
       findUnique: async () => currentPayment,
       update: async ({ data }: { data: Partial<Payment> }) => {
@@ -235,6 +237,7 @@ test('monthly payment amount and due date come from the agreement', async () => 
   let createData: Record<string, unknown> | undefined;
   const transaction = {
     $queryRaw: async () => [],
+    $executeRaw: async () => 1,
     agreement: {
       findFirst: async () => ({
         id: 'agreement-1',
@@ -295,6 +298,7 @@ test('repeated idempotency key returns the original payment without another char
   let initiateCalls = 0;
   const transaction = {
     $queryRaw: async () => [],
+    $executeRaw: async () => 1,
     payment: {
       findFirst: async () => existing,
     },
@@ -335,6 +339,7 @@ test('duplicate webhook delivery applies the event only once', async () => {
   let paymentUpdates = 0;
   const transaction = {
     $queryRaw: async () => [],
+    $executeRaw: async () => 1,
     payment: {
       findUnique: async () => currentPayment,
       update: async ({ data }: { data: Partial<Payment> }) => {
@@ -377,6 +382,7 @@ test('prevents a second successful rent payment for the same billing month', asy
   });
   const transaction = {
     $queryRaw: async () => [],
+    $executeRaw: async () => 1,
     agreement: {
       findFirst: async () => ({
         id: 'agreement-1',

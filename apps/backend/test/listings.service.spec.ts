@@ -25,7 +25,8 @@ void test('public hostel browse keeps a listing visible while any bed remains fr
   await service.findAll({ page: 1, limit: 10 } as never);
 
   assert.ok(capturedWhere);
-  assert.equal(capturedWhere.OR[0].type, PropertyType.HOSTEL);
+  assert.ok(capturedWhere.OR[0].type.in.includes(PropertyType.HOSTEL));
+  assert.ok(capturedWhere.OR[0].type.in.includes(PropertyType.HOTEL));
   assert.equal(capturedWhere.OR[1].agreements.none.status, 'ACTIVE');
   assert.ok(
     capturedWhere.OR[1].agreements.none.OR[1].endDate.gt instanceof Date,
@@ -50,16 +51,18 @@ void test('public listing responses recover photos linked through the property',
   let currentType: PropertyType = PropertyType.HOSTEL;
   const prisma = {
     listing: {
-      findMany: async () => [{
-        id: 'listing-1',
-        type: currentType,
-        images: [],
-        property: {
-          verificationStatus: 'PENDING',
-          verificationSubmissions: [],
-          images: [propertyOnlyImage],
+      findMany: async () => [
+        {
+          id: 'listing-1',
+          type: currentType,
+          images: [],
+          property: {
+            verificationStatus: 'PENDING',
+            verificationSubmissions: [],
+            images: [propertyOnlyImage],
+          },
         },
-      }],
+      ],
       count: async () => 1,
     },
   };
@@ -80,7 +83,11 @@ void test('public listing responses recover photos linked through the property',
     PropertyType.APARTMENT,
   ]) {
     currentType = type;
-    const response = await service.findAll({ page: 1, limit: 10, propertyType: type } as never);
+    const response = await service.findAll({
+      page: 1,
+      limit: 10,
+      propertyType: type,
+    } as never);
     assert.equal(response.items[0].type, type);
     assert.deepEqual(response.items[0].images, [propertyOnlyImage]);
   }

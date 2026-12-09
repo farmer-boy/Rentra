@@ -22,7 +22,8 @@ function createService(
         throw new Error('Unexpected verification document upload in this test');
       },
       deleteVerificationDocument: async () => undefined,
-      createVerificationDocumentUrl: () => 'https://private.example.invalid/document',
+      createVerificationDocumentUrl: () =>
+        'https://private.example.invalid/document',
     } as any,
     { notifyAdmins: async () => ({ notified: 0 }) } as any,
   );
@@ -135,7 +136,9 @@ test('host verification requires ownership choice and a rejection reason is mand
     /Tell us whether you are the property owner/,
   );
   await assert.rejects(
-    service.reviewSubmission('admin-1', 'submission-1', { decision: 'REJECTED' }),
+    service.reviewSubmission('admin-1', 'submission-1', {
+      decision: 'REJECTED',
+    }),
     /A reason is required to reject verification/,
   );
 });
@@ -174,7 +177,12 @@ test('identity video is optional but invalid MP4 content is rejected server-side
 
   await assert.rejects(
     service.submitUserVerification('user-1', { kind: 'IDENTITY' }, [
-      { fieldname: 'IDENTITY_VIDEO', mimetype: 'video/mp4', originalname: 'id.mp4', buffer: Buffer.alloc(64) },
+      {
+        fieldname: 'IDENTITY_VIDEO',
+        mimetype: 'video/mp4',
+        originalname: 'id.mp4',
+        buffer: Buffer.alloc(64),
+      },
     ]),
     /valid MP4 file/,
   );
@@ -186,16 +194,29 @@ test('admin rejection stores its reason and host approval grants landlord capabi
   const prisma = {
     verificationSubmission: {
       findUnique: async () => ({
-        id: 'host-1', userId: 'user-1', propertyId: null,
-        kind: 'HOST', status: 'PENDING', evidenceUrls: [], details: null,
-        user: { id: 'user-1', fullName: 'Tenant', email: 'tenant@example.test' },
+        id: 'host-1',
+        userId: 'user-1',
+        propertyId: null,
+        kind: 'HOST',
+        status: 'PENDING',
+        evidenceUrls: [],
+        details: null,
+        user: {
+          id: 'user-1',
+          fullName: 'Tenant',
+          email: 'tenant@example.test',
+        },
         property: null,
       }),
     },
     $transaction: async (callback: (transaction: any) => Promise<unknown>) =>
       callback({
         verificationSubmission: {
-          updateMany: async ({ data }: { data: { reviewNotes: string | null } }) => {
+          updateMany: async ({
+            data,
+          }: {
+            data: { reviewNotes: string | null };
+          }) => {
             storedReviewReason = data.reviewNotes ?? '';
             return { count: 1 };
           },
@@ -217,7 +238,8 @@ test('admin rejection stores its reason and host approval grants landlord capabi
   };
   const service = createService(prisma);
   await service.reviewSubmission('admin-1', 'host-1', {
-    decision: 'REJECTED', reviewNotes: 'Please replace the unclear utility bill.',
+    decision: 'REJECTED',
+    reviewNotes: 'Please replace the unclear utility bill.',
   });
   assert.equal(storedReviewReason, 'Please replace the unclear utility bill.');
   await service.reviewSubmission('admin-1', 'host-1', { decision: 'APPROVED' });
@@ -288,15 +310,25 @@ test('property verification requires private ownership proof and a utility bill'
     user: { findUnique: async () => ({ emailVerifiedAt: new Date() }) },
     property: {
       findUnique: async () => ({
-        id: 'property-1', ownerId: 'user-1', address: 'House 1', city: 'Lahore', area: 'DHA',
-        verificationStatus: 'UNVERIFIED', images: Array.from({ length: 5 }, () => ({ altText: null })),
+        id: 'property-1',
+        ownerId: 'user-1',
+        address: 'House 1',
+        city: 'Lahore',
+        area: 'DHA',
+        verificationStatus: 'UNVERIFIED',
+        images: Array.from({ length: 5 }, () => ({ altText: null })),
       }),
     },
     verificationSubmission: { findFirst: async () => null },
   });
 
   await assert.rejects(
-    service.submitPropertyVerification('user-1', 'property-1', { isOwner: true }, []),
+    service.submitPropertyVerification(
+      'user-1',
+      'property-1',
+      { isOwner: true },
+      [],
+    ),
     /Upload the required property documents: ownership proof, utility bill/,
   );
 });

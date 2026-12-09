@@ -48,7 +48,6 @@ packages/
   shared/         Shared workspace package
 docker/           PostgreSQL Compose configuration
 docs/             Project documentation
-wireframe/        Existing design asset
 ```
 
 ## Prerequisites
@@ -118,8 +117,5 @@ Local checks run on 2026-12-02: the backend test suite passed (78/78), backend T
 - [Environment variables](docs/ENVIRONMENT.md)
 - [Testing](docs/TESTING.md)
 - [Deployment](docs/DEPLOYMENT.md)
-- [Software requirements specification](docs/SRS.md)
-- [Use cases](docs/USE_CASES.md)
-- [Sequence diagrams](docs/SEQUENCE_DIAGRAMS.md)
 - [User manual](docs/USER_MANUAL.md)
 - [Administrator guide](docs/ADMIN_GUIDE.md)

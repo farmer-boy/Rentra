@@ -32,8 +32,7 @@ Rentra/
 ├── packages/ai-service/Legacy standalone FastAPI rules demo (not used by active API)
 ├── packages/shared/    Shared workspace package
 ├── docker/             PostgreSQL Compose setup
-├── docs/               Technical and FYP documentation
-└── wireframe/          Existing design asset
+└── docs/               Technical documentation
 ```
 
 ## 4. System modules

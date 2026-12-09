@@ -41,7 +41,11 @@ const ACTIVE_HOSTEL_BOOKING_STATUSES = [
   'HELD',
   'CONFIRMED',
 ] as const;
-const HOTEL_INVENTORY_PROPERTY_TYPES: PropertyType[] = [PropertyType.HOTEL, PropertyType.GUEST_HOUSE, PropertyType.RESORT];
+const HOTEL_INVENTORY_PROPERTY_TYPES: PropertyType[] = [
+  PropertyType.HOTEL,
+  PropertyType.GUEST_HOUSE,
+  PropertyType.RESORT,
+];
 type ListingImageProjection = {
   id?: string;
   url: string;
@@ -68,15 +72,24 @@ const publicListingAgreementFilter = (): Prisma.ListingWhereInput => ({
 
 const publicAvailableInventoryFilter = (): Prisma.ListingWhereInput => ({
   OR: [
-    { type: PropertyType.HOSTEL, hostelDetails: { is: { availableBeds: { gt: 0 } } } },
-    { type: { notIn: [PropertyType.HOSTEL, ...HOTEL_INVENTORY_PROPERTY_TYPES] } },
+    {
+      type: PropertyType.HOSTEL,
+      hostelDetails: { is: { availableBeds: { gt: 0 } } },
+    },
+    {
+      type: { notIn: [PropertyType.HOSTEL, ...HOTEL_INVENTORY_PROPERTY_TYPES] },
+    },
     {
       type: { in: HOTEL_INVENTORY_PROPERTY_TYPES },
       OR: [
         { propertyId: null },
         { property: { is: { hotel: null } } },
         { property: { is: { hotel: { is: { rooms: { none: {} } } } } } },
-        { property: { is: { hotel: { is: { rooms: { some: { isAvailable: true } } } } } } },
+        {
+          property: {
+            is: { hotel: { is: { rooms: { some: { isAvailable: true } } } } },
+          },
+        },
       ],
     },
   ],
@@ -281,27 +294,35 @@ export class ListingsService {
     if (query.area) where.area = { contains: query.area, mode: 'insensitive' };
     const textSearchClauses: Prisma.ListingWhereInput[] = [];
     if (query.hostel?.trim()) {
-      textSearchClauses.push({ OR: [
-        { title: { contains: query.hostel.trim(), mode: 'insensitive' } },
-        {
-          hostelDetails: {
-            buildingName: {
-              contains: query.hostel.trim(),
-              mode: 'insensitive',
+      textSearchClauses.push({
+        OR: [
+          { title: { contains: query.hostel.trim(), mode: 'insensitive' } },
+          {
+            hostelDetails: {
+              buildingName: {
+                contains: query.hostel.trim(),
+                mode: 'insensitive',
+              },
             },
           },
-        },
-      ] });
+        ],
+      });
     }
     if (query.search?.trim()) {
       const term = query.search.trim();
-      textSearchClauses.push({ OR: [
-        { title: { contains: term, mode: 'insensitive' } },
-        { city: { contains: term, mode: 'insensitive' } },
-        { area: { contains: term, mode: 'insensitive' } },
-        { description: { contains: term, mode: 'insensitive' } },
-        { hostelDetails: { buildingName: { contains: term, mode: 'insensitive' } } },
-      ] });
+      textSearchClauses.push({
+        OR: [
+          { title: { contains: term, mode: 'insensitive' } },
+          { city: { contains: term, mode: 'insensitive' } },
+          { area: { contains: term, mode: 'insensitive' } },
+          { description: { contains: term, mode: 'insensitive' } },
+          {
+            hostelDetails: {
+              buildingName: { contains: term, mode: 'insensitive' },
+            },
+          },
+        ],
+      });
     }
     where.AND = [publicAvailableInventoryFilter(), ...textSearchClauses];
     if (query.country || query.province || query.blockSector) {
@@ -475,7 +496,7 @@ export class ListingsService {
     });
     return items.map(({ property, ...listing }) => ({
       ...listing,
-      images: listing.images.length ? listing.images : property?.images ?? [],
+      images: listing.images.length ? listing.images : (property?.images ?? []),
     }));
   }
 
@@ -540,7 +561,10 @@ export class ListingsService {
     }
     // Hostel capacity is stored per room/bed in HostelRoom and HostelBed.
     // The generic bedrooms column is not a meaningful hostel filter.
-    if (query.bedrooms !== undefined && query.propertyType !== PropertyType.HOSTEL) {
+    if (
+      query.bedrooms !== undefined &&
+      query.propertyType !== PropertyType.HOSTEL
+    ) {
       comparables = narrow(
         comparables,
         (item) => Math.abs(item.bedrooms - query.bedrooms!) <= 1,
@@ -1127,8 +1151,17 @@ export class ListingsService {
           estimatedUtilities: true,
           utilitiesIncluded: true,
           images: {
-            orderBy: [{ sortOrder: 'asc' as const }, { createdAt: 'asc' as const }],
-            select: { id: true, url: true, altText: true, sortOrder: true, isPrimary: true },
+            orderBy: [
+              { sortOrder: 'asc' as const },
+              { createdAt: 'asc' as const },
+            ],
+            select: {
+              id: true,
+              url: true,
+              altText: true,
+              sortOrder: true,
+              isPrimary: true,
+            },
           },
           verificationSubmissions: {
             where: { status: VerificationStatus.APPROVED },
@@ -1145,7 +1178,10 @@ export class ListingsService {
                   floor: true,
                   isAvailable: true,
                   roomType: { select: { category: true, bedType: true } },
-                  rentalRequests: { where: { status: 'PENDING' as const }, select: { id: true } },
+                  rentalRequests: {
+                    where: { status: 'PENDING' as const },
+                    select: { id: true },
+                  },
                 },
               },
             },
@@ -1185,7 +1221,10 @@ export class ListingsService {
     },
   >(listing: T) {
     const imageByUrl = new Map<string, ListingImageProjection>();
-    for (const image of [...(listing.images ?? []), ...(listing.property?.images ?? [])]) {
+    for (const image of [
+      ...(listing.images ?? []),
+      ...(listing.property?.images ?? []),
+    ]) {
       if (!imageByUrl.has(image.url)) imageByUrl.set(image.url, image);
     }
     const property = listing.property
@@ -1194,9 +1233,10 @@ export class ListingsService {
     return {
       ...listing,
       ...(listing.property ? { property } : {}),
-      images: [...imageByUrl.values()].sort((left, right) =>
-        Number(Boolean(right.isPrimary)) - Number(Boolean(left.isPrimary)) ||
-        (left.sortOrder ?? 0) - (right.sortOrder ?? 0),
+      images: [...imageByUrl.values()].sort(
+        (left, right) =>
+          Number(Boolean(right.isPrimary)) - Number(Boolean(left.isPrimary)) ||
+          (left.sortOrder ?? 0) - (right.sortOrder ?? 0),
       ),
       isRentraVerified:
         listing.property?.verificationStatus === VerificationStatus.APPROVED,

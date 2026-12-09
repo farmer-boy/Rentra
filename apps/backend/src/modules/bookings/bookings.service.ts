@@ -395,7 +395,9 @@ export class BookingsService {
           const released = await transaction.hostelBed.updateMany({
             where: {
               id: booking.hostelBedId,
-              status: { in: [HostelBedStatus.RESERVED, HostelBedStatus.OCCUPIED] },
+              status: {
+                in: [HostelBedStatus.RESERVED, HostelBedStatus.OCCUPIED],
+              },
             },
             data: { status: HostelBedStatus.AVAILABLE },
           });

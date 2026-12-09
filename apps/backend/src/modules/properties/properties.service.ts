@@ -62,22 +62,41 @@ export class PropertiesService {
     this.validateCoordinates(dto.latitude, dto.longitude);
     const usesHotelInventory = HOTEL_PROPERTY_TYPES.has(dto.type);
     const hotelRoomTypes = usesHotelInventory
-      ? (dto.hotelRoomTypes?.length ? dto.hotelRoomTypes : [{
-          name: 'Standard', capacity: dto.hotelGuestsPerRoom ?? 2,
-          price: dto.price, numberOfRooms: dto.hotelRoomCount ?? 1,
-        }])
+      ? dto.hotelRoomTypes?.length
+        ? dto.hotelRoomTypes
+        : [
+            {
+              name: 'Standard',
+              capacity: dto.hotelGuestsPerRoom ?? 2,
+              price: dto.price,
+              numberOfRooms: dto.hotelRoomCount ?? 1,
+            },
+          ]
       : [];
     if (hotelRoomTypes.some((roomType) => roomType.price <= 0)) {
-      throw new BadRequestException('Every hotel room type must have a nightly price greater than zero');
+      throw new BadRequestException(
+        'Every hotel room type must have a nightly price greater than zero',
+      );
     }
     for (const roomType of hotelRoomTypes) {
       if (roomType.floorRoomCounts) {
-        const floorTotal = roomType.floorRoomCounts.reduce((sum, item) => sum + item.numberOfRooms, 0);
+        const floorTotal = roomType.floorRoomCounts.reduce(
+          (sum, item) => sum + item.numberOfRooms,
+          0,
+        );
         if (floorTotal !== roomType.numberOfRooms) {
-          throw new BadRequestException(`Floor room counts for ${roomType.name} must add up to ${roomType.numberOfRooms}`);
+          throw new BadRequestException(
+            `Floor room counts for ${roomType.name} must add up to ${roomType.numberOfRooms}`,
+          );
         }
-        if (roomType.floorRoomCounts.some((item) => item.numberOfRooms > 0 && !item.floor.trim())) {
-          throw new BadRequestException('Every assigned room must have a floor');
+        if (
+          roomType.floorRoomCounts.some(
+            (item) => item.numberOfRooms > 0 && !item.floor.trim(),
+          )
+        ) {
+          throw new BadRequestException(
+            'Every assigned room must have a floor',
+          );
         }
       }
     }
@@ -85,13 +104,24 @@ export class PropertiesService {
       ? Math.min(...hotelRoomTypes.map((roomType) => roomType.price))
       : dto.price;
     const hotelRoomCount = usesHotelInventory
-      ? hotelRoomTypes.reduce((count, roomType) => count + roomType.numberOfRooms, 0)
+      ? hotelRoomTypes.reduce(
+          (count, roomType) => count + roomType.numberOfRooms,
+          0,
+        )
       : 0;
-    if (usesHotelInventory && dto.hotelRoomCount !== undefined && dto.hotelRoomCount !== hotelRoomCount) {
-      throw new BadRequestException(`Room type quantities total ${hotelRoomCount}, but hotelRoomCount is ${dto.hotelRoomCount}`);
+    if (
+      usesHotelInventory &&
+      dto.hotelRoomCount !== undefined &&
+      dto.hotelRoomCount !== hotelRoomCount
+    ) {
+      throw new BadRequestException(
+        `Room type quantities total ${hotelRoomCount}, but hotelRoomCount is ${dto.hotelRoomCount}`,
+      );
     }
     if (hotelRoomCount > 500) {
-      throw new BadRequestException('Hotel inventory cannot exceed 500 rooms per property');
+      throw new BadRequestException(
+        'Hotel inventory cannot exceed 500 rooms per property',
+      );
     }
     const hostelRoomCount = dto.hostelRoomCount ?? 1;
     const hostelBedsPerRoom = dto.hostelBedsPerRoom ?? 1;
@@ -100,8 +130,13 @@ export class PropertiesService {
     if (dto.type === PropertyType.HOSTEL && hostelCapacity > 1000) {
       throw new BadRequestException('Total hostel beds cannot exceed 1,000');
     }
-    if (dto.type === PropertyType.HOSTEL && hostelInitiallyOccupiedBeds > hostelCapacity) {
-      throw new BadRequestException('Occupied beds cannot exceed total hostel capacity');
+    if (
+      dto.type === PropertyType.HOSTEL &&
+      hostelInitiallyOccupiedBeds > hostelCapacity
+    ) {
+      throw new BadRequestException(
+        'Occupied beds cannot exceed total hostel capacity',
+      );
     }
     const location = await this.locationsService.resolveLocationPath({
       country: dto.country,
@@ -120,8 +155,9 @@ export class PropertiesService {
       sizeMarla > 0 &&
       dto.city.trim().length > 0 &&
       dto.area.trim().length > 0 &&
-      (!usesHotelInventory && (dto.rentalMode === RentalDuration.MONTHLY ||
-        dto.rentalMode === RentalDuration.LONG_TERM))
+      !usesHotelInventory &&
+      (dto.rentalMode === RentalDuration.MONTHLY ||
+        dto.rentalMode === RentalDuration.LONG_TERM)
         ? await this.rentEstimateService.estimateForListing({
             city: dto.city,
             area: dto.area,
@@ -161,13 +197,21 @@ export class PropertiesService {
           title: dto.title.trim(),
           description: dto.description,
           propertyType: dto.type,
-          rentalMode: usesHotelInventory ? RentalDuration.NIGHTLY : dto.rentalMode,
+          rentalMode: usesHotelInventory
+            ? RentalDuration.NIGHTLY
+            : dto.rentalMode,
           price: propertyPrice,
           securityDeposit: dto.securityDeposit,
           estimatedUtilities: dto.estimatedUtilities,
           utilitiesIncluded: dto.utilitiesIncluded,
-          bedrooms: dto.type === PropertyType.HOSTEL || usesHotelInventory ? 0 : dto.bedrooms,
-          bathrooms: dto.type === PropertyType.HOSTEL || usesHotelInventory ? 0 : dto.bathrooms,
+          bedrooms:
+            dto.type === PropertyType.HOSTEL || usesHotelInventory
+              ? 0
+              : dto.bedrooms,
+          bathrooms:
+            dto.type === PropertyType.HOSTEL || usesHotelInventory
+              ? 0
+              : dto.bathrooms,
           areaSizeSqft: dto.areaSizeSqft,
           areaSizeMarla: dto.areaSizeMarla,
           areaSizeUnit: dto.areaSizeUnit,
@@ -186,7 +230,8 @@ export class PropertiesService {
           address: dto.address.trim(),
           latitude: dto.latitude,
           longitude: dto.longitude,
-          nearbyLandmarks: (dto.nearbyLandmarks ?? []) as unknown as Prisma.InputJsonValue,
+          nearbyLandmarks: (dto.nearbyLandmarks ??
+            []) as unknown as Prisma.InputJsonValue,
           locationId: location.id,
           listings: {
             create: {
@@ -197,14 +242,21 @@ export class PropertiesService {
               city: dto.city.trim(),
               address: dto.address.trim(),
               type: dto.type,
-              bedrooms: dto.type === PropertyType.HOSTEL || usesHotelInventory ? 0 : dto.bedrooms,
-              bathrooms: dto.type === PropertyType.HOSTEL || usesHotelInventory ? 0 : dto.bathrooms,
-              unitCount: 1,
-              roomCount: dto.type === PropertyType.HOSTEL
-                ? hostelRoomCount
-                : HOTEL_PROPERTY_TYPES.has(dto.type)
-                  ? hotelRoomCount
+              bedrooms:
+                dto.type === PropertyType.HOSTEL || usesHotelInventory
+                  ? 0
                   : dto.bedrooms,
+              bathrooms:
+                dto.type === PropertyType.HOSTEL || usesHotelInventory
+                  ? 0
+                  : dto.bathrooms,
+              unitCount: 1,
+              roomCount:
+                dto.type === PropertyType.HOSTEL
+                  ? hostelRoomCount
+                  : HOTEL_PROPERTY_TYPES.has(dto.type)
+                    ? hotelRoomCount
+                    : dto.bedrooms,
               sqft: dto.areaSizeSqft ?? 0,
               rent: propertyPrice,
               estimatedRent: rentEstimate?.estimatedRent ?? null,
@@ -212,11 +264,16 @@ export class PropertiesService {
               deposit: dto.securityDeposit,
               estimatedUtilities: dto.estimatedUtilities,
               utilitiesIncluded: dto.utilitiesIncluded,
-              rentalDuration: usesHotelInventory ? RentalDuration.NIGHTLY : dto.rentalMode,
-              listingMode: this.toListingMode(usesHotelInventory ? RentalDuration.NIGHTLY : dto.rentalMode),
+              rentalDuration: usesHotelInventory
+                ? RentalDuration.NIGHTLY
+                : dto.rentalMode,
+              listingMode: this.toListingMode(
+                usesHotelInventory ? RentalDuration.NIGHTLY : dto.rentalMode,
+              ),
               latitude: dto.latitude,
               longitude: dto.longitude,
-              nearbyLandmarks: (dto.nearbyLandmarks ?? []) as unknown as Prisma.InputJsonValue,
+              nearbyLandmarks: (dto.nearbyLandmarks ??
+                []) as unknown as Prisma.InputJsonValue,
               status: listingStatus,
               publicationStatus: this.toPublicationStatus(status),
               availability: dto.availability ?? ListingAvailability.AVAILABLE,
@@ -228,7 +285,8 @@ export class PropertiesService {
                 hostelDetails: {
                   create: {
                     buildingName: dto.title.trim(),
-                    genderPolicy: dto.hostelGenderPolicy ?? HostelGenderPolicy.MIXED,
+                    genderPolicy:
+                      dto.hostelGenderPolicy ?? HostelGenderPolicy.MIXED,
                     bedCapacity: hostelCapacity,
                     availableBeds: hostelCapacity - hostelInitiallyOccupiedBeds,
                     messIncluded: dto.mealsIncluded ?? false,
@@ -239,22 +297,39 @@ export class PropertiesService {
                   },
                 },
                 hostelRooms: {
-                  create: Array.from({ length: hostelRoomCount }, (_, roomIndex) => ({
-                    roomNumber: `Room ${roomIndex + 1}`,
-                    roomType: 'STANDARD',
-                    capacity: hostelBedsPerRoom,
-                    availableBeds: hostelBedsPerRoom - Math.max(0, Math.min(hostelBedsPerRoom, hostelInitiallyOccupiedBeds - roomIndex * hostelBedsPerRoom)),
-                    genderPolicy: dto.hostelGenderPolicy,
-                    price: dto.hostelRentPerBed ?? dto.price,
-                    beds: {
-                      create: Array.from({ length: hostelBedsPerRoom }, (_, bedIndex) => ({
-                        bedNumber: String(bedIndex + 1),
-                        status: roomIndex * hostelBedsPerRoom + bedIndex < hostelInitiallyOccupiedBeds
-                          ? HostelBedStatus.OCCUPIED
-                          : HostelBedStatus.AVAILABLE,
-                      })),
-                    },
-                  })),
+                  create: Array.from(
+                    { length: hostelRoomCount },
+                    (_, roomIndex) => ({
+                      roomNumber: `Room ${roomIndex + 1}`,
+                      roomType: 'STANDARD',
+                      capacity: hostelBedsPerRoom,
+                      availableBeds:
+                        hostelBedsPerRoom -
+                        Math.max(
+                          0,
+                          Math.min(
+                            hostelBedsPerRoom,
+                            hostelInitiallyOccupiedBeds -
+                              roomIndex * hostelBedsPerRoom,
+                          ),
+                        ),
+                      genderPolicy: dto.hostelGenderPolicy,
+                      price: dto.hostelRentPerBed ?? dto.price,
+                      beds: {
+                        create: Array.from(
+                          { length: hostelBedsPerRoom },
+                          (_, bedIndex) => ({
+                            bedNumber: String(bedIndex + 1),
+                            status:
+                              roomIndex * hostelBedsPerRoom + bedIndex <
+                              hostelInitiallyOccupiedBeds
+                                ? HostelBedStatus.OCCUPIED
+                                : HostelBedStatus.AVAILABLE,
+                          }),
+                        ),
+                      },
+                    }),
+                  ),
                 },
               }),
             },
@@ -277,10 +352,20 @@ export class PropertiesService {
         for (const roomInput of hotelRoomTypes) {
           const floorRoomCounts = roomInput.floorRoomCounts;
           const floors = floorRoomCounts?.length
-            ? [...new Set(floorRoomCounts.filter((item) => item.numberOfRooms > 0).map((item) => item.floor.trim()))]
-            : roomInput.floors ?? [];
+            ? [
+                ...new Set(
+                  floorRoomCounts
+                    .filter((item) => item.numberOfRooms > 0)
+                    .map((item) => item.floor.trim()),
+                ),
+              ]
+            : (roomInput.floors ?? []);
           const assignedFloors = floorRoomCounts?.length
-            ? floorRoomCounts.flatMap((item) => Array.from({ length: item.numberOfRooms }, () => item.floor.trim()))
+            ? floorRoomCounts.flatMap((item) =>
+                Array.from({ length: item.numberOfRooms }, () =>
+                  item.floor.trim(),
+                ),
+              )
             : [];
           const roomType = await transaction.roomType.create({
             data: {
@@ -298,19 +383,22 @@ export class PropertiesService {
             },
           });
           await transaction.hotelRoom.createMany({
-            data: Array.from({ length: roomInput.numberOfRooms }, (_, roomIndex) => ({
-              hotelId: hotel.id,
-              roomTypeId: roomType.id,
-              roomNumber: `Room ${nextHotelRoomNumber++}`,
-              floor: assignedFloors.length
-                ? assignedFloors[roomIndex]
-                : roomInput.floors?.length
-                  ? roomInput.floors[roomIndex % roomInput.floors.length]
-                : null,
-              capacity: roomInput.capacity,
-              basePrice: roomInput.price,
-              isAvailable: true,
-            })),
+            data: Array.from(
+              { length: roomInput.numberOfRooms },
+              (_, roomIndex) => ({
+                hotelId: hotel.id,
+                roomTypeId: roomType.id,
+                roomNumber: `Room ${nextHotelRoomNumber++}`,
+                floor: assignedFloors.length
+                  ? assignedFloors[roomIndex]
+                  : roomInput.floors?.length
+                    ? roomInput.floors[roomIndex % roomInput.floors.length]
+                    : null,
+                capacity: roomInput.capacity,
+                basePrice: roomInput.price,
+                isAvailable: true,
+              }),
+            ),
           });
         }
       }
@@ -344,13 +432,19 @@ export class PropertiesService {
       ...(query.area && {
         area: { contains: query.area, mode: 'insensitive' },
       }),
-      AND: [{
-        OR: [
-          { propertyType: { not: PropertyType.HOSTEL } },
-          { listings: { some: { hostelDetails: { is: { availableBeds: { gt: 0 } } } } } },
-          ...(requesterId ? [{ ownerId: requesterId }] : []),
-        ],
-      }],
+      AND: [
+        {
+          OR: [
+            { propertyType: { not: PropertyType.HOSTEL } },
+            {
+              listings: {
+                some: { hostelDetails: { is: { availableBeds: { gt: 0 } } } },
+              },
+            },
+            ...(requesterId ? [{ ownerId: requesterId }] : []),
+          ],
+        },
+      ],
       ...(query.locationId && { locationId: query.locationId }),
       ...((query.minPrice !== undefined || query.maxPrice !== undefined) && {
         price: { gte: query.minPrice, lte: query.maxPrice },
@@ -400,12 +494,18 @@ export class PropertiesService {
     const where: Prisma.PropertyWhereInput = {
       status: PropertyStatus.ACTIVE,
       ...(query.type && { propertyType: query.type }),
-      AND: [{
-        OR: [
-          { propertyType: { not: PropertyType.HOSTEL } },
-          { listings: { some: { hostelDetails: { is: { availableBeds: { gt: 0 } } } } } },
-        ],
-      }],
+      AND: [
+        {
+          OR: [
+            { propertyType: { not: PropertyType.HOSTEL } },
+            {
+              listings: {
+                some: { hostelDetails: { is: { availableBeds: { gt: 0 } } } },
+              },
+            },
+          ],
+        },
+      ],
       ...(query.rentalMode && { rentalMode: query.rentalMode }),
       ...(query.furnishedStatus && { furnishedStatus: query.furnishedStatus }),
       ...(query.availability && { availability: query.availability }),
@@ -445,13 +545,15 @@ export class PropertiesService {
         : where.AND
           ? [where.AND]
           : [];
-      const amenityFilters: Prisma.PropertyWhereInput[] = query.amenities.map((name) => ({
-        amenities: {
-          some: {
-            amenity: { is: { name: { equals: name, mode: 'insensitive' } } },
+      const amenityFilters: Prisma.PropertyWhereInput[] = query.amenities.map(
+        (name) => ({
+          amenities: {
+            some: {
+              amenity: { is: { name: { equals: name, mode: 'insensitive' } } },
+            },
           },
-        },
-      }));
+        }),
+      );
       where.AND = [...existingAnd, ...amenityFilters];
     }
 
@@ -768,14 +870,26 @@ export class PropertiesService {
       include: { listings: { select: { id: true, roomCount: true }, take: 1 } },
     });
     if (!current) throw new NotFoundException('Property not found');
-    if (dto.type !== undefined && dto.type !== current.propertyType && (dto.type === PropertyType.HOSTEL || current.propertyType === PropertyType.HOSTEL)) {
-      throw new BadRequestException('A property cannot be converted to or from a hostel after its bed inventory is created');
+    if (
+      dto.type !== undefined &&
+      dto.type !== current.propertyType &&
+      (dto.type === PropertyType.HOSTEL ||
+        current.propertyType === PropertyType.HOSTEL)
+    ) {
+      throw new BadRequestException(
+        'A property cannot be converted to or from a hostel after its bed inventory is created',
+      );
     }
-    if (current.propertyType === PropertyType.HOSTEL && (
-      (dto.hostelRoomCount !== undefined && dto.hostelRoomCount !== current.listings[0]?.roomCount) ||
-      (dto.hostelBedsPerRoom !== undefined && dto.hostelBedsPerRoom !== current.hostelBedsPerRoom)
-    )) {
-      throw new BadRequestException('Hostel room and bed counts cannot be changed after posting; update individual bed statuses from My Properties');
+    if (
+      current.propertyType === PropertyType.HOSTEL &&
+      ((dto.hostelRoomCount !== undefined &&
+        dto.hostelRoomCount !== current.listings[0]?.roomCount) ||
+        (dto.hostelBedsPerRoom !== undefined &&
+          dto.hostelBedsPerRoom !== current.hostelBedsPerRoom))
+    ) {
+      throw new BadRequestException(
+        'Hostel room and bed counts cannot be changed after posting; update individual bed statuses from My Properties',
+      );
     }
 
     const hasLocationPath =
@@ -877,10 +991,16 @@ export class PropertiesService {
         utilitiesIncluded: dto.utilitiesIncluded,
       }),
       ...(dto.bedrooms !== undefined && {
-        bedrooms: (dto.type ?? current.propertyType) === PropertyType.HOSTEL ? 0 : dto.bedrooms,
+        bedrooms:
+          (dto.type ?? current.propertyType) === PropertyType.HOSTEL
+            ? 0
+            : dto.bedrooms,
       }),
       ...(dto.bathrooms !== undefined && {
-        bathrooms: (dto.type ?? current.propertyType) === PropertyType.HOSTEL ? 0 : dto.bathrooms,
+        bathrooms:
+          (dto.type ?? current.propertyType) === PropertyType.HOSTEL
+            ? 0
+            : dto.bathrooms,
       }),
       ...(dto.areaSizeSqft !== undefined && { areaSizeSqft: dto.areaSizeSqft }),
       ...(dto.areaSizeMarla !== undefined && {
@@ -911,7 +1031,8 @@ export class PropertiesService {
       ...(dto.latitude !== undefined && { latitude: dto.latitude }),
       ...(dto.longitude !== undefined && { longitude: dto.longitude }),
       ...(dto.nearbyLandmarks !== undefined && {
-        nearbyLandmarks: dto.nearbyLandmarks as unknown as Prisma.InputJsonValue,
+        nearbyLandmarks:
+          dto.nearbyLandmarks as unknown as Prisma.InputJsonValue,
       }),
       ...(locationId && { location: { connect: { id: locationId } } }),
       ...(dto.availability !== undefined && { availability: dto.availability }),
@@ -924,11 +1045,19 @@ export class PropertiesService {
 
     await this.prisma.$transaction(async (transaction) => {
       const hotelMetadataProvided = [
-        dto.hotelStarRating, dto.hotelTotalFloors, dto.hotelCheckInTime,
-        dto.hotelCheckOutTime, dto.hotelFacilities,
+        dto.hotelStarRating,
+        dto.hotelTotalFloors,
+        dto.hotelCheckInTime,
+        dto.hotelCheckOutTime,
+        dto.hotelFacilities,
       ].some((value) => value !== undefined);
-      if (hotelMetadataProvided && !HOTEL_PROPERTY_TYPES.has(dto.type ?? current.propertyType)) {
-        throw new BadRequestException('Hotel details can only be set for a hotel or guest house');
+      if (
+        hotelMetadataProvided &&
+        !HOTEL_PROPERTY_TYPES.has(dto.type ?? current.propertyType)
+      ) {
+        throw new BadRequestException(
+          'Hotel details can only be set for a hotel or guest house',
+        );
       }
       if (hotelMetadataProvided) {
         await transaction.hotel.upsert({
@@ -942,11 +1071,21 @@ export class PropertiesService {
             facilities: dto.hotelFacilities ?? [],
           },
           update: {
-            ...(dto.hotelStarRating !== undefined && { starRating: dto.hotelStarRating }),
-            ...(dto.hotelTotalFloors !== undefined && { totalFloors: dto.hotelTotalFloors }),
-            ...(dto.hotelCheckInTime !== undefined && { checkInTime: dto.hotelCheckInTime }),
-            ...(dto.hotelCheckOutTime !== undefined && { checkOutTime: dto.hotelCheckOutTime }),
-            ...(dto.hotelFacilities !== undefined && { facilities: dto.hotelFacilities }),
+            ...(dto.hotelStarRating !== undefined && {
+              starRating: dto.hotelStarRating,
+            }),
+            ...(dto.hotelTotalFloors !== undefined && {
+              totalFloors: dto.hotelTotalFloors,
+            }),
+            ...(dto.hotelCheckInTime !== undefined && {
+              checkInTime: dto.hotelCheckInTime,
+            }),
+            ...(dto.hotelCheckOutTime !== undefined && {
+              checkOutTime: dto.hotelCheckOutTime,
+            }),
+            ...(dto.hotelFacilities !== undefined && {
+              facilities: dto.hotelFacilities,
+            }),
           },
         });
       }
@@ -999,16 +1138,27 @@ export class PropertiesService {
               utilitiesIncluded: dto.utilitiesIncluded,
             }),
             ...(dto.bedrooms !== undefined && {
-              bedrooms: (dto.type ?? current.propertyType) === PropertyType.HOSTEL ? 0 : dto.bedrooms,
+              bedrooms:
+                (dto.type ?? current.propertyType) === PropertyType.HOSTEL
+                  ? 0
+                  : dto.bedrooms,
               ...((dto.type ?? current.propertyType) !== PropertyType.HOSTEL &&
-                !HOTEL_PROPERTY_TYPES.has(dto.type ?? current.propertyType) &&
-                { roomCount: dto.bedrooms }),
+                !HOTEL_PROPERTY_TYPES.has(dto.type ?? current.propertyType) && {
+                  roomCount: dto.bedrooms,
+                }),
             }),
-            ...(dto.hostelRoomCount !== undefined && { roomCount: dto.hostelRoomCount }),
+            ...(dto.hostelRoomCount !== undefined && {
+              roomCount: dto.hostelRoomCount,
+            }),
             ...(HOTEL_PROPERTY_TYPES.has(dto.type ?? current.propertyType) &&
-              dto.hotelRoomCount !== undefined && { roomCount: dto.hotelRoomCount }),
+              dto.hotelRoomCount !== undefined && {
+                roomCount: dto.hotelRoomCount,
+              }),
             ...(dto.bathrooms !== undefined && {
-              bathrooms: (dto.type ?? current.propertyType) === PropertyType.HOSTEL ? 0 : dto.bathrooms,
+              bathrooms:
+                (dto.type ?? current.propertyType) === PropertyType.HOSTEL
+                  ? 0
+                  : dto.bathrooms,
             }),
             ...(dto.areaSizeSqft !== undefined && { sqft: dto.areaSizeSqft }),
             ...(dto.furnishedStatus !== undefined && {
@@ -1017,7 +1167,8 @@ export class PropertiesService {
             ...(dto.latitude !== undefined && { latitude: dto.latitude }),
             ...(dto.longitude !== undefined && { longitude: dto.longitude }),
             ...(dto.nearbyLandmarks !== undefined && {
-              nearbyLandmarks: dto.nearbyLandmarks as unknown as Prisma.InputJsonValue,
+              nearbyLandmarks:
+                dto.nearbyLandmarks as unknown as Prisma.InputJsonValue,
             }),
             ...(locationId && { locationId }),
             ...(dto.availability !== undefined && {
@@ -1042,39 +1193,66 @@ export class PropertiesService {
           await transaction.hostelDetails.updateMany({
             where: { listingId },
             data: {
-              ...(dto.mealsIncluded !== undefined && { messIncluded: dto.mealsIncluded }),
-              ...(dto.hostelWifiIncluded !== undefined && { wifiIncluded: dto.hostelWifiIncluded }),
-              ...(dto.hostelLaundryIncluded !== undefined && { laundryIncluded: dto.hostelLaundryIncluded }),
-              ...(dto.hostelElectricityIncluded !== undefined && { electricityIncluded: dto.hostelElectricityIncluded }),
-              ...(dto.hostelSecurityIncluded !== undefined && { securityIncluded: dto.hostelSecurityIncluded }),
+              ...(dto.mealsIncluded !== undefined && {
+                messIncluded: dto.mealsIncluded,
+              }),
+              ...(dto.hostelWifiIncluded !== undefined && {
+                wifiIncluded: dto.hostelWifiIncluded,
+              }),
+              ...(dto.hostelLaundryIncluded !== undefined && {
+                laundryIncluded: dto.hostelLaundryIncluded,
+              }),
+              ...(dto.hostelElectricityIncluded !== undefined && {
+                electricityIncluded: dto.hostelElectricityIncluded,
+              }),
+              ...(dto.hostelSecurityIncluded !== undefined && {
+                securityIncluded: dto.hostelSecurityIncluded,
+              }),
             },
           });
         }
-        if ((dto.type ?? current.propertyType) === PropertyType.HOSTEL && dto.price !== undefined) {
-          await transaction.hostelRoom.updateMany({ where: { listingId }, data: { price: dto.hostelRentPerBed ?? dto.price } });
+        if (
+          (dto.type ?? current.propertyType) === PropertyType.HOSTEL &&
+          dto.price !== undefined
+        ) {
+          await transaction.hostelRoom.updateMany({
+            where: { listingId },
+            data: { price: dto.hostelRentPerBed ?? dto.price },
+          });
         }
         const nextType = dto.type ?? current.propertyType;
-        if (HOTEL_PROPERTY_TYPES.has(nextType) && dto.hotelRoomCount !== undefined) {
+        if (
+          HOTEL_PROPERTY_TYPES.has(nextType) &&
+          dto.hotelRoomCount !== undefined
+        ) {
           let hotel = await transaction.hotel.findUnique({
             where: { propertyId: id },
-            include: { rooms: { take: 1 }, roomTypes: { where: { name: 'Standard' } } },
+            include: {
+              rooms: { take: 1 },
+              roomTypes: { where: { name: 'Standard' } },
+            },
           });
           if (!hotel) {
             hotel = await transaction.hotel.create({
               data: { propertyId: id },
-              include: { rooms: { take: 1 }, roomTypes: { where: { name: 'Standard' } } },
+              include: {
+                rooms: { take: 1 },
+                roomTypes: { where: { name: 'Standard' } },
+              },
             });
           }
           if (hotel.rooms.length === 0) {
-            const roomType = hotel.roomTypes[0] ?? await transaction.roomType.create({
-              data: {
-                hotelId: hotel.id,
-                name: 'Standard',
-                capacity: dto.hotelGuestsPerRoom ?? 2,
-                price: dto.price ?? current.price,
-                numberOfRooms: dto.hotelRoomCount,
-              },
-            });
+            const roomType =
+              hotel.roomTypes[0] ??
+              (await transaction.roomType.create({
+                data: {
+                  hotelId: hotel.id,
+                  name: 'Standard',
+                  capacity: dto.hotelGuestsPerRoom ?? 2,
+                  price: dto.price ?? current.price,
+                  numberOfRooms: dto.hotelRoomCount,
+                },
+              }));
             if (hotel.roomTypes[0]) {
               await transaction.roomType.update({
                 where: { id: roomType.id },
@@ -1086,14 +1264,17 @@ export class PropertiesService {
               });
             }
             await transaction.hotelRoom.createMany({
-              data: Array.from({ length: dto.hotelRoomCount }, (_, roomIndex) => ({
-                hotelId: hotel!.id,
-                roomTypeId: roomType.id,
-                roomNumber: `Room ${roomIndex + 1}`,
-                capacity: dto.hotelGuestsPerRoom ?? roomType.capacity,
-                basePrice: dto.price ?? current.price,
-                isAvailable: true,
-              })),
+              data: Array.from(
+                { length: dto.hotelRoomCount },
+                (_, roomIndex) => ({
+                  hotelId: hotel.id,
+                  roomTypeId: roomType.id,
+                  roomNumber: `Room ${roomIndex + 1}`,
+                  capacity: dto.hotelGuestsPerRoom ?? roomType.capacity,
+                  basePrice: dto.price ?? current.price,
+                  isAvailable: true,
+                }),
+              ),
             });
           }
         }
@@ -1151,7 +1332,9 @@ export class PropertiesService {
         throw new BadRequestException(
           'Only verified properties can be reposted',
         );
-      const usesHotelInventory = HOTEL_PROPERTY_TYPES.has(property.propertyType);
+      const usesHotelInventory = HOTEL_PROPERTY_TYPES.has(
+        property.propertyType,
+      );
       const hotel = usesHotelInventory
         ? await transaction.hotel.findUnique({
             where: { propertyId: property.id },
@@ -1167,7 +1350,11 @@ export class PropertiesService {
         : null;
       const repostPrice = hotelInventory?._min.price ?? property.price;
       const hotelRoomCount = hotelInventory?._sum.numberOfRooms ?? 0;
-      if (usesHotelInventory && hotelInventory?._min.price != null && repostPrice !== property.price) {
+      if (
+        usesHotelInventory &&
+        hotelInventory?._min.price != null &&
+        repostPrice !== property.price
+      ) {
         await transaction.property.update({
           where: { id: property.id },
           data: { price: repostPrice, rentalMode: RentalDuration.NIGHTLY },
@@ -1239,21 +1426,32 @@ export class PropertiesService {
           city: property.city ?? '',
           address: property.address,
           type: property.propertyType,
-          bedrooms: property.propertyType === PropertyType.HOSTEL || usesHotelInventory ? 0 : property.bedrooms,
-          bathrooms: property.propertyType === PropertyType.HOSTEL || usesHotelInventory ? 0 : property.bathrooms,
-          unitCount: 1,
-          roomCount: property.propertyType === PropertyType.HOSTEL
-            ? hostelRoomCount
-            : usesHotelInventory
-              ? hotelRoomCount
+          bedrooms:
+            property.propertyType === PropertyType.HOSTEL || usesHotelInventory
+              ? 0
               : property.bedrooms,
+          bathrooms:
+            property.propertyType === PropertyType.HOSTEL || usesHotelInventory
+              ? 0
+              : property.bathrooms,
+          unitCount: 1,
+          roomCount:
+            property.propertyType === PropertyType.HOSTEL
+              ? hostelRoomCount
+              : usesHotelInventory
+                ? hotelRoomCount
+                : property.bedrooms,
           sqft: property.areaSizeSqft ?? 0,
           rent: repostPrice,
           deposit: property.securityDeposit,
           estimatedUtilities: property.estimatedUtilities,
           utilitiesIncluded: property.utilitiesIncluded,
-          rentalDuration: usesHotelInventory ? RentalDuration.NIGHTLY : property.rentalMode,
-          listingMode: this.toListingMode(usesHotelInventory ? RentalDuration.NIGHTLY : property.rentalMode),
+          rentalDuration: usesHotelInventory
+            ? RentalDuration.NIGHTLY
+            : property.rentalMode,
+          listingMode: this.toListingMode(
+            usesHotelInventory ? RentalDuration.NIGHTLY : property.rentalMode,
+          ),
           latitude: property.latitude,
           longitude: property.longitude,
           nearbyLandmarks: property.nearbyLandmarks as Prisma.InputJsonValue,
@@ -1271,22 +1469,35 @@ export class PropertiesService {
                 hostelDetails: {
                   create: {
                     buildingName: property.title,
-                    genderPolicy: property.hostelGenderPolicy ?? HostelGenderPolicy.MIXED,
+                    genderPolicy:
+                      property.hostelGenderPolicy ?? HostelGenderPolicy.MIXED,
                     bedCapacity: hostelRoomCount * hostelBedsPerRoom,
                     availableBeds: hostelRoomCount * hostelBedsPerRoom,
                     messIncluded: property.mealsIncluded,
                   },
                 },
                 hostelRooms: {
-                  create: Array.from({ length: hostelRoomCount }, (_, roomIndex) => ({
-                    roomNumber: `Room ${roomIndex + 1}`,
-                    roomType: 'STANDARD',
-                    capacity: hostelBedsPerRoom,
-                    availableBeds: hostelBedsPerRoom,
-                    genderPolicy: property.hostelGenderPolicy ?? HostelGenderPolicy.MIXED,
-                    price: property.hostelRentPerBed ?? property.price,
-                    beds: { create: Array.from({ length: hostelBedsPerRoom }, (_, bedIndex) => ({ bedNumber: String(bedIndex + 1), status: HostelBedStatus.AVAILABLE })) },
-                  })),
+                  create: Array.from(
+                    { length: hostelRoomCount },
+                    (_, roomIndex) => ({
+                      roomNumber: `Room ${roomIndex + 1}`,
+                      roomType: 'STANDARD',
+                      capacity: hostelBedsPerRoom,
+                      availableBeds: hostelBedsPerRoom,
+                      genderPolicy:
+                        property.hostelGenderPolicy ?? HostelGenderPolicy.MIXED,
+                      price: property.hostelRentPerBed ?? property.price,
+                      beds: {
+                        create: Array.from(
+                          { length: hostelBedsPerRoom },
+                          (_, bedIndex) => ({
+                            bedNumber: String(bedIndex + 1),
+                            status: HostelBedStatus.AVAILABLE,
+                          }),
+                        ),
+                      },
+                    }),
+                  ),
                 },
               }
             : {}),
@@ -1726,10 +1937,16 @@ export class PropertiesService {
     if (
       latitude !== undefined &&
       longitude !== undefined &&
-      (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
-        latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180)
+      (!Number.isFinite(latitude) ||
+        !Number.isFinite(longitude) ||
+        latitude < -90 ||
+        latitude > 90 ||
+        longitude < -180 ||
+        longitude > 180)
     ) {
-      throw new BadRequestException('Latitude or longitude is outside valid map coordinates');
+      throw new BadRequestException(
+        'Latitude or longitude is outside valid map coordinates',
+      );
     }
   }
 

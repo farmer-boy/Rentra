@@ -1,15 +1,13 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import {
-  IsBoolean,
-  IsObject,
-  IsOptional,
-} from 'class-validator';
+import { IsBoolean, IsObject, IsOptional } from 'class-validator';
 
 export class CreatePropertyVerificationDto {
-  @ApiPropertyOptional({ description: 'Whether the applicant owns this property' })
+  @ApiPropertyOptional({
+    description: 'Whether the applicant owns this property',
+  })
   @IsOptional()
-  @Transform(({ value }) =>
+  @Transform(({ value }: { value: unknown }): unknown =>
     value === 'true' ? true : value === 'false' ? false : value,
   )
   @IsBoolean()

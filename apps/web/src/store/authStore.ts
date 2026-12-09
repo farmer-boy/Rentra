@@ -49,7 +49,9 @@ export const useAuthStore = create<AuthState>((set, get) => {
       }),
 
     logout: () => {
-      const shouldLogout = window.confirm('Kya aap logout karna chahte hain? Cancel chunein to login rahenge.');
+      const shouldLogout = window.confirm(
+        'Kya aap logout karna chahte hain? Cancel chunein to login rahenge.',
+      );
       if (!shouldLogout) return false;
 
       void authAPI.logout().catch((error: unknown) => {

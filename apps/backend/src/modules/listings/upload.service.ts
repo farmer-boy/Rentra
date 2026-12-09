@@ -100,11 +100,12 @@ export class UploadService {
     this.assertVerificationFile(file);
     this.configureCloudinary();
 
-    const resourceType = file.mimetype === 'application/pdf'
-      ? 'raw'
-      : file.mimetype === 'video/mp4'
-        ? 'video'
-        : 'image';
+    const resourceType =
+      file.mimetype === 'application/pdf'
+        ? 'raw'
+        : file.mimetype === 'video/mp4'
+          ? 'video'
+          : 'image';
     const publicId = `rentra/verification/${userId}/${randomUUID()}`;
     return new Promise((resolve, reject) => {
       const uploadStream = cloudinary.uploader.upload_stream(
@@ -129,11 +130,13 @@ export class UploadService {
             documentType,
             publicId: result.public_id,
             resourceType,
-            format: result.format || (resourceType === 'raw'
-              ? 'pdf'
-              : resourceType === 'video'
-                ? 'mp4'
-                : file.mimetype.split('/')[1] || 'bin'),
+            format:
+              result.format ||
+              (resourceType === 'raw'
+                ? 'pdf'
+                : resourceType === 'video'
+                  ? 'mp4'
+                  : file.mimetype.split('/')[1] || 'bin'),
             mimeType: file.mimetype,
           });
         },
@@ -196,7 +199,9 @@ export class UploadService {
       file.buffer[2] === 0xff;
     const isPng =
       file.mimetype === 'image/png' &&
-      file.buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+      file.buffer
+        .subarray(0, 8)
+        .equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
     const isWebp =
       file.mimetype === 'image/webp' &&
       file.buffer.toString('ascii', 0, 4) === 'RIFF' &&

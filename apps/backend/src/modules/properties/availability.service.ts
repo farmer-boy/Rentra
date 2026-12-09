@@ -225,7 +225,7 @@ export class AvailabilityService {
           ? roomBooking?.status === BookingStatus.CONFIRMED || globalBooking
             ? 'BOOKED'
             : 'HOLD'
-          : globalBlock?.status ?? roomBlock?.status ?? 'AVAILABLE';
+          : (globalBlock?.status ?? roomBlock?.status ?? 'AVAILABLE');
       return {
         hotelRoomId: room.id,
         roomNumber: room.roomNumber,

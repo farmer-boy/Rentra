@@ -1,0 +1,9 @@
+dist/
+build/
+coverage/
+node_modules/
+.next/
+*.d.ts
+package-lock.json
+src/**/*.js
+test/**/*.js

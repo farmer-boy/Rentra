@@ -20,13 +20,23 @@ export interface MobileListing {
   amenities?: Array<{ amenity?: { name: string }; name?: string }>;
   availability?: string;
   isRentraVerified?: boolean;
-  landlord?: { id: string; fullName: string; isVerified?: boolean; trustScore?: number };
+  landlord?: {
+    id: string;
+    fullName: string;
+    isVerified?: boolean;
+    trustScore?: number;
+  };
   property?: { id: string } | null;
 }
 
 export interface ListingSearchResponse {
   data: MobileListing[];
-  pagination: { page: number; limit: number; total: number; totalPages: number };
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
 }
 
 export const listingsAPI = {
@@ -35,9 +45,24 @@ export const listingsAPI = {
   featured: async () =>
     (await api.get<{ data: MobileListing[] }>('/listings/featured')).data.data,
   mine: async () =>
-    (await api.get<{ data: MobileListing[]; pagination: { total: number } }>('/listings/landlord/my-listings', { params: { page: 1, limit: 100 } })).data,
+    (
+      await api.get<{ data: MobileListing[]; pagination: { total: number } }>(
+        '/listings/landlord/my-listings',
+        { params: { page: 1, limit: 100 } },
+      )
+    ).data,
   landlordAnalytics: async () =>
-    (await api.get<{ viewsThisMonth: number; favorites: number; requests: number }>('/listings/landlord/analytics')).data,
+    (
+      await api.get<{
+        viewsThisMonth: number;
+        favorites: number;
+        requests: number;
+      }>('/listings/landlord/analytics')
+    ).data,
   getById: async (id: string) =>
-    (await api.get<{ data: MobileListing }>(`/listings/${encodeURIComponent(id)}`)).data.data,
+    (
+      await api.get<{ data: MobileListing }>(
+        `/listings/${encodeURIComponent(id)}`,
+      )
+    ).data.data,
 };

@@ -46,6 +46,7 @@ test('creates a user report with the authenticated reporter and an audit event',
   let auditWritten = false;
   const transaction = {
     $queryRaw: async () => [],
+    $executeRaw: async () => 1,
     report: {
       count: async () => 0,
       findFirst: async () => null,
@@ -81,6 +82,7 @@ test('rejects a duplicate active report before inserting a second case', async (
   let createCalled = false;
   const transaction = {
     $queryRaw: async () => [],
+    $executeRaw: async () => 1,
     report: {
       count: async () => 0,
       findFirst: async () => ({ id: 'existing-report' }),

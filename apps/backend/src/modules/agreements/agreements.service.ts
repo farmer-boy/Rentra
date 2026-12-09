@@ -42,7 +42,9 @@ export class AgreementsService {
     });
     return Promise.all(
       agreements.map((agreement) =>
-        this.withDisputeEligibility(this.hideBlindTerminationReviews(agreement, userId)),
+        this.withDisputeEligibility(
+          this.hideBlindTerminationReviews(agreement, userId),
+        ),
       ),
     );
   }
@@ -55,7 +57,9 @@ export class AgreementsService {
     });
     if (!agreement) throw new NotFoundException('Agreement not found');
     this.assertParticipant(agreement.tenantId, agreement.landlordId, userId);
-    return this.withDisputeEligibility(this.hideBlindTerminationReviews(agreement, userId));
+    return this.withDisputeEligibility(
+      this.hideBlindTerminationReviews(agreement, userId),
+    );
   }
 
   async markPageOpen(id: string, userId: string) {
@@ -119,7 +123,8 @@ export class AgreementsService {
         await this.notifyUnlessViewing(transaction, id, targetUserId, {
           type: NotificationType.NEW_REVIEW,
           title: 'Agreement cancellation review received',
-          message: 'The other party submitted a cancellation review. Review details are private until both parties submit or 14 days pass.',
+          message:
+            'The other party submitted a cancellation review. Review details are private until both parties submit or 14 days pass.',
           data: {
             agreementId: id,
             terminationRequestId: requestId,
@@ -342,7 +347,10 @@ export class AgreementsService {
             },
             data: { status: RentalRequestStatus.CANCELLED },
           });
-          await this.releaseHostelRentalRequestInventory(transaction, agreement.rentalRequestId);
+          await this.releaseHostelRentalRequestInventory(
+            transaction,
+            agreement.rentalRequestId,
+          );
         }
       } else {
         const title =
@@ -889,15 +897,22 @@ export class AgreementsService {
           status: AgreementStatus.ACTIVE,
           endDate: { lte: new Date() },
         },
-      select: { id: true, rentalRequestId: true },
+        select: { id: true, rentalRequestId: true },
       });
       if (!elapsed.length) return;
       await transaction.agreement.updateMany({
-        where: { id: { in: elapsed.map((item) => item.id) }, status: AgreementStatus.ACTIVE },
+        where: {
+          id: { in: elapsed.map((item) => item.id) },
+          status: AgreementStatus.ACTIVE,
+        },
         data: { status: AgreementStatus.EXPIRED },
       });
       for (const agreement of elapsed) {
-        if (agreement.rentalRequestId) await this.releaseHostelRentalRequestInventory(transaction, agreement.rentalRequestId);
+        if (agreement.rentalRequestId)
+          await this.releaseHostelRentalRequestInventory(
+            transaction,
+            agreement.rentalRequestId,
+          );
       }
     });
   }
@@ -908,26 +923,57 @@ export class AgreementsService {
   ) {
     const request = await transaction.rentalRequest.findUnique({
       where: { id: rentalRequestId },
-      select: { selectedHostelRoomId: true, selectedHostelBedId: true, selectedHotelRoomId: true, listingId: true },
+      select: {
+        selectedHostelRoomId: true,
+        selectedHostelBedId: true,
+        selectedHotelRoomId: true,
+        listingId: true,
+      },
     });
     if (!request) return;
     if (request.selectedHotelRoomId) {
-      await transaction.hotelRoom.updateMany({ where: { id: request.selectedHotelRoomId, isAvailable: false }, data: { isAvailable: true } });
+      await transaction.hotelRoom.updateMany({
+        where: { id: request.selectedHotelRoomId, isAvailable: false },
+        data: { isAvailable: true },
+      });
     }
     if (!request.selectedHostelRoomId) return;
     const status = { in: [HostelBedStatus.RESERVED, HostelBedStatus.OCCUPIED] };
     if (request.selectedHostelBedId) {
-      await transaction.hostelBed.updateMany({ where: { id: request.selectedHostelBedId, status }, data: { status: HostelBedStatus.AVAILABLE } });
+      await transaction.hostelBed.updateMany({
+        where: { id: request.selectedHostelBedId, status },
+        data: { status: HostelBedStatus.AVAILABLE },
+      });
     } else {
-      await transaction.hostelBed.updateMany({ where: { hostelRoomId: request.selectedHostelRoomId, status }, data: { status: HostelBedStatus.AVAILABLE } });
+      await transaction.hostelBed.updateMany({
+        where: { hostelRoomId: request.selectedHostelRoomId, status },
+        data: { status: HostelBedStatus.AVAILABLE },
+      });
     }
-    const room = await transaction.hostelRoom.findUnique({ where: { id: request.selectedHostelRoomId }, select: { listingId: true } });
+    const room = await transaction.hostelRoom.findUnique({
+      where: { id: request.selectedHostelRoomId },
+      select: { listingId: true },
+    });
     const listingId = request.listingId ?? room?.listingId;
     if (!listingId) return;
-    const availableBeds = await transaction.hostelBed.count({ where: { hostelRoomId: request.selectedHostelRoomId, status: HostelBedStatus.AVAILABLE } });
-    await transaction.hostelRoom.update({ where: { id: request.selectedHostelRoomId }, data: { availableBeds } });
-    const inventory = await transaction.hostelRoom.aggregate({ where: { listingId }, _sum: { availableBeds: true } });
-    await transaction.hostelDetails.updateMany({ where: { listingId }, data: { availableBeds: inventory._sum.availableBeds ?? 0 } });
+    const availableBeds = await transaction.hostelBed.count({
+      where: {
+        hostelRoomId: request.selectedHostelRoomId,
+        status: HostelBedStatus.AVAILABLE,
+      },
+    });
+    await transaction.hostelRoom.update({
+      where: { id: request.selectedHostelRoomId },
+      data: { availableBeds },
+    });
+    const inventory = await transaction.hostelRoom.aggregate({
+      where: { listingId },
+      _sum: { availableBeds: true },
+    });
+    await transaction.hostelDetails.updateMany({
+      where: { listingId },
+      data: { availableBeds: inventory._sum.availableBeds ?? 0 },
+    });
   }
 
   private assertParticipant(
@@ -976,7 +1022,16 @@ export class AgreementsService {
           durationMonths: true,
           selectedHostelRoom: { select: { id: true, roomNumber: true } },
           selectedHostelBed: { select: { id: true, bedNumber: true } },
-          selectedHotelRoom: { select: { id: true, roomNumber: true, floor: true, roomType: { select: { name: true, category: true, bedType: true } } } },
+          selectedHotelRoom: {
+            select: {
+              id: true,
+              roomNumber: true,
+              floor: true,
+              roomType: {
+                select: { name: true, category: true, bedType: true },
+              },
+            },
+          },
         },
       },
       payments: {
@@ -1003,15 +1058,20 @@ export class AgreementsService {
     } satisfies Prisma.AgreementInclude;
   }
 
-  private hideBlindTerminationReviews<T extends {
-    terminationRequests?: Array<{ reviews?: Array<{ reviewerId: string; createdAt: Date }> }>;
-  }>(agreement: T, viewerId: string): T {
+  private hideBlindTerminationReviews<
+    T extends {
+      terminationRequests?: Array<{
+        reviews?: Array<{ reviewerId: string; createdAt: Date }>;
+      }>;
+    },
+  >(agreement: T, viewerId: string): T {
     if (!agreement.terminationRequests) return agreement;
     return {
       ...agreement,
       terminationRequests: agreement.terminationRequests.map((request) => {
         const reviews = request.reviews ?? [];
-        const bothPartiesReviewed = new Set(reviews.map((review) => review.reviewerId)).size >= 2;
+        const bothPartiesReviewed =
+          new Set(reviews.map((review) => review.reviewerId)).size >= 2;
         return {
           ...request,
           reviews: reviews.filter(

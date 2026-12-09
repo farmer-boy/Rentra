@@ -26,10 +26,22 @@ export interface AdminDisputesResponse<T = Dispute> {
 }
 
 export interface AdminAnalyticsResponse {
-  range: { from: string; to: string; groupBy: 'day' | 'week' | 'month' | 'year'; timezone: 'UTC' };
-  kpis: Record<string, { value: number; previous: number; changePercent: number | null }>;
+  range: {
+    from: string;
+    to: string;
+    groupBy: 'day' | 'week' | 'month' | 'year';
+    timezone: 'UTC';
+  };
+  kpis: Record<
+    string,
+    { value: number; previous: number; changePercent: number | null }
+  >;
   timeSeries: {
-    users: { total: Array<{ bucket: string; count: number }>; tenants: Array<{ bucket: string; count: number }>; landlords: Array<{ bucket: string; count: number }> };
+    users: {
+      total: Array<{ bucket: string; count: number }>;
+      tenants: Array<{ bucket: string; count: number }>;
+      landlords: Array<{ bucket: string; count: number }>;
+    };
     listings: Array<{ bucket: string; count: number }>;
     agreements: Record<string, Array<{ bucket: string; count: number }>>;
     rentalRequests: Array<{ bucket: string; count: number }>;
@@ -46,7 +58,14 @@ export interface AdminAnalyticsResponse {
 
 export type AdminUserRecord = Pick<
   User,
-  'id' | 'email' | 'fullName' | 'phone' | 'roles' | 'isSuspended' | 'createdAt' | 'updatedAt'
+  | 'id'
+  | 'email'
+  | 'fullName'
+  | 'phone'
+  | 'roles'
+  | 'isSuspended'
+  | 'createdAt'
+  | 'updatedAt'
 > & {
   isSuspended: boolean;
   trustScore: number;
@@ -57,15 +76,67 @@ export type AdminUserRecord = Pick<
 
 export interface AdminUserDetails extends AdminUserRecord {
   updatedAt: string;
-  properties: Array<{ id: string; title: string; status: string; verificationStatus: string; city: string; price: number | string }>;
-  listings: Array<{ id: string; title: string; status: string; city: string; rent: number | string }>;
-  bookings: Array<{ id: string; status: string; startDate: string; endDate: string; totalAmount: number | string }>;
-  rentalsAsTenant: Array<{ id: string; status: string; createdAt: string; listing?: { title: string } | null }>;
-  tenantAgreements: Array<{ id: string; status: string; startDate: string; endDate: string; monthlyRent: number | string }>;
-  reviews: Array<{ id: string; rating: number; reviewType: string; createdAt: string }>;
-  verificationSubmissions: Array<{ id: string; kind: string; status: string; submittedAt: string; reviewedAt: string | null }>;
-  payments: Array<{ id: string; status: string; amount: number | string; currency: string; createdAt: string }>;
-  reports: Array<{ id: string; status: string; reason: string; createdAt: string }>;
+  properties: Array<{
+    id: string;
+    title: string;
+    status: string;
+    verificationStatus: string;
+    city: string;
+    price: number | string;
+  }>;
+  listings: Array<{
+    id: string;
+    title: string;
+    status: string;
+    city: string;
+    rent: number | string;
+  }>;
+  bookings: Array<{
+    id: string;
+    status: string;
+    startDate: string;
+    endDate: string;
+    totalAmount: number | string;
+  }>;
+  rentalsAsTenant: Array<{
+    id: string;
+    status: string;
+    createdAt: string;
+    listing?: { title: string } | null;
+  }>;
+  tenantAgreements: Array<{
+    id: string;
+    status: string;
+    startDate: string;
+    endDate: string;
+    monthlyRent: number | string;
+  }>;
+  reviews: Array<{
+    id: string;
+    rating: number;
+    reviewType: string;
+    createdAt: string;
+  }>;
+  verificationSubmissions: Array<{
+    id: string;
+    kind: string;
+    status: string;
+    submittedAt: string;
+    reviewedAt: string | null;
+  }>;
+  payments: Array<{
+    id: string;
+    status: string;
+    amount: number | string;
+    currency: string;
+    createdAt: string;
+  }>;
+  reports: Array<{
+    id: string;
+    status: string;
+    reason: string;
+    createdAt: string;
+  }>;
 }
 
 export interface AdminListingRecord {
@@ -98,7 +169,9 @@ export interface AdminPropertyRecord {
 
 export const adminAPI = {
   // User Management
-  getAllUsers: async (filters: AdminListFilters = {}): Promise<PaginatedResponse<AdminUserRecord>> => {
+  getAllUsers: async (
+    filters: AdminListFilters = {},
+  ): Promise<PaginatedResponse<AdminUserRecord>> => {
     const response = await api.get('/admin/users', { params: filters });
     return response.data;
   },
@@ -127,12 +200,16 @@ export const adminAPI = {
     (await api.patch(`/admin/landlord-profiles/${id}/verify`)).data,
 
   // Listing Moderation
-  getAllListings: async (filters: AdminListFilters = {}): Promise<PaginatedResponse<AdminListingRecord>> => {
+  getAllListings: async (
+    filters: AdminListFilters = {},
+  ): Promise<PaginatedResponse<AdminListingRecord>> => {
     const response = await api.get('/admin/listings', { params: filters });
     return response.data;
   },
 
-  getProperties: async (filters: AdminListFilters = {}): Promise<PaginatedResponse<AdminPropertyRecord>> => {
+  getProperties: async (
+    filters: AdminListFilters = {},
+  ): Promise<PaginatedResponse<AdminPropertyRecord>> => {
     const response = await api.get('/admin/properties', { params: filters });
     return response.data;
   },
@@ -145,8 +222,14 @@ export const adminAPI = {
     (await api.patch(`/admin/listings/${id}/verify`)).data,
 
   // Disputes
-  getAllDisputes: async (page = 1, limit = 20, status?: string): Promise<AdminDisputesResponse> => {
-    const response = await api.get('/admin/disputes', { params: { page, limit, ...(status && { status }) } });
+  getAllDisputes: async (
+    page = 1,
+    limit = 20,
+    status?: string,
+  ): Promise<AdminDisputesResponse> => {
+    const response = await api.get('/admin/disputes', {
+      params: { page, limit, ...(status && { status }) },
+    });
     return response.data;
   },
 
@@ -158,8 +241,13 @@ export const adminAPI = {
     return response.data;
   },
 
-  getAnalytics: async (filters: { from?: string; to?: string; groupBy?: 'day' | 'week' | 'month' | 'year' }): Promise<AdminAnalyticsResponse> =>
-    (await api.get('/admin/analytics', { params: filters, timeout: 45000 })).data,
+  getAnalytics: async (filters: {
+    from?: string;
+    to?: string;
+    groupBy?: 'day' | 'week' | 'month' | 'year';
+  }): Promise<AdminAnalyticsResponse> =>
+    (await api.get('/admin/analytics', { params: filters, timeout: 45000 }))
+      .data,
 
   getDashboardActivity: async () =>
     (await api.get('/admin/dashboard/activity')).data,

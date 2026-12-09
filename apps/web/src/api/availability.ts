@@ -19,5 +19,9 @@ export const availabilityAPI = {
   block: async (propertyId: string, body: BlockAvailabilityInput) =>
     (await api.post(`/properties/${propertyId}/availability/block`, body)).data,
   unblock: async (propertyId: string, body: AvailabilityQuery) =>
-    (await api.delete(`/properties/${propertyId}/availability/block`, { data: body })).data,
+    (
+      await api.delete(`/properties/${propertyId}/availability/block`, {
+        data: body,
+      })
+    ).data,
 };

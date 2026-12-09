@@ -25,14 +25,17 @@ export const usersAPI = {
   getLandlordProfile: async () =>
     (await api.get<{ data: unknown }>('/users/me/landlord-profile')).data.data,
   createLandlordProfile: async (data: Record<string, unknown>) =>
-    (await api.post<{ data: unknown }>('/users/me/landlord-profile', data)).data.data,
+    (await api.post<{ data: unknown }>('/users/me/landlord-profile', data)).data
+      .data,
   updateLandlordProfile: async (data: Record<string, unknown>) =>
-    (await api.patch<{ data: unknown }>('/users/me/landlord-profile', data)).data.data,
+    (await api.patch<{ data: unknown }>('/users/me/landlord-profile', data))
+      .data.data,
 
   getTrustScore: async (id: string): Promise<TrustScore> => {
     const response = await api.get(`/users/${id}/trust-score`);
     return response.data;
   },
 
-  recalculateTrustScore: async () => (await api.post('/trust-score/recalculate')).data,
+  recalculateTrustScore: async () =>
+    (await api.post('/trust-score/recalculate')).data,
 };

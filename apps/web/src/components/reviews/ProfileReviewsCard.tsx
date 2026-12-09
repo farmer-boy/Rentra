@@ -43,8 +43,8 @@ export default function ProfileReviewsCard({ userId }: { userId: string }) {
             {(summary?.count ?? 0) < 3
               ? 'New'
               : typeof summary?.averageRating === 'number'
-              ? summary.averageRating.toFixed(2)
-              : '—'}{' '}
+                ? summary.averageRating.toFixed(2)
+                : '—'}{' '}
             {(summary?.count ?? 0) >= 3 && '/ 5'}
           </p>
           <p className="text-xs text-text-muted">

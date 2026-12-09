@@ -294,7 +294,9 @@ export class AdminController {
 
   // Dashboard Endpoints
   @Get('analytics')
-  @ApiOperation({ summary: 'Get privacy-preserving platform activity analytics' })
+  @ApiOperation({
+    summary: 'Get privacy-preserving platform activity analytics',
+  })
   async getAnalytics(@Query() query: AdminAnalyticsQueryDto) {
     return this.adminAnalyticsService.getAnalytics(query);
   }

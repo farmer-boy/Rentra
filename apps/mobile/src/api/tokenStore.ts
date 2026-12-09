@@ -10,13 +10,16 @@ if (Platform.OS !== 'web') {
   }
 }
 
-const webStorage = () => (typeof localStorage === 'undefined' ? null : localStorage);
+const webStorage = () =>
+  typeof localStorage === 'undefined' ? null : localStorage;
 
 export const tokenStore = {
   async get(key: 'accessToken' | 'refreshToken' | 'user') {
     try {
       if (Platform.OS === 'web') return webStorage()?.getItem(key) ?? null;
-      return secureStore ? await secureStore.getItemAsync(`${keyPrefix}${key}`) : null;
+      return secureStore
+        ? await secureStore.getItemAsync(`${keyPrefix}${key}`)
+        : null;
     } catch {
       return null;
     }
@@ -26,7 +29,8 @@ export const tokenStore = {
       webStorage()?.setItem(key, value);
       return;
     }
-    if (!secureStore) throw new Error('Secure token storage is unavailable on this device.');
+    if (!secureStore)
+      throw new Error('Secure token storage is unavailable on this device.');
     await secureStore.setItemAsync(`${keyPrefix}${key}`, value);
   },
   async remove(key: 'accessToken' | 'refreshToken' | 'user') {
@@ -37,6 +41,10 @@ export const tokenStore = {
     if (secureStore) await secureStore.deleteItemAsync(`${keyPrefix}${key}`);
   },
   async clear() {
-    await Promise.all(['accessToken', 'refreshToken', 'user'].map((key) => this.remove(key as 'accessToken' | 'refreshToken' | 'user')));
+    await Promise.all(
+      ['accessToken', 'refreshToken', 'user'].map((key) =>
+        this.remove(key as 'accessToken' | 'refreshToken' | 'user'),
+      ),
+    );
   },
 };

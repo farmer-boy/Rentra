@@ -13,15 +13,19 @@ export default function AdminMessagesPage() {
     error: queryError,
     refetchMessages,
   } = useContactMessages();
-  const [selectedMessage, setSelectedMessage] = useState<ContactMessage | null>(null);
+  const [selectedMessage, setSelectedMessage] = useState<ContactMessage | null>(
+    null,
+  );
   const [error, setError] = useState('');
 
   const unreadCount = localMessages.filter((message) => !message.read).length;
-  const loadError = error || (queryError instanceof ApiError
-    ? queryError.message
-    : queryError
-      ? 'Contact messages could not be loaded.'
-      : '');
+  const loadError =
+    error ||
+    (queryError instanceof ApiError
+      ? queryError.message
+      : queryError
+        ? 'Contact messages could not be loaded.'
+        : '');
 
   const handleOpenMessage = async (message: ContactMessage) => {
     setSelectedMessage(message);
@@ -31,13 +35,21 @@ export default function AdminMessagesPage() {
       try {
         await contactsAPI.markRead(message.id);
 
-        queryClient.setQueryData<ContactMessage[]>(['contactMessages'], (items) =>
-          items?.map((item) => item.id === message.id ? { ...item, read: true } : item),
+        queryClient.setQueryData<ContactMessage[]>(
+          ['contactMessages'],
+          (items) =>
+            items?.map((item) =>
+              item.id === message.id ? { ...item, read: true } : item,
+            ),
         );
         setSelectedMessage({ ...message, read: true });
         void refetchMessages();
       } catch (requestError: unknown) {
-        setError(requestError instanceof ApiError ? requestError.message : 'Message could not be marked as read.');
+        setError(
+          requestError instanceof ApiError
+            ? requestError.message
+            : 'Message could not be marked as read.',
+        );
       }
     }
   };
@@ -55,7 +67,11 @@ export default function AdminMessagesPage() {
       }
       void refetchMessages();
     } catch (requestError: unknown) {
-      setError(requestError instanceof ApiError ? requestError.message : 'Message could not be deleted.');
+      setError(
+        requestError instanceof ApiError
+          ? requestError.message
+          : 'Message could not be deleted.',
+      );
     }
   };
 
@@ -64,13 +80,14 @@ export default function AdminMessagesPage() {
     return date.toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric',
-      year: date.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined,
+      year:
+        date.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined,
       hour: '2-digit',
       minute: '2-digit',
     });
   };
 
-// Split View Layout - Fully Responsive (Mobile, Tablet/iPad, Desktop)
+  // Split View Layout - Fully Responsive (Mobile, Tablet/iPad, Desktop)
   return (
     <div className="flex h-full gap-2 lg:gap-4 overflow-hidden">
       {/* LEFT SIDE - Messages List Sidebar 
@@ -78,14 +95,17 @@ export default function AdminMessagesPage() {
           Tablet/iPad: Compact, always visible
           Desktop: Fixed width sidebar
       */}
-      <div className={`${
-        selectedMessage 
-          ? 'hidden sm:flex' 
-          : 'flex'
-      } w-full sm:w-64 md:w-56 lg:w-80 flex-shrink-0 flex-col overflow-hidden`}>
+      <div
+        className={`${
+          selectedMessage ? 'hidden sm:flex' : 'flex'
+        } w-full sm:w-64 md:w-56 lg:w-80 flex-shrink-0 flex-col overflow-hidden`}
+      >
         <div className="mb-3 lg:mb-4 flex-shrink-0 px-3 lg:px-4">
-          <h2 className={`text-base lg:text-lg font-extrabold tracking-tight flex items-center gap-2 text-text`}>
-            <Mail size={18} className="lg:size-5" /> <span className="hidden sm:inline">Messages</span>
+          <h2
+            className={`text-base lg:text-lg font-extrabold tracking-tight flex items-center gap-2 text-text`}
+          >
+            <Mail size={18} className="lg:size-5" />{' '}
+            <span className="hidden sm:inline">Messages</span>
           </h2>
           <p className={`text-[10px] lg:text-[11px] text-text-muted`}>
             {unreadCount} unread • {localMessages.length} total
@@ -95,7 +115,9 @@ export default function AdminMessagesPage() {
         {loading ? (
           <p className="px-4 text-sm text-gray-500">Loading messages...</p>
         ) : loadError && localMessages.length === 0 ? (
-          <p role="alert" className="px-4 text-sm text-red-600">{loadError}</p>
+          <p role="alert" className="px-4 text-sm text-red-600">
+            {loadError}
+          </p>
         ) : localMessages.length === 0 ? (
           <div
             className="rounded-lg p-6 sm:p-4 lg:p-8 text-center mx-2 sm:mx-1 lg:mx-0"
@@ -104,7 +126,10 @@ export default function AdminMessagesPage() {
               border: '1px solid var(--border)',
             }}
           >
-            <Mail size={32} className="mx-auto mb-2 lg:mb-3 opacity-40 lg:size-10" />
+            <Mail
+              size={32}
+              className="mx-auto mb-2 lg:mb-3 opacity-40 lg:size-10"
+            />
             <p className={`text-xs lg:text-sm text-text-muted`}>No messages</p>
           </div>
         ) : (
@@ -123,32 +148,48 @@ export default function AdminMessagesPage() {
                     selectedMessage?.id === message.id
                       ? 'var(--accent-bg)'
                       : message.read
-                      ? 'var(--surface)'
-                      : 'var(--accent-bg)',
+                        ? 'var(--surface)'
+                        : 'var(--accent-bg)',
                   borderColor:
                     selectedMessage?.id === message.id
                       ? 'var(--accent-border)'
                       : message.read
-                      ? 'var(--border)'
-                      : 'var(--accent-border)',
+                        ? 'var(--border)'
+                        : 'var(--accent-border)',
                 }}
               >
                 <div className="flex items-start justify-between gap-1.5 lg:gap-2">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5 lg:gap-2 mb-0.5 lg:mb-1">
-                      <h3 className={`text-xs lg:text-sm ${!message.read ? 'font-bold' : 'font-semibold'} truncate text-text`}>
+                      <h3
+                        className={`text-xs lg:text-sm ${!message.read ? 'font-bold' : 'font-semibold'} truncate text-text`}
+                      >
                         {message.name}
                       </h3>
                       {!message.read && (
-                        <span className="w-1.5 h-1.5 lg:w-2 lg:h-2 rounded-full flex-shrink-0" style={{ backgroundColor: 'var(--green)' }}></span>
+                        <span
+                          className="w-1.5 h-1.5 lg:w-2 lg:h-2 rounded-full flex-shrink-0"
+                          style={{ backgroundColor: 'var(--green)' }}
+                        ></span>
                       )}
                     </div>
-                    {error && localMessages.length > 0 && <p role="alert" className="absolute top-2 right-2 z-[60] rounded bg-red-100 px-3 py-2 text-xs text-red-700">{error}</p>}
-                    <p className={`text-[9px] lg:text-[10px] line-clamp-1 text-text-muted`}>
+                    {error && localMessages.length > 0 && (
+                      <p
+                        role="alert"
+                        className="absolute top-2 right-2 z-[60] rounded bg-red-100 px-3 py-2 text-xs text-red-700"
+                      >
+                        {error}
+                      </p>
+                    )}
+                    <p
+                      className={`text-[9px] lg:text-[10px] line-clamp-1 text-text-muted`}
+                    >
                       {message.message}
                     </p>
                   </div>
-                  <p className={`text-[9px] lg:text-[10px] whitespace-nowrap flex-shrink-0 text-text-muted`}>
+                  <p
+                    className={`text-[9px] lg:text-[10px] whitespace-nowrap flex-shrink-0 text-text-muted`}
+                  >
                     {formatDate(message.createdAt)}
                   </p>
                 </div>
@@ -189,7 +230,10 @@ export default function AdminMessagesPage() {
             >
               <ArrowLeft size={16} />
             </button>
-            <h3 className="text-xs sm:text-sm font-semibold flex-1 text-center sm:text-left px-2" style={{ color: 'var(--text)' }}>
+            <h3
+              className="text-xs sm:text-sm font-semibold flex-1 text-center sm:text-left px-2"
+              style={{ color: 'var(--text)' }}
+            >
               {selectedMessage.name}
             </h3>
             <button
@@ -216,20 +260,36 @@ export default function AdminMessagesPage() {
                 border: '1px solid',
               }}
             >
-              <p className="text-[10px] lg:text-[11px] font-semibold mb-1.5 lg:mb-2" style={{ color: 'var(--text2)' }}>
+              <p
+                className="text-[10px] lg:text-[11px] font-semibold mb-1.5 lg:mb-2"
+                style={{ color: 'var(--text2)' }}
+              >
                 FROM
               </p>
-              <h4 className="text-xs lg:text-sm font-bold mb-2 lg:mb-4" style={{ color: 'var(--text)' }}>
+              <h4
+                className="text-xs lg:text-sm font-bold mb-2 lg:mb-4"
+                style={{ color: 'var(--text)' }}
+              >
                 {selectedMessage.name}
               </h4>
               <div className="space-y-1.5 lg:space-y-2 text-[11px] lg:text-[13px]">
                 <p style={{ color: 'var(--text2)' }}>
-                  📧 <a href={`mailto:${selectedMessage.email}`} style={{ color: 'var(--green)' }} className="hover:underline truncate">
+                  📧{' '}
+                  <a
+                    href={`mailto:${selectedMessage.email}`}
+                    style={{ color: 'var(--green)' }}
+                    className="hover:underline truncate"
+                  >
                     {selectedMessage.email}
                   </a>
                 </p>
                 <p style={{ color: 'var(--text2)' }}>
-                  📱 <a href={`tel:${selectedMessage.phone}`} style={{ color: 'var(--green)' }} className="hover:underline">
+                  📱{' '}
+                  <a
+                    href={`tel:${selectedMessage.phone}`}
+                    style={{ color: 'var(--green)' }}
+                    className="hover:underline"
+                  >
                     {selectedMessage.phone}
                   </a>
                 </p>
@@ -248,10 +308,16 @@ export default function AdminMessagesPage() {
                 border: '1px solid',
               }}
             >
-              <p className="text-[10px] lg:text-[11px] font-semibold mb-2 lg:mb-3" style={{ color: 'var(--text2)' }}>
+              <p
+                className="text-[10px] lg:text-[11px] font-semibold mb-2 lg:mb-3"
+                style={{ color: 'var(--text2)' }}
+              >
                 MESSAGE
               </p>
-              <p className="text-xs sm:text-sm leading-relaxed whitespace-pre-wrap" style={{ color: 'var(--text)' }}>
+              <p
+                className="text-xs sm:text-sm leading-relaxed whitespace-pre-wrap"
+                style={{ color: 'var(--text)' }}
+              >
                 {selectedMessage.message}
               </p>
             </div>

@@ -142,7 +142,7 @@ export default function Register() {
     phone: '',
     cnic: '',
     password: '',
-    confirmPassword: ''
+    confirmPassword: '',
   });
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -168,23 +168,29 @@ export default function Register() {
   useEffect(() => {
     if (strengthBarRef.current) {
       strengthBarRef.current.style.width = `${passwordStrength}%`;
-      strengthBarRef.current.style.backgroundColor = getPasswordStrengthColor(passwordStrength);
+      strengthBarRef.current.style.backgroundColor =
+        getPasswordStrengthColor(passwordStrength);
     }
   }, [passwordStrength]);
 
   const formatCNIC = (value: string) => {
     // Remove all non-numeric characters
     const cleaned = value.replace(/\D/g, '');
-    
+
     // Apply formatting: XXXXX-XXXXXXX-X
     let formatted = cleaned;
     if (cleaned.length > 5) {
       formatted = cleaned.slice(0, 5) + '-' + cleaned.slice(5, 12);
     }
     if (cleaned.length > 12) {
-      formatted = cleaned.slice(0, 5) + '-' + cleaned.slice(5, 12) + '-' + cleaned.slice(12, 13);
+      formatted =
+        cleaned.slice(0, 5) +
+        '-' +
+        cleaned.slice(5, 12) +
+        '-' +
+        cleaned.slice(12, 13);
     }
-    
+
     return formatted;
   };
 
@@ -195,19 +201,21 @@ export default function Register() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (form.password !== form.confirmPassword) {
       toast.error('Passwords do not match');
       return;
     }
-    
+
     if (form.password.length < 8) {
       toast.error('Password must be at least 8 characters');
       return;
     }
 
     if (!/^3\d{9}$/.test(form.phone)) {
-      toast.error('Enter a valid Pakistani mobile number with 10 digits after +92');
+      toast.error(
+        'Enter a valid Pakistani mobile number with 10 digits after +92',
+      );
       return;
     }
 
@@ -223,7 +231,12 @@ export default function Register() {
       toast.success('Verification code sent to your email.');
       navigate(`/verify-email?email=${encodeURIComponent(data.email)}`);
     } catch (requestError: unknown) {
-      toast.error(getApiErrorMessage(requestError, 'Registration failed. Please try again.'));
+      toast.error(
+        getApiErrorMessage(
+          requestError,
+          'Registration failed. Please try again.',
+        ),
+      );
     } finally {
       setLoading(false);
     }
@@ -234,7 +247,7 @@ export default function Register() {
     label: string,
     type = 'text',
     placeholder = '',
-    icon?: React.ReactNode
+    icon?: React.ReactNode,
   ) => (
     <div>
       <label className="mb-2 block text-sm font-semibold text-text">
@@ -264,7 +277,9 @@ export default function Register() {
           className="w-full rounded-lg border-2 border-border bg-surface px-4 py-3 text-sm text-text outline-none transition-all placeholder:text-text-subtle focus:border-primary focus:ring-2 focus:ring-primary/20"
           required
         />
-        {icon && <div className="absolute text-gray-400 right-3 top-12">{icon}</div>}
+        {icon && (
+          <div className="absolute text-gray-400 right-3 top-12">{icon}</div>
+        )}
       </div>
     </div>
   );
@@ -272,15 +287,16 @@ export default function Register() {
   return (
     <div className="min-h-screen bg-bg">
       <style>{registerStyles}</style>
-      
+
       <div className="split-container">
         {/* Left Section - Branding */}
         <div className={`left-section ${isDark ? 'hidden md:flex' : ''}`}>
           <div className="left-content">
             <h1>Create your account to explore premium rental properties</h1>
             <p>
-              Find, list, and manage properties with ease using Rentra's transparent rental platform.
-              Your journey to seamless property management starts here.
+              Find, list, and manage properties with ease using Rentra's
+              transparent rental platform. Your journey to seamless property
+              management starts here.
             </p>
           </div>
         </div>
@@ -291,7 +307,11 @@ export default function Register() {
           <div className="absolute top-6 right-6">
             <p className="text-right text-sm text-text-muted">
               Already have an account?{' '}
-              <Link to="/login" state={location.state} className="font-semibold text-primary transition-colors hover:text-primary-hover">
+              <Link
+                to="/login"
+                state={location.state}
+                className="font-semibold text-primary transition-colors hover:text-primary-hover"
+              >
                 Sign in
               </Link>
             </p>
@@ -300,13 +320,21 @@ export default function Register() {
           <div className="w-full max-w-md">
             {/* Logo and Header */}
             <div className="mb-8">
-              <button 
+              <button
                 onClick={() => navigate('/')}
                 className="flex items-center gap-3 mb-4 transition-opacity hover:opacity-80"
                 title="Go to home"
               >
                 <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-lg border border-border bg-surface2">
-                  <img src="/logo.svg" alt="Rentra" className="h-full w-full object-contain" style={{filter: 'drop-shadow(0 8px 12px rgb(var(--rentra-shadow) / 15%))'}} />
+                  <img
+                    src="/logo.svg"
+                    alt="Rentra"
+                    className="h-full w-full object-contain"
+                    style={{
+                      filter:
+                        'drop-shadow(0 8px 12px rgb(var(--rentra-shadow) / 15%))',
+                    }}
+                  />
                 </div>
                 <h2 className="text-2xl font-bold text-text">Rentra</h2>
               </button>
@@ -318,7 +346,13 @@ export default function Register() {
             {/* Registration Form */}
             <form onSubmit={handleSubmit} className="space-y-4">
               {/* Hidden prevent autofill field */}
-              <input type="text" title="autofill-prevention" placeholder="autofill-prevention" className="hidden" autoComplete="off" />
+              <input
+                type="text"
+                title="autofill-prevention"
+                placeholder="autofill-prevention"
+                className="hidden"
+                autoComplete="off"
+              />
 
               {/* Username */}
               {field('username', 'Username', 'text', 'Username')}
@@ -333,7 +367,7 @@ export default function Register() {
                     Phone Number
                   </label>
                   <div className="flex w-full overflow-hidden rounded-lg border-2 border-border bg-surface text-text transition-all focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
-                            <span className="flex items-center border-r border-border px-3 text-sm text-text-muted">
+                    <span className="flex items-center border-r border-border px-3 text-sm text-text-muted">
                       +92
                     </span>
                     <input
@@ -342,7 +376,12 @@ export default function Register() {
                       autoComplete="off"
                       inputMode="numeric"
                       value={form.phone}
-                      onChange={e => setForm({ ...form, phone: getPakistanMobileDigits(e.target.value) })}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          phone: getPakistanMobileDigits(e.target.value),
+                        })
+                      }
                       placeholder="300 1234567"
                       aria-label="Pakistani mobile number"
                       className="w-full min-w-0 bg-transparent px-3 py-3 text-sm text-text outline-none placeholder:text-text-subtle"
@@ -350,10 +389,11 @@ export default function Register() {
                     />
                   </div>
                   <p className="mt-1 text-xs text-text-subtle">
-                    Enter 0300... or +92 300...; the country code is added automatically.
+                    Enter 0300... or +92 300...; the country code is added
+                    automatically.
                   </p>
                 </div>
-                
+
                 {/* CNIC with Auto Formatting */}
                 <div>
                   <label className="mb-2 block text-sm font-semibold text-text">
@@ -364,7 +404,7 @@ export default function Register() {
                     name={`temp_${Math.random().toString(36).substring(7)}`}
                     autoComplete="off"
                     value={form.cnic}
-                    onChange={e => handleCNICChange(e.target.value)}
+                    onChange={(e) => handleCNICChange(e.target.value)}
                     placeholder="CNIC"
                     maxLength={15}
                     spellCheck="false"
@@ -389,7 +429,7 @@ export default function Register() {
                     name={`temp_${Math.random().toString(36).substring(7)}`}
                     autoComplete="off"
                     value={form.password}
-                    onChange={e => handlePasswordChange(e.target.value)}
+                    onChange={(e) => handlePasswordChange(e.target.value)}
                     placeholder="Enter password"
                     spellCheck="false"
                     autoCorrect="off"
@@ -436,7 +476,9 @@ export default function Register() {
                     name={`temp_${Math.random().toString(36).substring(7)}`}
                     autoComplete="off"
                     value={form.confirmPassword}
-                    onChange={e => setForm({ ...form, confirmPassword: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, confirmPassword: e.target.value })
+                    }
                     placeholder="Confirm Password"
                     spellCheck="false"
                     autoCorrect="off"
@@ -459,7 +501,11 @@ export default function Register() {
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                     className="absolute right-3 top-3.5 text-text-subtle hover:text-text"
                   >
-                    {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    {showConfirmPassword ? (
+                      <EyeOff size={18} />
+                    ) : (
+                      <Eye size={18} />
+                    )}
                   </button>
                 </div>
               </div>

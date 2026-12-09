@@ -343,19 +343,23 @@ export class ReviewsService {
       },
     });
     const sides = new Set(reviews.map((review) => review.reviewType));
-    const bothPartiesReviewed = sides.has(ReviewType.LANDLORD) && sides.has(ReviewType.TENANT);
-    return reviews.filter((review) =>
-      review.userId === userId ||
-      bothPartiesReviewed ||
-      Date.now() >= review.createdAt.getTime() + 14 * 86400000,
-    ).map((review) => ({
-      ...review,
-      verifiedRental: true,
-      target:
-        review.reviewType === ReviewType.TENANT
-          ? review.tenant
-          : review.landlord,
-    }));
+    const bothPartiesReviewed =
+      sides.has(ReviewType.LANDLORD) && sides.has(ReviewType.TENANT);
+    return reviews
+      .filter(
+        (review) =>
+          review.userId === userId ||
+          bothPartiesReviewed ||
+          Date.now() >= review.createdAt.getTime() + 14 * 86400000,
+      )
+      .map((review) => ({
+        ...review,
+        verifiedRental: true,
+        target:
+          review.reviewType === ReviewType.TENANT
+            ? review.tenant
+            : review.landlord,
+      }));
   }
 
   async getMySubmittedReviews(userId: string) {

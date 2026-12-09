@@ -68,7 +68,12 @@ export class VerificationController {
         CNIC_FRONT: { type: 'string', format: 'binary' },
         CNIC_BACK: { type: 'string', format: 'binary' },
         CNIC_SELFIE: { type: 'string', format: 'binary' },
-        IDENTITY_VIDEO: { type: 'string', format: 'binary', description: 'Optional MP4/H.264, 20–90 seconds, 720p or 1080p; max 100 MB' },
+        IDENTITY_VIDEO: {
+          type: 'string',
+          format: 'binary',
+          description:
+            'Optional MP4/H.264, 20–90 seconds, 720p or 1080p; max 100 MB',
+        },
         OWNERSHIP_PROOF: { type: 'string', format: 'binary' },
         UTILITY_BILL: { type: 'string', format: 'binary' },
         AUTHORIZATION_LETTER: { type: 'string', format: 'binary' },
@@ -82,7 +87,11 @@ export class VerificationController {
     @Body() dto: CreateVerificationSubmissionDto,
     @UploadedFiles() files: VerificationDocumentFile[],
   ) {
-    return this.verificationService.submitUserVerification(user.sub, dto, files ?? []);
+    return this.verificationService.submitUserVerification(
+      user.sub,
+      dto,
+      files ?? [],
+    );
   }
 
   @Post('properties/:id')
@@ -147,13 +156,18 @@ export class VerificationController {
   @Get('admin/submissions/:id/documents/:index/content')
   @UseGuards(RolesGuard)
   @Roles('ADMIN')
-  @ApiOperation({ summary: 'Stream a private verification document to an administrator' })
+  @ApiOperation({
+    summary: 'Stream a private verification document to an administrator',
+  })
   async getPrivateDocumentForAdmin(
     @Param('id') id: string,
     @Param('index') rawIndex: string,
   ) {
     const index = Number(rawIndex);
-    const document = await this.verificationService.getPrivateDocumentForAdmin(id, index);
+    const document = await this.verificationService.getPrivateDocumentForAdmin(
+      id,
+      index,
+    );
     return new StreamableFile(document.buffer, {
       type: document.mimeType,
       disposition: `inline; filename="${document.fileName}"`,

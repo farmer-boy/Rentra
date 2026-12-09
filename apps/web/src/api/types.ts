@@ -99,13 +99,27 @@ export interface Agreement {
   endDate: string | null;
   status: string;
   terminationReason?: string | null;
-    amendments?: AgreementAmendment[];
-    terminationRequests?: import('./agreements').AgreementTerminationRequest[];
-    disputeEligibility?: { tenant: number; landlord: number; eligible: boolean };
-    tenant?: { id: string; fullName: string; email: string; phone: string };
-    landlord?: { id: string; fullName: string; email: string; phone: string };
-    property?: { id: string; title: string; propertyType: string; city: string | null; area: string | null; address: string } | null;
-    listing?: { id: string; title: string; type: string; city: string; area: string; address: string } | null;
+  amendments?: AgreementAmendment[];
+  terminationRequests?: import('./agreements').AgreementTerminationRequest[];
+  disputeEligibility?: { tenant: number; landlord: number; eligible: boolean };
+  tenant?: { id: string; fullName: string; email: string; phone: string };
+  landlord?: { id: string; fullName: string; email: string; phone: string };
+  property?: {
+    id: string;
+    title: string;
+    propertyType: string;
+    city: string | null;
+    area: string | null;
+    address: string;
+  } | null;
+  listing?: {
+    id: string;
+    title: string;
+    type: string;
+    city: string;
+    area: string;
+    address: string;
+  } | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -132,8 +146,22 @@ export interface Payment {
   agreementId: string | null;
   amount: number;
   currency: string;
-  provider: 'JAZZCASH' | 'EASYPAISA' | 'CARD' | 'BANK_TRANSFER' | 'OTHER' | 'LEGACY';
-  status: 'PENDING' | 'PROCESSING' | 'SUCCESS' | 'AUTHORIZED' | 'PAID' | 'FAILED' | 'REFUNDED' | 'PARTIALLY_REFUNDED';
+  provider:
+    | 'JAZZCASH'
+    | 'EASYPAISA'
+    | 'CARD'
+    | 'BANK_TRANSFER'
+    | 'OTHER'
+    | 'LEGACY';
+  status:
+    | 'PENDING'
+    | 'PROCESSING'
+    | 'SUCCESS'
+    | 'AUTHORIZED'
+    | 'PAID'
+    | 'FAILED'
+    | 'REFUNDED'
+    | 'PARTIALLY_REFUNDED';
   transactionId: string | null;
   paidAt: string | null;
   billingMonth: string | null;
@@ -218,13 +246,13 @@ export interface CreateReviewRequest {
   propertyCare?: number;
   cleanliness?: number;
   agreementCompliance?: number;
-    responsiveness?: number;
-    propertyAccuracy?: number;
-    agreementFairness?: number;
-    privacy?: number;
-    ruleFollowing?: number;
-    moveOut?: number;
-    quickTags?: string[];
+  responsiveness?: number;
+  propertyAccuracy?: number;
+  agreementFairness?: number;
+  privacy?: number;
+  ruleFollowing?: number;
+  moveOut?: number;
+  quickTags?: string[];
   wouldRecommend?: boolean;
 }
 

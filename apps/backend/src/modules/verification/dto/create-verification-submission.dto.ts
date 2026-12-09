@@ -17,15 +17,19 @@ export class CreateVerificationSubmissionDto {
   @IsIn(['IDENTITY', 'HOST'])
   kind: 'IDENTITY' | 'HOST';
 
-  @ApiPropertyOptional({ description: 'Property address for host verification' })
+  @ApiPropertyOptional({
+    description: 'Property address for host verification',
+  })
   @IsOptional()
   @IsString()
   @MaxLength(500)
   propertyAddress?: string;
 
-  @ApiPropertyOptional({ description: 'Whether the applicant owns this property' })
+  @ApiPropertyOptional({
+    description: 'Whether the applicant owns this property',
+  })
   @IsOptional()
-  @Transform(({ value }) =>
+  @Transform(({ value }: { value: unknown }): unknown =>
     value === 'true' ? true : value === 'false' ? false : value,
   )
   @IsBoolean()

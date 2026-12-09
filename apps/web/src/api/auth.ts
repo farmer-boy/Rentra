@@ -1,37 +1,71 @@
 import api, { getRefreshToken, setRefreshToken } from './client';
-import type { LoginRequest, RegisterRequest, AuthResponse, User } from './types';
+import type {
+  LoginRequest,
+  RegisterRequest,
+  AuthResponse,
+  User,
+} from './types';
 
 export const authAPI = {
-  register: async (data: RegisterRequest): Promise<{ message: string; email: string }> => {
-    const response = await api.post<{ message: string; email: string }>('/auth/register', {
-      fullName: data.fullName,
-      email: data.email,
-      phone: data.phone,
-      password: data.password,
-      cnic: data.cnic || undefined,
+  register: async (
+    data: RegisterRequest,
+  ): Promise<{ message: string; email: string }> => {
+    const response = await api.post<{ message: string; email: string }>(
+      '/auth/register',
+      {
+        fullName: data.fullName,
+        email: data.email,
+        phone: data.phone,
+        password: data.password,
+        cnic: data.cnic || undefined,
+      },
+    );
+    return response.data;
+  },
+
+  verifyRegistration: async (
+    email: string,
+    code: string,
+  ): Promise<AuthResponse> => {
+    const response = await api.post<AuthResponse>('/auth/register/verify', {
+      email,
+      code,
     });
-    return response.data;
-  },
-
-  verifyRegistration: async (email: string, code: string): Promise<AuthResponse> => {
-    const response = await api.post<AuthResponse>('/auth/register/verify', { email, code });
     if (response.data.refreshToken) setRefreshToken(response.data.refreshToken);
-    if (response.data.accessToken) localStorage.setItem('accessToken', response.data.accessToken);
+    if (response.data.accessToken)
+      localStorage.setItem('accessToken', response.data.accessToken);
     return response.data;
   },
 
-  resendRegistrationCode: async (email: string): Promise<{ message: string }> => {
-    const response = await api.post<{ message: string }>('/auth/register/resend-code', { email });
+  resendRegistrationCode: async (
+    email: string,
+  ): Promise<{ message: string }> => {
+    const response = await api.post<{ message: string }>(
+      '/auth/register/resend-code',
+      { email },
+    );
     return response.data;
   },
 
-  login: async (data: LoginRequest): Promise<{ message: string; email: string; loginVerificationRequired: true }> => {
-    const response = await api.post<{ message: string; email: string; loginVerificationRequired: true }>('/auth/login', data);
+  login: async (
+    data: LoginRequest,
+  ): Promise<{
+    message: string;
+    email: string;
+    loginVerificationRequired: true;
+  }> => {
+    const response = await api.post<{
+      message: string;
+      email: string;
+      loginVerificationRequired: true;
+    }>('/auth/login', data);
     return response.data;
   },
 
   loginWithGoogle: async (credential: string): Promise<AuthResponse> => {
-    const response = await api.post<AuthResponse>('/auth/google/login', { credential });
+    const response = await api.post<AuthResponse>('/auth/google/login', {
+      credential,
+    });
     if (response.data.refreshToken) setRefreshToken(response.data.refreshToken);
     if (response.data.accessToken) {
       localStorage.setItem('accessToken', response.data.accessToken);
@@ -39,8 +73,14 @@ export const authAPI = {
     return response.data;
   },
 
-  verifyLoginCode: async (email: string, code: string): Promise<AuthResponse> => {
-    const response = await api.post<AuthResponse>('/auth/login/verify', { email, code });
+  verifyLoginCode: async (
+    email: string,
+    code: string,
+  ): Promise<AuthResponse> => {
+    const response = await api.post<AuthResponse>('/auth/login/verify', {
+      email,
+      code,
+    });
     if (response.data.refreshToken) setRefreshToken(response.data.refreshToken);
     if (response.data.accessToken) {
       localStorage.setItem('accessToken', response.data.accessToken);
@@ -54,9 +94,12 @@ export const authAPI = {
   },
 
   requestPasswordReset: async (email: string): Promise<{ message: string }> => {
-    const response = await api.post<{ message: string }>('/auth/forgot-password', {
-      email,
-    });
+    const response = await api.post<{ message: string }>(
+      '/auth/forgot-password',
+      {
+        email,
+      },
+    );
     return response.data;
   },
 
@@ -64,10 +107,13 @@ export const authAPI = {
     token: string,
     password: string,
   ): Promise<{ message: string }> => {
-    const response = await api.post<{ message: string }>('/auth/reset-password', {
-      token,
-      password,
-    });
+    const response = await api.post<{ message: string }>(
+      '/auth/reset-password',
+      {
+        token,
+        password,
+      },
+    );
     return response.data;
   },
 

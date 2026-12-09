@@ -15,3 +15,11 @@ node_modules
 
 # pnpm local store
 .pnpm-store/
+
+dist
+node_modules
+apps/backend/src/**/*.js
+apps/backend/test/**/*.js
+
+# TypeScript build metadata
+*.tsbuildinfo

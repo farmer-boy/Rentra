@@ -32,7 +32,12 @@ function request(propertyType: PropertyType) {
 test('flat rent guidance uses flats and apartments only, never hostels', async () => {
   const { service, getQuery } = createService([
     { rent: 20000, area: 'Bahria Town', type: PropertyType.FLAT, bedrooms: 2 },
-    { rent: 30000, area: 'Bahria Town', type: PropertyType.APARTMENT, bedrooms: 2 },
+    {
+      rent: 30000,
+      area: 'Bahria Town',
+      type: PropertyType.APARTMENT,
+      bedrooms: 2,
+    },
     { rent: 40000, area: 'Bahria Town', type: PropertyType.FLAT, bedrooms: 3 },
     { rent: 5000, area: 'Bahria Town', type: PropertyType.HOSTEL, bedrooms: 1 },
   ]);
@@ -40,7 +45,14 @@ test('flat rent guidance uses flats and apartments only, never hostels', async (
   const result = await service.rentGuidance(request(PropertyType.FLAT));
 
   assert.equal(result.sampleSize, 3);
-  assert.deepEqual(result.rentRange && [result.rentRange.min, result.rentRange.median, result.rentRange.max], [20000, 30000, 40000]);
+  assert.deepEqual(
+    result.rentRange && [
+      result.rentRange.min,
+      result.rentRange.median,
+      result.rentRange.max,
+    ],
+    [20000, 30000, 40000],
+  );
   assert.deepEqual(getQuery()?.where.type, {
     in: [PropertyType.APARTMENT, PropertyType.FLAT],
   });
@@ -51,7 +63,12 @@ test('flat rent guidance reports insufficient flat data instead of substituting 
   const { service } = createService([
     { rent: 5000, area: 'Bahria Town', type: PropertyType.HOSTEL, bedrooms: 1 },
     { rent: 8000, area: 'Bahria Town', type: PropertyType.HOSTEL, bedrooms: 2 },
-    { rent: 10000, area: 'Bahria Town', type: PropertyType.HOSTEL, bedrooms: 3 },
+    {
+      rent: 10000,
+      area: 'Bahria Town',
+      type: PropertyType.HOSTEL,
+      bedrooms: 3,
+    },
   ]);
 
   const result = await service.rentGuidance(request(PropertyType.FLAT));

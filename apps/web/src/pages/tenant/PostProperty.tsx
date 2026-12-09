@@ -38,7 +38,10 @@ export default function TenantPostProperty() {
       <Card className="p-6 md:p-8">
         <h1 className="text-2xl font-bold text-gray-900 ">Become a landlord</h1>
         <p className="mt-2 text-sm text-gray-600 ">
-          Your account starts in the tenant workspace. Set up your landlord profile and complete identity and host verification. The landlord workspace opens after both are approved; your tenant workspace stays available.
+          Your account starts in the tenant workspace. Set up your landlord
+          profile and complete identity and host verification. The landlord
+          workspace opens after both are approved; your tenant workspace stays
+          available.
         </p>
         <button
           type="button"
@@ -46,7 +49,9 @@ export default function TenantPostProperty() {
           disabled={loading}
           className="mt-6 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-primary-contrast transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {loading ? 'Opening verification…' : 'Continue to landlord verification'}
+          {loading
+            ? 'Opening verification…'
+            : 'Continue to landlord verification'}
         </button>
       </Card>
     </div>

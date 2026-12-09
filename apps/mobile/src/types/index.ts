@@ -15,9 +15,19 @@ export type PropertyType =
   | 'SHARED_ROOM';
 export type FurnishedStatus = 'FURNISHED' | 'SEMI_FURNISHED' | 'UNFURNISHED';
 export type ListingAvailability = 'AVAILABLE' | 'RENTED';
-export type RentalDuration = 'DAILY' | 'NIGHTLY' | 'WEEKLY' | 'MONTHLY' | 'LONG_TERM';
+export type RentalDuration =
+  | 'DAILY'
+  | 'NIGHTLY'
+  | 'WEEKLY'
+  | 'MONTHLY'
+  | 'LONG_TERM';
 export type HostelGenderPolicy = 'MALE' | 'FEMALE' | 'MIXED';
-export type LocationLevel = 'COUNTRY' | 'PROVINCE' | 'CITY' | 'AREA' | 'BLOCK_SECTOR';
+export type LocationLevel =
+  | 'COUNTRY'
+  | 'PROVINCE'
+  | 'CITY'
+  | 'AREA'
+  | 'BLOCK_SECTOR';
 export type ListingStatus = 'PENDING' | 'APPROVED' | 'ACTIVE' | 'INACTIVE';
 export type AgreementStatus =
   | 'DRAFT'

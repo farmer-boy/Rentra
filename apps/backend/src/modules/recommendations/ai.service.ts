@@ -3,7 +3,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ListingPublicationStatus, PropertyType, ReviewType } from '@prisma/client';
+import {
+  ListingPublicationStatus,
+  PropertyType,
+  ReviewType,
+} from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import type { JwtPayload } from '../../common/types/jwt-payload';
 import {
@@ -65,20 +69,41 @@ function textContainsTerm(text: string, term: string): boolean {
 
 function canonicalCity(value: string): string {
   const knownCities = [
-    'Islamabad', 'Rawalpindi', 'Lahore', 'Karachi', 'Faisalabad', 'Multan',
-    'Peshawar', 'Quetta', 'Gujranwala', 'Sialkot', 'Hyderabad', 'Bahawalpur',
+    'Islamabad',
+    'Rawalpindi',
+    'Lahore',
+    'Karachi',
+    'Faisalabad',
+    'Multan',
+    'Peshawar',
+    'Quetta',
+    'Gujranwala',
+    'Sialkot',
+    'Hyderabad',
+    'Bahawalpur',
     'Abbottabad',
   ];
   const words = value.toLowerCase().match(/[a-z0-9]+/g) ?? [];
-  return knownCities.find((city) =>
-    words.some((word) => fuzzyWordMatches(word, city.toLowerCase())),
-  ) ?? value.trim();
+  return (
+    knownCities.find((city) =>
+      words.some((word) => fuzzyWordMatches(word, city.toLowerCase())),
+    ) ?? value.trim()
+  );
 }
 
 function fuzzyPhraseMatches(text: string, phrase: string): boolean {
-  const textWords = text.toLowerCase().replaceAll('-', ' ').match(/[a-z0-9]+/g) ?? [];
-  const phraseWords = phrase.toLowerCase().replaceAll('-', ' ').match(/[a-z0-9]+/g) ?? [];
-  if (!phraseWords.length || phraseWords.length > textWords.length) return false;
+  const textWords =
+    text
+      .toLowerCase()
+      .replaceAll('-', ' ')
+      .match(/[a-z0-9]+/g) ?? [];
+  const phraseWords =
+    phrase
+      .toLowerCase()
+      .replaceAll('-', ' ')
+      .match(/[a-z0-9]+/g) ?? [];
+  if (!phraseWords.length || phraseWords.length > textWords.length)
+    return false;
   return textWords.some((_, start) =>
     phraseWords.every((part, offset) => {
       const word = textWords[start + offset];
@@ -133,13 +158,14 @@ export class AiService {
       ['Bahawalpur', ['bahawalpur']],
       ['Abbottabad', ['abbottabad']],
     ];
-    filters.city = cityAliases.find(([, aliases]) =>
-      aliases.some((alias) =>
-        alias.includes(' ')
-          ? text.includes(alias)
-          : words.some((word) => fuzzyWordMatches(word, alias)),
-      ),
-    )?.[0] ?? null;
+    filters.city =
+      cityAliases.find(([, aliases]) =>
+        aliases.some((alias) =>
+          alias.includes(' ')
+            ? text.includes(alias)
+            : words.some((word) => fuzzyWordMatches(word, alias)),
+        ),
+      )?.[0] ?? null;
 
     const areas = [
       'DHA Phase 1',
@@ -173,16 +199,25 @@ export class AiService {
       'Bahria Enclave',
     ];
     const normalizedWords = text.replaceAll('-', ' ').match(/[a-z0-9]+/g) ?? [];
-    filters.area = areas.find((area) => {
-      const areaWords = area.toLowerCase().replaceAll('-', ' ').match(/[a-z0-9]+/g) ?? [];
-      if (!areaWords.length || areaWords.length > normalizedWords.length) return false;
-      return normalizedWords.some((_, start) =>
-        areaWords.every((part, offset) => {
-          const word = normalizedWords[start + offset];
-          return word !== undefined && (part.length < 3 ? word === part : fuzzyWordMatches(word, part));
-        }),
-      );
-    }) ?? null;
+    filters.area =
+      areas.find((area) => {
+        const areaWords =
+          area
+            .toLowerCase()
+            .replaceAll('-', ' ')
+            .match(/[a-z0-9]+/g) ?? [];
+        if (!areaWords.length || areaWords.length > normalizedWords.length)
+          return false;
+        return normalizedWords.some((_, start) =>
+          areaWords.every((part, offset) => {
+            const word = normalizedWords[start + offset];
+            return (
+              word !== undefined &&
+              (part.length < 3 ? word === part : fuzzyWordMatches(word, part))
+            );
+          }),
+        );
+      }) ?? null;
 
     const amount = String.raw`(?:rs\.?|pkr)?\s*([\d,]+(?:\.\d+)?)\s*(k|thousand|lac|lakh)?`;
     const parseAmount = (match: RegExpMatchArray | null) => {
@@ -211,17 +246,26 @@ export class AiService {
       ),
     );
     const numberWords: Record<string, string> = {
-      one: '1', two: '2', three: '3', four: '4', five: '5',
-      six: '6', seven: '7', eight: '8', nine: '9', ten: '10',
+      one: '1',
+      two: '2',
+      three: '3',
+      four: '4',
+      five: '5',
+      six: '6',
+      seven: '7',
+      eight: '8',
+      nine: '9',
+      ten: '10',
     };
     const bedroomIndex = words.findIndex((word) =>
       ['bed', 'beds', 'bedroom', 'bedrooms', 'br'].some((candidate) =>
         fuzzyWordMatches(word, candidate),
       ),
     );
-    const bedroomNumber = bedroomIndex > 0
-      ? numberWords[words[bedroomIndex - 1]] ?? words[bedroomIndex - 1]
-      : null;
+    const bedroomNumber =
+      bedroomIndex > 0
+        ? (numberWords[words[bedroomIndex - 1]] ?? words[bedroomIndex - 1])
+        : null;
     const bedroomFallback = text.match(/(\d+)\s*(?:bed(?:room)?s?|br)\b/);
     const maxRentValue = parseAmount(maxRent);
     const minRentValue = parseAmount(minRent);
@@ -254,12 +298,13 @@ export class AiService {
       ['FARMHOUSE', ['farmhouse', 'farmhouses']],
       ['GUEST_HOUSE', ['guest house', 'guesthouse']],
     ];
-    filters.propertyType = propertyTypes.find(([, terms]) =>
-      terms.some((term) => {
-        if (term.includes(' ')) return text.includes(term);
-        return words.some((word) => fuzzyWordMatches(word, term));
-      }),
-    )?.[0] ?? null;
+    filters.propertyType =
+      propertyTypes.find(([, terms]) =>
+        terms.some((term) => {
+          if (term.includes(' ')) return text.includes(term);
+          return words.some((word) => fuzzyWordMatches(word, term));
+        }),
+      )?.[0] ?? null;
 
     const durations: Array<[string, string[]]> = [
       ['MONTHLY', ['monthly', 'per month']],
@@ -284,13 +329,15 @@ export class AiService {
       ['lift', ['lift', 'elevator']],
       ['mess', ['mess']],
     ];
-    filters.amenities = amenityRules.filter(([, terms]) =>
-      terms.some((term) =>
-        term.includes(' ')
-          ? text.includes(term)
-          : words.some((word) => fuzzyWordMatches(word, term)),
-      ),
-    ).map(([amenity]) => amenity);
+    filters.amenities = amenityRules
+      .filter(([, terms]) =>
+        terms.some((term) =>
+          term.includes(' ')
+            ? text.includes(term)
+            : words.some((word) => fuzzyWordMatches(word, term)),
+        ),
+      )
+      .map(([amenity]) => amenity);
 
     return {
       filters,
@@ -469,14 +516,14 @@ export class AiService {
     // area filters can be explained, but the user's selected property type is
     // a hard constraint (FLAT and APARTMENT are equivalent for this purpose).
     const typeScope = sameType;
-    const bedroomMatches = dto.bedrooms === undefined
-      ? typeScope
-      : typeScope.filter((item) => item.bedrooms === dto.bedrooms);
-    const cityFallback = bedroomMatches.length >= 3 ? bedroomMatches : typeScope;
+    const bedroomMatches =
+      dto.bedrooms === undefined
+        ? typeScope
+        : typeScope.filter((item) => item.bedrooms === dto.bedrooms);
+    const cityFallback =
+      bedroomMatches.length >= 3 ? bedroomMatches : typeScope;
     const areaMatches = dto.area
-      ? cityFallback.filter((item) =>
-          fuzzyPhraseMatches(item.area, dto.area!),
-        )
+      ? cityFallback.filter((item) => fuzzyPhraseMatches(item.area, dto.area!))
       : cityFallback;
     const usedAreaFilter = Boolean(dto.area && areaMatches.length >= 3);
     const rows = usedAreaFilter ? areaMatches : cityFallback;
@@ -494,11 +541,12 @@ export class AiService {
         : Math.round(((dto.rent - median) / median) * 1000) / 10;
     const scopeType = `${dto.propertyType.toLowerCase().replaceAll('_', ' ')} listings`;
     const relaxedDetails = [
-      dto.bedrooms !== undefined &&
-      bedroomMatches.length < 3
-        ? `the ${dto.bedrooms}-bedroom filter was relaxed` : '',
+      dto.bedrooms !== undefined && bedroomMatches.length < 3
+        ? `the ${dto.bedrooms}-bedroom filter was relaxed`
+        : '',
       dto.area && !usedAreaFilter
-        ? `fewer than 3 matches were found in ${dto.area}, so the wider city sample is used` : '',
+        ? `fewer than 3 matches were found in ${dto.area}, so the wider city sample is used`
+        : '',
     ].filter(Boolean);
     let utilitiesNote =
       'Utilities can vary with usage and provider billing. Check whether the listing includes utilities and confirm recent bills.';
@@ -528,9 +576,9 @@ export class AiService {
         city: searchCity,
         ...(usedAreaFilter ? { area: dto.area } : {}),
         propertyType: requestedTypes,
-        ...(dto.bedrooms !== undefined &&
-        bedroomMatches.length >= 3
-          ? { bedrooms: dto.bedrooms } : {}),
+        ...(dto.bedrooms !== undefined && bedroomMatches.length >= 3
+          ? { bedrooms: dto.bedrooms }
+          : {}),
       },
       fallbackNotes: relaxedDetails,
       method:
@@ -679,7 +727,16 @@ export class AiService {
       ['PLUMBING', ['leak', 'pipe', 'drain', 'tap', 'toilet', 'water']],
       [
         'ELECTRICAL',
-        ['wire', 'electric', 'electricity', 'electrify', 'socket', 'breaker', 'spark', 'power'],
+        [
+          'wire',
+          'electric',
+          'electricity',
+          'electrify',
+          'socket',
+          'breaker',
+          'spark',
+          'power',
+        ],
       ],
       [
         'APPLIANCE',

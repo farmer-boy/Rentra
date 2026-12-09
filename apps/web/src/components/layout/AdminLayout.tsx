@@ -17,10 +17,19 @@ const AdminLayout = () => {
   }, [sidebarOpen]);
 
   return (
-    <div className="flex h-[100dvh] min-h-0 flex-col overflow-hidden" style={{ backgroundColor: 'var(--bg)', scrollbarGutter: 'stable' }}>
-      <AdminNavbar onMenuClick={() => setSidebarOpen(!sidebarOpen)} sidebarOpen={sidebarOpen} />
+    <div
+      className="flex h-[100dvh] min-h-0 flex-col overflow-hidden"
+      style={{ backgroundColor: 'var(--bg)', scrollbarGutter: 'stable' }}
+    >
+      <AdminNavbar
+        onMenuClick={() => setSidebarOpen(!sidebarOpen)}
+        sidebarOpen={sidebarOpen}
+      />
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
-        <div className="z-40 hidden h-full shrink-0 md:flex" style={{ width: 'fit-content' }}>
+        <div
+          className="z-40 hidden h-full shrink-0 md:flex"
+          style={{ width: 'fit-content' }}
+        >
           <AdminSidebar
             onNavigate={() => setSidebarOpen(false)}
             isMobileOpen={false}
@@ -46,7 +55,10 @@ const AdminLayout = () => {
           </div>
         )}
 
-        <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-3 transition-all duration-300 sm:p-4 lg:p-6" style={{ backgroundColor: 'var(--bg)', scrollbarGutter: 'stable' }}>
+        <main
+          className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-3 transition-all duration-300 sm:p-4 lg:p-6"
+          style={{ backgroundColor: 'var(--bg)', scrollbarGutter: 'stable' }}
+        >
           <BackToDashboard />
           <Outlet />
         </main>

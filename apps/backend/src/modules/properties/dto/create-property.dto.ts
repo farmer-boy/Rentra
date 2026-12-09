@@ -165,7 +165,13 @@ export class CreatePropertyDto {
   @Max(50)
   hostelBedsPerRoom?: number;
 
-  @ApiPropertyOptional({ minimum: 1, maximum: 100, default: 1, description: 'Number of hostel rooms. Total beds are rooms multiplied by beds per room.' })
+  @ApiPropertyOptional({
+    minimum: 1,
+    maximum: 100,
+    default: 1,
+    description:
+      'Number of hostel rooms. Total beds are rooms multiplied by beds per room.',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -173,7 +179,12 @@ export class CreatePropertyDto {
   @Max(100)
   hostelRoomCount?: number;
 
-  @ApiPropertyOptional({ minimum: 0, maximum: 1000, default: 0, description: 'Beds already occupied when this hostel is first posted.' })
+  @ApiPropertyOptional({
+    minimum: 0,
+    maximum: 1000,
+    default: 0,
+    description: 'Beds already occupied when this hostel is first posted.',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -181,7 +192,13 @@ export class CreatePropertyDto {
   @Max(1000)
   hostelInitiallyOccupiedBeds?: number;
 
-  @ApiPropertyOptional({ minimum: 1, maximum: 500, default: 1, description: 'Total physical hotel or guest-house rooms; room type quantities must add up to this value.' })
+  @ApiPropertyOptional({
+    minimum: 1,
+    maximum: 500,
+    default: 1,
+    description:
+      'Total physical hotel or guest-house rooms; room type quantities must add up to this value.',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -189,7 +206,12 @@ export class CreatePropertyDto {
   @Max(500)
   hotelRoomCount?: number;
 
-  @ApiPropertyOptional({ minimum: 1, maximum: 20, default: 2, description: 'Maximum guests in each hotel or guest-house room.' })
+  @ApiPropertyOptional({
+    minimum: 1,
+    maximum: 20,
+    default: 2,
+    description: 'Maximum guests in each hotel or guest-house room.',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -233,8 +255,15 @@ export class CreatePropertyDto {
   @IsString({ each: true })
   hotelFacilities?: string[];
 
-  @ApiPropertyOptional({ type: [CreateRoomTypeDto], description: 'Required for new hotel, guest-house, and resort listings. Each room type has its own nightly price and room count.' })
-  @ValidateIf((dto: CreatePropertyDto) => HOTEL_PROPERTY_TYPES.has(dto.type) && dto.hotelRoomTypes !== undefined)
+  @ApiPropertyOptional({
+    type: [CreateRoomTypeDto],
+    description:
+      'Required for new hotel, guest-house, and resort listings. Each room type has its own nightly price and room count.',
+  })
+  @ValidateIf(
+    (dto: CreatePropertyDto) =>
+      HOTEL_PROPERTY_TYPES.has(dto.type) && dto.hotelRoomTypes !== undefined,
+  )
   @IsArray()
   @ArrayMinSize(1)
   @ValidateNested({ each: true })
@@ -339,7 +368,11 @@ export class CreatePropertyDto {
   @Max(180)
   longitude?: number;
 
-  @ApiPropertyOptional({ type: [NearbyLandmarkDto], description: 'Nearby places such as schools, hospitals, and shops. Maximum 12.' })
+  @ApiPropertyOptional({
+    type: [NearbyLandmarkDto],
+    description:
+      'Nearby places such as schools, hospitals, and shops. Maximum 12.',
+  })
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(12)

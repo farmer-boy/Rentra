@@ -10,8 +10,11 @@ const queryClient = new QueryClient({
     queries: {
       staleTime: 30_000,
       retry: (failureCount, error) =>
-        !(error instanceof ApiError && error.status !== undefined && error.status < 500) &&
-        failureCount < 1,
+        !(
+          error instanceof ApiError &&
+          error.status !== undefined &&
+          error.status < 500
+        ) && failureCount < 1,
     },
   },
 });
@@ -25,5 +28,5 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <App />
     </QueryClientProvider>
-  </React.StrictMode>
+  </React.StrictMode>,
 );

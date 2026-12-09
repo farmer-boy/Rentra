@@ -160,7 +160,9 @@ export class TrustScoreService {
       });
 
     const terminationRequestIds = [
-      ...new Set(agreementReviewCandidates.map((review) => review.terminationRequestId)),
+      ...new Set(
+        agreementReviewCandidates.map((review) => review.terminationRequestId),
+      ),
     ];
     const terminationReviewPairs = terminationRequestIds.length
       ? await this.prisma.agreementTerminationReview.findMany({
@@ -170,14 +172,16 @@ export class TrustScoreService {
       : [];
     const terminationReviewSides = new Map<string, Set<string>>();
     for (const review of terminationReviewPairs) {
-      const sides = terminationReviewSides.get(review.terminationRequestId) ?? new Set<string>();
+      const sides =
+        terminationReviewSides.get(review.terminationRequestId) ??
+        new Set<string>();
       sides.add(review.reviewerId);
       terminationReviewSides.set(review.terminationRequestId, sides);
     }
     const agreementReviews = agreementReviewCandidates.filter(
       (review) =>
-        (terminationReviewSides.get(review.terminationRequestId)?.size ?? 0) >= 2 ||
-        Date.now() >= review.createdAt.getTime() + 14 * 86400000,
+        (terminationReviewSides.get(review.terminationRequestId)?.size ?? 0) >=
+          2 || Date.now() >= review.createdAt.getTime() + 14 * 86400000,
     );
 
     const cancelledBookings = await this.prisma.booking.findMany({

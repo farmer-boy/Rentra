@@ -30,10 +30,22 @@ export const useAuthStore = create<AuthStoreState>((set) => ({
       }
       const user = await authAPI.getMe();
       const currentToken = await tokenStore.get('accessToken');
-      set({ user, token: currentToken, isAuthenticated: true, isLoading: false, activeWorkspace: user.role });
+      set({
+        user,
+        token: currentToken,
+        isAuthenticated: true,
+        isLoading: false,
+        activeWorkspace: user.role,
+      });
     } catch (error) {
       await tokenStore.clear();
-      set({ user: null, token: null, isAuthenticated: false, isLoading: false, activeWorkspace: null });
+      set({
+        user: null,
+        token: null,
+        isAuthenticated: false,
+        isLoading: false,
+        activeWorkspace: null,
+      });
     }
   },
 
@@ -69,7 +81,12 @@ export const useAuthStore = create<AuthStoreState>((set) => ({
 
   clearSession: async () => {
     await tokenStore.clear();
-    set({ user: null, token: null, isAuthenticated: false, activeWorkspace: null });
+    set({
+      user: null,
+      token: null,
+      isAuthenticated: false,
+      activeWorkspace: null,
+    });
   },
 }));
 

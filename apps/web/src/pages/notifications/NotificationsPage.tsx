@@ -16,7 +16,13 @@ interface Notification {
   message: string;
   isRead: boolean;
   createdAt: string;
-  data?: { href?: string; conversationId?: string; ticketId?: string; rentalRequestId?: string; bookingId?: string } | null;
+  data?: {
+    href?: string;
+    conversationId?: string;
+    ticketId?: string;
+    rentalRequestId?: string;
+    bookingId?: string;
+  } | null;
 }
 
 export default function NotificationsPage() {
@@ -28,47 +34,69 @@ export default function NotificationsPage() {
   const clearAllMutation = useClearAllNotifications();
   const notifications = (notificationsQuery.data ?? []) as Notification[];
   const loading = notificationsQuery.isPending;
-  const savingId = markReadMutation.isPending ? markReadMutation.variables : null;
+  const savingId = markReadMutation.isPending
+    ? markReadMutation.variables
+    : null;
   const markingAll = markAllMutation.isPending;
-  const errorCause = notificationsQuery.error ?? markReadMutation.error ?? markAllMutation.error ?? clearAllMutation.error;
-  const error = errorCause instanceof ApiError
-    ? errorCause.message
-    : errorCause
-      ? 'Notifications could not be updated.'
-      : '';
+  const errorCause =
+    notificationsQuery.error ??
+    markReadMutation.error ??
+    markAllMutation.error ??
+    clearAllMutation.error;
+  const error =
+    errorCause instanceof ApiError
+      ? errorCause.message
+      : errorCause
+        ? 'Notifications could not be updated.'
+        : '';
   const loadNotifications = () => notificationsQuery.refetch();
   const markRead = (id: string) => markReadMutation.mutate(id);
   const markAllRead = () => markAllMutation.mutate();
-  const isAdmin = (user?.roles ?? (user?.role ? [user.role] : [])).includes('ADMIN');
+  const isAdmin = (user?.roles ?? (user?.role ? [user.role] : [])).includes(
+    'ADMIN',
+  );
 
   const openNotification = (notification: Notification) => {
     if (!notification.isRead) markRead(notification.id);
     const data = notification.data;
     if (data?.conversationId) {
-      navigate(`${isAdmin ? '/admin' : '/dashboard'}/messages?conversationId=${encodeURIComponent(data.conversationId)}`);
+      navigate(
+        `${isAdmin ? '/admin' : '/dashboard'}/messages?conversationId=${encodeURIComponent(data.conversationId)}`,
+      );
       return;
     }
     if (data?.ticketId) {
-      navigate(`${isAdmin ? '/admin' : '/dashboard'}/support?ticketId=${encodeURIComponent(data.ticketId)}`);
+      navigate(
+        `${isAdmin ? '/admin' : '/dashboard'}/support?ticketId=${encodeURIComponent(data.ticketId)}`,
+      );
       return;
     }
     if (data?.rentalRequestId) {
-      const landlordAccess = (user?.roles ?? (user?.role ? [user.role] : [])).includes('LANDLORD');
-      navigate(landlordAccess
-        ? `/dashboard/received-requests?requestId=${encodeURIComponent(data.rentalRequestId)}`
-        : data.href?.startsWith('/') && !data.href.startsWith('//')
-          ? data.href
-          : '/dashboard/my-requests');
+      const landlordAccess = (
+        user?.roles ?? (user?.role ? [user.role] : [])
+      ).includes('LANDLORD');
+      navigate(
+        landlordAccess
+          ? `/dashboard/received-requests?requestId=${encodeURIComponent(data.rentalRequestId)}`
+          : data.href?.startsWith('/') && !data.href.startsWith('//')
+            ? data.href
+            : '/dashboard/my-requests',
+      );
       return;
     }
     if (data?.bookingId) {
-      navigate(`/dashboard/property-bookings?bookingId=${encodeURIComponent(data.bookingId)}`);
+      navigate(
+        `/dashboard/property-bookings?bookingId=${encodeURIComponent(data.bookingId)}`,
+      );
       return;
     }
-    if (data?.href?.startsWith('/') && !data.href.startsWith('//')) navigate(data.href);
+    if (data?.href?.startsWith('/') && !data.href.startsWith('//'))
+      navigate(data.href);
   };
 
-  const unreadCount = notifications.filter((notification) => !notification.isRead).length;
+  const unreadCount = notifications.filter(
+    (notification) => !notification.isRead,
+  ).length;
   const mutedText = 'text-text-muted';
 
   return (
@@ -107,9 +135,16 @@ export default function NotificationsPage() {
       </header>
 
       {error && (
-        <div role="alert" className="flex items-center justify-between gap-4 p-3 mb-4 text-sm text-red-700 border border-red-200 rounded-lg bg-red-50">
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-4 p-3 mb-4 text-sm text-red-700 border border-red-200 rounded-lg bg-red-50"
+        >
           <span>{error}</span>
-          <button type="button" onClick={() => void loadNotifications()} className="font-semibold underline">
+          <button
+            type="button"
+            onClick={() => void loadNotifications()}
+            className="font-semibold underline"
+          >
             Retry
           </button>
         </div>
@@ -121,7 +156,9 @@ export default function NotificationsPage() {
         <div className="rounded-xl border border-border bg-surface p-8 text-center">
           <Bell className={`mx-auto mb-3 ${mutedText}`} size={28} />
           <p className="font-semibold text-text">You’re all caught up</p>
-          <p className={`mt-1 text-sm ${mutedText}`}>New account updates will appear here.</p>
+          <p className={`mt-1 text-sm ${mutedText}`}>
+            New account updates will appear here.
+          </p>
         </div>
       ) : (
         <ul className="space-y-3">
@@ -129,19 +166,37 @@ export default function NotificationsPage() {
             <li
               key={notification.id}
               className={`flex items-start justify-between gap-4 rounded-xl border p-4 ${
-                notification.isRead ? 'border-border bg-surface' : 'border-primary/30 bg-primary-soft'
+                notification.isRead
+                  ? 'border-border bg-surface'
+                  : 'border-primary/30 bg-primary-soft'
               }`}
             >
-              <button type="button" onClick={() => openNotification(notification)} className="min-w-0 flex-1 text-left" aria-label={`Open notification: ${notification.title}`}>
+              <button
+                type="button"
+                onClick={() => openNotification(notification)}
+                className="min-w-0 flex-1 text-left"
+                aria-label={`Open notification: ${notification.title}`}
+              >
                 <div className="flex items-center gap-2">
-                  <p className="font-semibold text-text">{notification.title}</p>
-                  {!notification.isRead && <span className="w-2 h-2 bg-green-500 rounded-full" aria-label="Unread" />}
+                  <p className="font-semibold text-text">
+                    {notification.title}
+                  </p>
+                  {!notification.isRead && (
+                    <span
+                      className="w-2 h-2 bg-green-500 rounded-full"
+                      aria-label="Unread"
+                    />
+                  )}
                 </div>
-                <p className={`mt-1 text-sm ${mutedText}`}>{notification.message}</p>
+                <p className={`mt-1 text-sm ${mutedText}`}>
+                  {notification.message}
+                </p>
                 <p className={`mt-2 text-xs ${mutedText}`}>
                   {new Date(notification.createdAt).toLocaleString()}
                 </p>
-                <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary">Open <ExternalLink size={13} /></span>
+                <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary">
+                  Open <ExternalLink size={13} />
+                </span>
               </button>
               {!notification.isRead && (
                 <button

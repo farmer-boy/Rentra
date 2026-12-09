@@ -34,5 +34,6 @@ export interface RentEstimateResult {
 
 export const rentEstimateAPI = {
   estimate: async (params: RentEstimateInput) =>
-    (await api.get<RentEstimateResult>('/listings/rent-estimate', { params })).data,
+    (await api.get<RentEstimateResult>('/listings/rent-estimate', { params }))
+      .data,
 };

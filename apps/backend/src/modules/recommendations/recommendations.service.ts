@@ -211,12 +211,14 @@ export class RecommendationsService {
     const where: Prisma.ListingWhereInput = {
       publicationStatus: ListingPublicationStatus.PUBLISHED,
       availability: ListingAvailability.AVAILABLE,
-      AND: [{
-        OR: [
-          { type: { not: PropertyType.HOSTEL } },
-          { hostelDetails: { is: { availableBeds: { gt: 0 } } } },
-        ],
-      }],
+      AND: [
+        {
+          OR: [
+            { type: { not: PropertyType.HOSTEL } },
+            { hostelDetails: { is: { availableBeds: { gt: 0 } } } },
+          ],
+        },
+      ],
       agreements: {
         none: {
           status: AgreementStatus.ACTIVE,
@@ -708,122 +710,136 @@ export class RecommendationsService {
   private async getUserHistorySignals(userId: string): Promise<HistorySignals> {
     const [favorites, views, bookings, savedSearches, searches, feedback] =
       await Promise.all([
-        this.readOptionalHistory('favorites', () => this.prisma.favorite.findMany({
-          where: { userId },
-          orderBy: { createdAt: 'desc' },
-          take: 30,
-          select: {
-            listingId: true,
-            createdAt: true,
-            listing: {
-              select: {
-                city: true,
-                area: true,
-                type: true,
-                bedrooms: true,
+        this.readOptionalHistory('favorites', () =>
+          this.prisma.favorite.findMany({
+            where: { userId },
+            orderBy: { createdAt: 'desc' },
+            take: 30,
+            select: {
+              listingId: true,
+              createdAt: true,
+              listing: {
+                select: {
+                  city: true,
+                  area: true,
+                  type: true,
+                  bedrooms: true,
+                },
+              },
+              property: {
+                select: {
+                  city: true,
+                  area: true,
+                  propertyType: true,
+                  bedrooms: true,
+                },
               },
             },
-            property: {
-              select: {
-                city: true,
-                area: true,
-                propertyType: true,
-                bedrooms: true,
+          }),
+        ),
+        this.readOptionalHistory('property views', () =>
+          this.prisma.propertyView.findMany({
+            where: { userId },
+            orderBy: { viewedAt: 'desc' },
+            take: 30,
+            select: {
+              listingId: true,
+              viewedAt: true,
+              property: {
+                select: {
+                  city: true,
+                  area: true,
+                  propertyType: true,
+                  bedrooms: true,
+                },
+              },
+              listing: {
+                select: {
+                  city: true,
+                  area: true,
+                  type: true,
+                  bedrooms: true,
+                },
               },
             },
-          },
-        })),
-        this.readOptionalHistory('property views', () => this.prisma.propertyView.findMany({
-          where: { userId },
-          orderBy: { viewedAt: 'desc' },
-          take: 30,
-          select: {
-            listingId: true,
-            viewedAt: true,
-            property: {
-              select: {
-                city: true,
-                area: true,
-                propertyType: true,
-                bedrooms: true,
+          }),
+        ),
+        this.readOptionalHistory('bookings', () =>
+          this.prisma.booking.findMany({
+            where: {
+              tenantId: userId,
+              status: {
+                in: [BookingStatus.CONFIRMED, BookingStatus.COMPLETED],
               },
             },
-            listing: {
-              select: {
-                city: true,
-                area: true,
-                type: true,
-                bedrooms: true,
+            orderBy: { createdAt: 'desc' },
+            take: 30,
+            select: {
+              createdAt: true,
+              property: {
+                select: {
+                  city: true,
+                  area: true,
+                  propertyType: true,
+                  bedrooms: true,
+                },
+              },
+              listing: {
+                select: {
+                  city: true,
+                  area: true,
+                  type: true,
+                  bedrooms: true,
+                },
               },
             },
-          },
-        })),
-        this.readOptionalHistory('bookings', () => this.prisma.booking.findMany({
-          where: {
-            tenantId: userId,
-            status: { in: [BookingStatus.CONFIRMED, BookingStatus.COMPLETED] },
-          },
-          orderBy: { createdAt: 'desc' },
-          take: 30,
-          select: {
-            createdAt: true,
-            property: {
-              select: {
-                city: true,
-                area: true,
-                propertyType: true,
-                bedrooms: true,
+          }),
+        ),
+        this.readOptionalHistory('saved searches', () =>
+          this.prisma.savedSearch.findMany({
+            where: { userId },
+            orderBy: { createdAt: 'desc' },
+            take: 20,
+            select: { createdAt: true, filtersJson: true },
+          }),
+        ),
+        this.readOptionalHistory('listing search history', () =>
+          this.prisma.listingSearchHistory.findMany({
+            where: { userId },
+            orderBy: { createdAt: 'desc' },
+            take: 100,
+            select: {
+              city: true,
+              area: true,
+              propertyType: true,
+              minRent: true,
+              maxRent: true,
+              bedrooms: true,
+              furnishedStatus: true,
+              createdAt: true,
+            },
+          }),
+        ),
+        this.readOptionalHistory('recommendation feedback', () =>
+          this.prisma.recommendationFeedback.findMany({
+            where: { userId },
+            orderBy: { updatedAt: 'desc' },
+            take: 100,
+            select: {
+              listingId: true,
+              type: true,
+              updatedAt: true,
+              listing: {
+                select: {
+                  city: true,
+                  area: true,
+                  type: true,
+                  bedrooms: true,
+                },
               },
             },
-            listing: {
-              select: {
-                city: true,
-                area: true,
-                type: true,
-                bedrooms: true,
-              },
-            },
-          },
-        })),
-        this.readOptionalHistory('saved searches', () => this.prisma.savedSearch.findMany({
-          where: { userId },
-          orderBy: { createdAt: 'desc' },
-          take: 20,
-          select: { createdAt: true, filtersJson: true },
-        })),
-        this.readOptionalHistory('listing search history', () => this.prisma.listingSearchHistory.findMany({
-          where: { userId },
-          orderBy: { createdAt: 'desc' },
-          take: 100,
-          select: {
-            city: true,
-            area: true,
-            propertyType: true,
-            minRent: true,
-            maxRent: true,
-            bedrooms: true,
-            furnishedStatus: true,
-            createdAt: true,
-          },
-        })),
-        this.readOptionalHistory('recommendation feedback', () => this.prisma.recommendationFeedback.findMany({
-          where: { userId },
-          orderBy: { updatedAt: 'desc' },
-          take: 100,
-          select: {
-            listingId: true,
-            type: true,
-            updatedAt: true,
-            listing: {
-              select: {
-                city: true,
-                area: true,
-                type: true,
-                bedrooms: true,
-              },
-            },
-          },
-        })),
+          }),
+        ),
       ]);
 
     const city = new Map<string, number>();

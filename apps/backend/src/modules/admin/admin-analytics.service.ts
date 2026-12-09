@@ -13,7 +13,10 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AdminAnalyticsQueryDto } from './dto/admin-analytics-query.dto';
-import { fillAnalyticsBuckets, resolveAnalyticsRange } from './admin-analytics.utils';
+import {
+  fillAnalyticsBuckets,
+  resolveAnalyticsRange,
+} from './admin-analytics.utils';
 
 type CountBucket = { bucket: Date | string; count: number };
 type NamedCount = { name: string; count: number };
@@ -24,9 +27,25 @@ export class AdminAnalyticsService {
 
   async getAnalytics(query: AdminAnalyticsQueryDto) {
     const range = resolveAnalyticsRange(query.from, query.to, query.groupBy);
-    const [users, listings, agreements, requests, usersBefore, currentOpenIssues, previousOpenIssues,
-      currentRevenue, previousRevenue, userRoles, listingTypes, topCities, verificationStatuses,
-      previousUsers, previousListings, previousAgreements, previousRequests] = await Promise.all([
+    const [
+      users,
+      listings,
+      agreements,
+      requests,
+      usersBefore,
+      currentOpenIssues,
+      previousOpenIssues,
+      currentRevenue,
+      previousRevenue,
+      userRoles,
+      listingTypes,
+      topCities,
+      verificationStatuses,
+      previousUsers,
+      previousListings,
+      previousAgreements,
+      previousRequests,
+    ] = await Promise.all([
       this.userBuckets(range.from, range.toExclusive, range.groupBy),
       this.listingBuckets(range.from, range.toExclusive, range.groupBy),
       this.agreementBuckets(range.from, range.toExclusive, range.groupBy),
@@ -40,22 +59,61 @@ export class AdminAnalyticsService {
       this.listingTypeBreakdown(range.from, range.toExclusive),
       this.cityBreakdown(range.from, range.toExclusive),
       this.verificationBreakdown(range.from, range.toExclusive),
-      this.prisma.user.count({ where: { createdAt: { gte: range.previousFrom, lt: range.previousToExclusive } } }),
+      this.prisma.user.count({
+        where: {
+          createdAt: { gte: range.previousFrom, lt: range.previousToExclusive },
+        },
+      }),
       this.countActiveListings(range.previousFrom, range.previousToExclusive),
-      this.prisma.agreement.count({ where: { createdAt: { gte: range.previousFrom, lt: range.previousToExclusive } } }),
-      this.prisma.rentalRequest.count({ where: { createdAt: { gte: range.previousFrom, lt: range.previousToExclusive } } }),
+      this.prisma.agreement.count({
+        where: {
+          createdAt: { gte: range.previousFrom, lt: range.previousToExclusive },
+        },
+      }),
+      this.prisma.rentalRequest.count({
+        where: {
+          createdAt: { gte: range.previousFrom, lt: range.previousToExclusive },
+        },
+      }),
     ]);
 
-    const userSeries = fillAnalyticsBuckets(range.from, range.toExclusive, range.groupBy, users, 'count');
-    const listingSeries = fillAnalyticsBuckets(range.from, range.toExclusive, range.groupBy, listings, 'count');
-    const requestSeries = fillAnalyticsBuckets(range.from, range.toExclusive, range.groupBy, requests, 'count');
-    const agreementRowsByStatus = new Map(agreements.map((row) => [row.status, row.rows]));
+    const userSeries = fillAnalyticsBuckets(
+      range.from,
+      range.toExclusive,
+      range.groupBy,
+      users,
+      'count',
+    );
+    const listingSeries = fillAnalyticsBuckets(
+      range.from,
+      range.toExclusive,
+      range.groupBy,
+      listings,
+      'count',
+    );
+    const requestSeries = fillAnalyticsBuckets(
+      range.from,
+      range.toExclusive,
+      range.groupBy,
+      requests,
+      'count',
+    );
+    const agreementRowsByStatus = new Map(
+      agreements.map((row) => [row.status, row.rows]),
+    );
     const agreementStatuses = Object.values(AgreementStatus);
-    const agreementsByStatus = Object.fromEntries(agreementStatuses.map((status) => [
-      status,
-      fillAnalyticsBuckets(range.from, range.toExclusive, range.groupBy,
-        agreementRowsByStatus.get(status) ?? [], 'count'),
-    ]));
+    const agreementsByStatus = Object.fromEntries(
+      agreementStatuses.map((status) => [
+        status,
+        fillAnalyticsBuckets(
+          range.from,
+          range.toExclusive,
+          range.groupBy,
+          agreementRowsByStatus.get(status) ?? [],
+          'count',
+        ),
+      ]),
+    );
 
     let cumulative = usersBefore;
     const growth = userSeries.map((item) => {
@@ -72,30 +130,62 @@ export class AdminAnalyticsService {
     }));
     const verification = Object.values(VerificationStatus).map((status) => ({
       name: status,
-      count: verificationStatuses.find((item) => item.name === status)?.count ?? 0,
+      count:
+        verificationStatuses.find((item) => item.name === status)?.count ?? 0,
     }));
 
     return {
       range: {
         from: range.from.toISOString().slice(0, 10),
-        to: new Date(range.toExclusive.getTime() - 1).toISOString().slice(0, 10),
+        to: new Date(range.toExclusive.getTime() - 1)
+          .toISOString()
+          .slice(0, 10),
         groupBy: range.groupBy,
         timezone: 'UTC',
       },
       kpis: {
-        newUsers: this.kpi(userSeries.reduce((sum, item) => sum + item.count, 0), previousUsers),
-        activeListingsPosted: this.kpi(listingSeries.reduce((sum, item) => sum + item.count, 0), previousListings),
-        newAgreements: this.kpi(agreements.reduce((sum, group) => sum + group.rows.reduce((subtotal, row) => subtotal + Number(row.count), 0), 0),
-          previousAgreements),
-        rentalRequests: this.kpi(requestSeries.reduce((sum, item) => sum + item.count, 0), previousRequests),
+        newUsers: this.kpi(
+          userSeries.reduce((sum, item) => sum + item.count, 0),
+          previousUsers,
+        ),
+        activeListingsPosted: this.kpi(
+          listingSeries.reduce((sum, item) => sum + item.count, 0),
+          previousListings,
+        ),
+        newAgreements: this.kpi(
+          agreements.reduce(
+            (sum, group) =>
+              sum +
+              group.rows.reduce(
+                (subtotal, row) => subtotal + Number(row.count),
+                0,
+              ),
+            0,
+          ),
+          previousAgreements,
+        ),
+        rentalRequests: this.kpi(
+          requestSeries.reduce((sum, item) => sum + item.count, 0),
+          previousRequests,
+        ),
         openDisputesAndReports: this.kpi(currentOpenIssues, previousOpenIssues),
         revenue: this.kpi(currentRevenue, previousRevenue),
       },
       timeSeries: {
         users: {
           total: userSeries,
-          tenants: await this.userRoleBuckets(range.from, range.toExclusive, range.groupBy, Role.TENANT),
-          landlords: await this.userRoleBuckets(range.from, range.toExclusive, range.groupBy, Role.LANDLORD),
+          tenants: await this.userRoleBuckets(
+            range.from,
+            range.toExclusive,
+            range.groupBy,
+            Role.TENANT,
+          ),
+          landlords: await this.userRoleBuckets(
+            range.from,
+            range.toExclusive,
+            range.groupBy,
+            Role.LANDLORD,
+          ),
         },
         listings: listingSeries,
         agreements: agreementsByStatus,
@@ -109,35 +199,58 @@ export class AdminAnalyticsService {
         verificationPipeline: verification,
       },
       notes: {
-        revenue: 'Gross successful/paid payment volume in PKR; not net platform revenue.',
-        roleCounts: 'Users holding both tenant and landlord roles appear in both role counts.',
-        openIssues: 'Counts reports and disputes created in the selected period that remain open now.',
+        revenue:
+          'Gross successful/paid payment volume in PKR; not net platform revenue.',
+        roleCounts:
+          'Users holding both tenant and landlord roles appear in both role counts.',
+        openIssues:
+          'Counts reports and disputes created in the selected period that remain open now.',
       },
     };
   }
 
   private kpi(value: number, previous: number) {
-    return { value, previous, changePercent: previous === 0 ? (value === 0 ? 0 : null) : Math.round(((value - previous) / previous) * 1000) / 10 };
+    return {
+      value,
+      previous,
+      changePercent:
+        previous === 0
+          ? value === 0
+            ? 0
+            : null
+          : Math.round(((value - previous) / previous) * 1000) / 10,
+    };
   }
 
   private async countOpenIssues(from: Date, to: Date) {
     const [reports, disputes] = await Promise.all([
-      this.prisma.report.count({ where: { createdAt: { gte: from, lt: to }, status: ReportStatus.OPEN } }),
-      this.prisma.dispute.count({ where: { createdAt: { gte: from, lt: to }, status: DisputeStatus.OPEN } }),
+      this.prisma.report.count({
+        where: { createdAt: { gte: from, lt: to }, status: ReportStatus.OPEN },
+      }),
+      this.prisma.dispute.count({
+        where: { createdAt: { gte: from, lt: to }, status: DisputeStatus.OPEN },
+      }),
     ]);
     return reports + disputes;
   }
 
   private async countActiveListings(from: Date, to: Date) {
-    return this.prisma.listing.count({ where: {
-      createdAt: { gte: from, lt: to }, status: ListingStatus.PUBLISHED,
-      publicationStatus: ListingPublicationStatus.PUBLISHED,
-    } });
+    return this.prisma.listing.count({
+      where: {
+        createdAt: { gte: from, lt: to },
+        status: ListingStatus.PUBLISHED,
+        publicationStatus: ListingPublicationStatus.PUBLISHED,
+      },
+    });
   }
 
   private async revenue(from: Date, to: Date) {
     const result = await this.prisma.payment.aggregate({
-      where: { paidAt: { gte: from, lt: to }, status: { in: [PaymentStatus.SUCCESS, PaymentStatus.PAID] }, currency: 'PKR' },
+      where: {
+        paidAt: { gte: from, lt: to },
+        status: { in: [PaymentStatus.SUCCESS, PaymentStatus.PAID] },
+        currency: 'PKR',
+      },
       _sum: { amount: true },
     });
     return Number(result._sum.amount ?? 0);
@@ -147,21 +260,42 @@ export class AdminAnalyticsService {
     return this.groupByDate('User', 'createdAt', from, to, group);
   }
   private listingBuckets(from: Date, to: Date, group: string) {
-    return this.groupByDate('Listing', 'createdAt', from, to, group,
-      Prisma.sql`"status" = ${ListingStatus.PUBLISHED}::"ListingStatus" AND "publicationStatus" = ${ListingPublicationStatus.PUBLISHED}::"ListingPublicationStatus"`);
+    return this.groupByDate(
+      'Listing',
+      'createdAt',
+      from,
+      to,
+      group,
+      Prisma.sql`"status" = ${ListingStatus.PUBLISHED}::"ListingStatus" AND "publicationStatus" = ${ListingPublicationStatus.PUBLISHED}::"ListingPublicationStatus"`,
+    );
   }
   private requestBuckets(from: Date, to: Date, group: string) {
     return this.groupByDate('RentalRequest', 'createdAt', from, to, group);
   }
   private async agreementBuckets(from: Date, to: Date, group: string) {
-    return Promise.all(Object.values(AgreementStatus).map(async (status) => ({
-      status,
-      rows: await this.groupByDate('Agreement', 'createdAt', from, to, group,
-        Prisma.sql`"status" = ${status}::"AgreementStatus"`),
-    })));
+    return Promise.all(
+      Object.values(AgreementStatus).map(async (status) => ({
+        status,
+        rows: await this.groupByDate(
+          'Agreement',
+          'createdAt',
+          from,
+          to,
+          group,
+          Prisma.sql`"status" = ${status}::"AgreementStatus"`,
+        ),
+      })),
+    );
   }
 
-  private async groupByDate(table: string, dateColumn: string, from: Date, to: Date, group: string, condition = Prisma.sql`TRUE`) {
+  private async groupByDate(
+    table: string,
+    dateColumn: string,
+    from: Date,
+    to: Date,
+    group: string,
+    condition = Prisma.sql`TRUE`,
+  ) {
     const datePart = this.datePart(group);
     return this.prisma.$queryRaw<CountBucket[]>(Prisma.sql`
       SELECT to_char(
@@ -177,9 +311,16 @@ export class AdminAnalyticsService {
     `);
   }
 
-  private async userRoleBuckets(from: Date, to: Date, group: string, role: Role) {
+  private async userRoleBuckets(
+    from: Date,
+    to: Date,
+    group: string,
+    role: Role,
+  ) {
     const datePart = this.datePart(group);
-    return this.prisma.$queryRaw<CountBucket[]>(Prisma.sql`
+    return this.prisma
+      .$queryRaw<CountBucket[]>(
+        Prisma.sql`
       SELECT to_char(
                date_trunc(${datePart}, "createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'UTC',
                'YYYY-MM-DD"T"HH24:MI:SS"Z"'
@@ -187,7 +328,17 @@ export class AdminAnalyticsService {
       FROM "User"
       WHERE "createdAt" >= ${from} AND "createdAt" < ${to} AND ${role}::"Role" = ANY("roles")
       GROUP BY 1 ORDER BY 1
-    `).then((rows) => fillAnalyticsBuckets(from, to, group as 'day' | 'week' | 'month' | 'year', rows, 'count'));
+    `,
+      )
+      .then((rows) =>
+        fillAnalyticsBuckets(
+          from,
+          to,
+          group as 'day' | 'week' | 'month' | 'year',
+          rows,
+          'count',
+        ),
+      );
   }
 
   private async userRoleBreakdown(from: Date, to: Date) {
@@ -232,6 +383,12 @@ export class AdminAnalyticsService {
   }
 
   private datePart(group: string) {
-    return group === 'day' ? 'day' : group === 'week' ? 'week' : group === 'month' ? 'month' : 'year';
+    return group === 'day'
+      ? 'day'
+      : group === 'week'
+        ? 'week'
+        : group === 'month'
+          ? 'month'
+          : 'year';
   }
 }

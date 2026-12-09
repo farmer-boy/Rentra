@@ -258,7 +258,9 @@ textarea {
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.015em;
-  transition: color 160ms ease, background-color 160ms ease;
+  transition:
+    color 160ms ease,
+    background-color 160ms ease;
 }
 
 .settings-sidebar-item:hover {

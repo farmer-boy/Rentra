@@ -68,7 +68,9 @@ export class ListingQueryDto {
   @IsString()
   area?: string;
 
-  @ApiPropertyOptional({ description: 'Search listing title, location, or description.' })
+  @ApiPropertyOptional({
+    description: 'Search listing title, location, or description.',
+  })
   @IsOptional()
   @IsString()
   search?: string;

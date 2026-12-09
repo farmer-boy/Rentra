@@ -24,7 +24,9 @@ export class ApiError extends Error {
 export const getApiErrorMessage = (error: unknown, fallback: string): string =>
   error instanceof ApiError ? error.message : fallback;
 
-const validationFieldErrors = (message: unknown): ApiFieldErrors | undefined => {
+const validationFieldErrors = (
+  message: unknown,
+): ApiFieldErrors | undefined => {
   if (!Array.isArray(message)) return undefined;
   const fields: ApiFieldErrors = {};
   for (const issue of message) {
@@ -49,7 +51,11 @@ const validationMessages = (message: unknown): string[] => {
   if (!Array.isArray(message)) return [];
   return message.flatMap((issue) => {
     if (!issue || typeof issue !== 'object') return [];
-    if ('constraints' in issue && issue.constraints && typeof issue.constraints === 'object') {
+    if (
+      'constraints' in issue &&
+      issue.constraints &&
+      typeof issue.constraints === 'object'
+    ) {
       return Object.values(issue.constraints as Record<string, unknown>).filter(
         (value): value is string => typeof value === 'string',
       );

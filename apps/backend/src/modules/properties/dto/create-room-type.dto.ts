@@ -56,12 +56,16 @@ export class CreateRoomTypeDto {
   @MaxLength(100)
   name!: string;
 
-  @ApiPropertyOptional({ enum: ['SINGLE', 'DOUBLE', 'TWIN', 'TRIPLE', 'FAMILY', 'DORMITORY_BED'] })
+  @ApiPropertyOptional({
+    enum: ['SINGLE', 'DOUBLE', 'TWIN', 'TRIPLE', 'FAMILY', 'DORMITORY_BED'],
+  })
   @IsOptional()
   @IsIn(['SINGLE', 'DOUBLE', 'TWIN', 'TRIPLE', 'FAMILY', 'DORMITORY_BED'])
   bedType?: string;
 
-  @ApiPropertyOptional({ enum: ['ECONOMY', 'STANDARD', 'DELUXE', 'EXECUTIVE', 'SUITE'] })
+  @ApiPropertyOptional({
+    enum: ['ECONOMY', 'STANDARD', 'DELUXE', 'EXECUTIVE', 'SUITE'],
+  })
   @IsOptional()
   @IsIn(['ECONOMY', 'STANDARD', 'DELUXE', 'EXECUTIVE', 'SUITE'])
   category?: string;
@@ -80,7 +84,10 @@ export class CreateRoomTypeDto {
   @IsString({ each: true })
   floors?: string[];
 
-  @ApiPropertyOptional({ type: [FloorRoomCountDto], example: [{ floor: 'Floor 1', numberOfRooms: 10 }] })
+  @ApiPropertyOptional({
+    type: [FloorRoomCountDto],
+    example: [{ floor: 'Floor 1', numberOfRooms: 10 }],
+  })
   @IsOptional()
   @IsArray()
   @ArrayUnique((item: FloorRoomCountDto) => item.floor)
@@ -88,7 +95,9 @@ export class CreateRoomTypeDto {
   @Type(() => FloorRoomCountDto)
   floorRoomCounts?: FloorRoomCountDto[];
 
-  @ApiPropertyOptional({ enum: ['ROOM_ONLY', 'BREAKFAST_INCLUDED', 'FULL_BOARD'] })
+  @ApiPropertyOptional({
+    enum: ['ROOM_ONLY', 'BREAKFAST_INCLUDED', 'FULL_BOARD'],
+  })
   @IsOptional()
   @IsIn(['ROOM_ONLY', 'BREAKFAST_INCLUDED', 'FULL_BOARD'])
   mealPlan?: string;

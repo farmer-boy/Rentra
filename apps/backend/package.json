@@ -6,6 +6,8 @@
     "schema": "../../packages/database/prisma/schema.prisma"
   },
   "scripts": {
+    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\"",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main",
     "start:dev": "nest start --watch",

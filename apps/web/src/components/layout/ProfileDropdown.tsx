@@ -3,7 +3,16 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
 import { useTheme } from '../../context/useTheme';
-import { User, Settings, LogOut, HelpCircle, Home, Moon, Sun, ArrowLeftRight } from 'lucide-react';
+import {
+  User,
+  Settings,
+  LogOut,
+  HelpCircle,
+  Home,
+  Moon,
+  Sun,
+  ArrowLeftRight,
+} from 'lucide-react';
 
 interface ProfileDropdownProps {
   isOpen: boolean;
@@ -12,12 +21,21 @@ interface ProfileDropdownProps {
   sidebarWidth: number; // Width of sidebar to match dropdown
 }
 
-export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({ isOpen, onClose, triggerRef, sidebarWidth }) => {
+export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({
+  isOpen,
+  onClose,
+  triggerRef,
+  sidebarWidth,
+}) => {
   const { user, logout } = useAuthStore();
   const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState<{ top: number; left: number; bottom?: number }>({ top: 0, left: 0 });
+  const [position, setPosition] = useState<{
+    top: number;
+    left: number;
+    bottom?: number;
+  }>({ top: 0, left: 0 });
 
   // Calculate position based on trigger button and sidebar width
   useEffect(() => {
@@ -30,7 +48,7 @@ export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({ isOpen, onClos
         // Position dropdown above the account button
         // Calculate from bottom of viewport: button position + button height
         const bottomPosition = window.innerHeight - rect.top;
-        
+
         setPosition({
           top: 0,
           left: 0,
@@ -133,99 +151,97 @@ export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({ isOpen, onClos
           pointerEvents: 'auto' as const,
         }}
       >
-      {/* User Info Section */}
-      <div className="border-b border-border px-4 py-3">
-        <div className="text-[12px] font-semibold text-text">
-          {user?.fullName}
+        {/* User Info Section */}
+        <div className="border-b border-border px-4 py-3">
+          <div className="text-[12px] font-semibold text-text">
+            {user?.fullName}
+          </div>
+          <div className="text-[11px] text-text-muted">{user?.email}</div>
         </div>
-        <div className="text-[11px] text-text-muted">
-          {user?.email}
-        </div>
+
+        {/* My Profile */}
+        <button
+          onClick={() => handleNavigate(getProfilePath())}
+          className="flex w-full items-center gap-3 px-4 py-2 text-left text-[12px] font-medium text-text transition-colors hover:bg-surface2"
+        >
+          <User size={14} className="flex-shrink-0" />
+          My Profile
+        </button>
+
+        {/* Settings & Privacy */}
+        <button
+          onClick={() => handleNavigate('/settings?section=data-privacy')}
+          className="flex w-full items-center gap-3 px-4 py-2 text-left text-[12px] text-text transition-colors hover:bg-surface2"
+        >
+          <Settings size={14} className="flex-shrink-0" />
+          Privacy settings
+        </button>
+
+        {/* Help */}
+        <button
+          onClick={() => handleNavigate('/help')}
+          className="flex w-full items-center gap-3 px-4 py-2 text-left text-[12px] text-text transition-colors hover:bg-surface2"
+        >
+          <HelpCircle size={14} className="flex-shrink-0" />
+          Help
+        </button>
+
+        {/* Divider */}
+        <div className="border-t border-border" style={{ margin: '4px 0' }} />
+
+        {/* Theme Toggle */}
+        <button
+          onClick={() => {
+            toggleTheme();
+            onClose();
+          }}
+          className="flex w-full items-center gap-3 px-4 py-2 text-left text-[12px] text-text transition-colors hover:bg-surface2"
+        >
+          {isDark ? (
+            <>
+              <Sun size={14} className="flex-shrink-0" />
+              Light Mode
+            </>
+          ) : (
+            <>
+              <Moon size={14} className="flex-shrink-0" />
+              Dark Mode
+            </>
+          )}
+        </button>
+
+        {/* Explore */}
+        <button
+          onClick={() => handleNavigate('/')}
+          className="flex w-full items-center gap-3 px-4 py-2 text-left text-[12px] text-text transition-colors hover:bg-surface2"
+        >
+          <Home size={14} className="flex-shrink-0" />
+          Explore Rentra
+        </button>
+
+        {/* Switch Account */}
+        <button
+          onClick={handleSwitchAccount}
+          className="flex w-full items-center gap-3 px-4 py-2 text-left text-[12px] text-text transition-colors hover:bg-surface2"
+        >
+          <ArrowLeftRight size={14} className="flex-shrink-0" />
+          Switch Account
+        </button>
+
+        {/* Divider */}
+        <div className="border-t border-border" style={{ margin: '4px 0' }} />
+
+        {/* Sign Out */}
+        <button
+          onClick={handleLogout}
+          className="flex w-full items-center gap-3 px-4 py-2 text-left text-[12px] font-medium text-text transition-colors hover:bg-surface2"
+        >
+          <LogOut size={14} className="flex-shrink-0" />
+          Sign Out
+        </button>
       </div>
-
-      {/* My Profile */}
-      <button
-        onClick={() => handleNavigate(getProfilePath())}
-        className="flex w-full items-center gap-3 px-4 py-2 text-left text-[12px] font-medium text-text transition-colors hover:bg-surface2"
-      >
-        <User size={14} className="flex-shrink-0" />
-        My Profile
-      </button>
-
-      {/* Settings & Privacy */}
-      <button
-        onClick={() => handleNavigate('/settings?section=data-privacy')}
-        className="flex w-full items-center gap-3 px-4 py-2 text-left text-[12px] text-text transition-colors hover:bg-surface2"
-      >
-        <Settings size={14} className="flex-shrink-0" />
-        Privacy settings
-      </button>
-
-      {/* Help */}
-      <button
-        onClick={() => handleNavigate('/help')}
-        className="flex w-full items-center gap-3 px-4 py-2 text-left text-[12px] text-text transition-colors hover:bg-surface2"
-      >
-        <HelpCircle size={14} className="flex-shrink-0" />
-        Help
-      </button>
-
-      {/* Divider */}
-      <div className="border-t border-border" style={{ margin: '4px 0' }} />
-
-      {/* Theme Toggle */}
-      <button
-        onClick={() => {
-          toggleTheme();
-          onClose();
-        }}
-        className="flex w-full items-center gap-3 px-4 py-2 text-left text-[12px] text-text transition-colors hover:bg-surface2"
-      >
-        {isDark ? (
-          <>
-            <Sun size={14} className="flex-shrink-0" />
-            Light Mode
-          </>
-        ) : (
-          <>
-            <Moon size={14} className="flex-shrink-0" />
-            Dark Mode
-          </>
-        )}
-      </button>
-
-      {/* Explore */}
-      <button
-        onClick={() => handleNavigate('/')}
-        className="flex w-full items-center gap-3 px-4 py-2 text-left text-[12px] text-text transition-colors hover:bg-surface2"
-      >
-        <Home size={14} className="flex-shrink-0" />
-        Explore Rentra
-      </button>
-
-      {/* Switch Account */}
-      <button
-        onClick={handleSwitchAccount}
-        className="flex w-full items-center gap-3 px-4 py-2 text-left text-[12px] text-text transition-colors hover:bg-surface2"
-      >
-        <ArrowLeftRight size={14} className="flex-shrink-0" />
-        Switch Account
-      </button>
-
-      {/* Divider */}
-      <div className="border-t border-border" style={{ margin: '4px 0' }} />
-
-      {/* Sign Out */}
-      <button
-        onClick={handleLogout}
-        className="flex w-full items-center gap-3 px-4 py-2 text-left text-[12px] font-medium text-text transition-colors hover:bg-surface2"
-      >
-        <LogOut size={14} className="flex-shrink-0" />
-        Sign Out
-      </button>
-    </div>
     </>,
-    document.body
+    document.body,
   );
 };
 

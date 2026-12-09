@@ -31,7 +31,17 @@ const tenantCategories = [
   ['moveOut', 'Move-out'],
 ] as const;
 
-const quickTagOptions = ['Helpful', 'Responsive', 'Late repairs', 'Fair terms', 'Clean tenant', 'Paid on time', 'Cared for property', 'Poor communication', 'Smooth handover'];
+const quickTagOptions = [
+  'Helpful',
+  'Responsive',
+  'Late repairs',
+  'Fair terms',
+  'Clean tenant',
+  'Paid on time',
+  'Cared for property',
+  'Poor communication',
+  'Smooth handover',
+];
 
 export default function AgreementReviewCard({
   agreement,
@@ -42,7 +52,10 @@ export default function AgreementReviewCard({
   const eligibilityQuery = useQuery({
     queryKey: ['reviews', 'eligibility', agreement.id],
     queryFn: () => reviewsAPI.getEligibility(agreement.id),
-    refetchInterval: (query) => query.state.data?.eligible || query.state.data?.alreadyReviewed ? false : 5000,
+    refetchInterval: (query) =>
+      query.state.data?.eligible || query.state.data?.alreadyReviewed
+        ? false
+        : 5000,
   });
   const [ratings, setRatings] = useState<Record<string, number>>({});
   const [comment, setComment] = useState('');
@@ -77,7 +90,10 @@ export default function AgreementReviewCard({
 
   const eligibility = eligibilityQuery.data;
   const agreementName =
-    agreement.agreementName ?? agreement.listing?.title ?? agreement.property?.title ?? 'Completed rental';
+    agreement.agreementName ??
+    agreement.listing?.title ??
+    agreement.property?.title ??
+    'Completed rental';
   const allRated = categories.every(([key]) => ratings[key] !== undefined);
 
   return (
@@ -86,7 +102,9 @@ export default function AgreementReviewCard({
         <div>
           <h3 className="font-bold text-text">{agreementName}</h3>
           <p className="mt-1 text-xs text-text-muted">
-            {agreement.status === 'TERMINATED' ? 'Agreement cancelled' : 'Agreement ended'}{' '}
+            {agreement.status === 'TERMINATED'
+              ? 'Agreement cancelled'
+              : 'Agreement ended'}{' '}
             {agreement.endDate
               ? new Date(agreement.endDate).toLocaleDateString()
               : ''}
@@ -104,7 +122,18 @@ export default function AgreementReviewCard({
           Checking review eligibility...
         </p>
       ) : eligibilityQuery.isError ? (
-        <div className="mt-3"><p role="alert" className="text-sm text-red-700">Review eligibility could not be checked.</p><button type="button" onClick={() => void eligibilityQuery.refetch()} className="mt-1 text-sm font-semibold text-emerald-700">Retry eligibility check</button></div>
+        <div className="mt-3">
+          <p role="alert" className="text-sm text-red-700">
+            Review eligibility could not be checked.
+          </p>
+          <button
+            type="button"
+            onClick={() => void eligibilityQuery.refetch()}
+            className="mt-1 text-sm font-semibold text-emerald-700"
+          >
+            Retry eligibility check
+          </button>
+        </div>
       ) : eligibility?.eligible ? (
         <form
           className="mt-4 space-y-4"
@@ -199,8 +228,30 @@ export default function AgreementReviewCard({
             />
           </label>
           <fieldset>
-            <legend className="text-sm font-medium text-text">Quick tags (optional)</legend>
-            <div className="mt-2 flex flex-wrap gap-2">{quickTagOptions.map((tag) => <button key={tag} type="button" aria-pressed={quickTags.includes(tag)} onClick={() => setQuickTags((current) => current.includes(tag) ? current.filter((item) => item !== tag) : current.length < 5 ? [...current, tag] : current)} className={`rounded-full border px-3 py-1 text-xs ${quickTags.includes(tag) ? 'border-primary bg-primary/10 text-primary' : 'border-border text-text-muted'}`}>{tag}</button>)}</div>
+            <legend className="text-sm font-medium text-text">
+              Quick tags (optional)
+            </legend>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {quickTagOptions.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  aria-pressed={quickTags.includes(tag)}
+                  onClick={() =>
+                    setQuickTags((current) =>
+                      current.includes(tag)
+                        ? current.filter((item) => item !== tag)
+                        : current.length < 5
+                          ? [...current, tag]
+                          : current,
+                    )
+                  }
+                  className={`rounded-full border px-3 py-1 text-xs ${quickTags.includes(tag) ? 'border-primary bg-primary/10 text-primary' : 'border-border text-text-muted'}`}
+                >
+                  {tag}
+                </button>
+              ))}
+            </div>
           </fieldset>
           <button
             type="submit"

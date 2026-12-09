@@ -1,6 +1,9 @@
 type PriceBadgeValue = 'Fair' | 'Good deal' | 'Overpriced' | null | undefined;
 
-const badgeStyles: Record<Exclude<PriceBadgeValue, null | undefined>, string> = {
+const badgeStyles: Record<
+  Exclude<PriceBadgeValue, null | undefined>,
+  string
+> = {
   Fair: 'border-emerald-200 bg-emerald-50 text-emerald-700',
   'Good deal': 'border-blue-200 bg-blue-50 text-blue-700',
   Overpriced: 'border-red-200 bg-red-50 text-red-700',

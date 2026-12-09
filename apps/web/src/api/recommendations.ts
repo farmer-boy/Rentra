@@ -54,11 +54,22 @@ export interface RecommendationResponse {
 
 export const recommendationsAPI = {
   list: async (params: RecommendationQuery = {}) =>
-    (await api.get<RecommendationResponse>('/recommendations', { params })).data,
-  recordInteraction: async (listingId: string, type: RecommendationInteractionType) =>
-    (await api.post(`/recommendations/${listingId}/interactions`, { type })).data,
+    (await api.get<RecommendationResponse>('/recommendations', { params }))
+      .data,
+  recordInteraction: async (
+    listingId: string,
+    type: RecommendationInteractionType,
+  ) =>
+    (await api.post(`/recommendations/${listingId}/interactions`, { type }))
+      .data,
   clearFeedback: async (listingId: string) =>
-    (await api.delete(`/recommendations/${listingId}/interactions/feedback`)).data,
+    (await api.delete(`/recommendations/${listingId}/interactions/feedback`))
+      .data,
   history: async (limit = 50) =>
-    (await api.get<RecommendationInteraction[]>('/recommendations/interactions', { params: { limit } })).data,
+    (
+      await api.get<RecommendationInteraction[]>(
+        '/recommendations/interactions',
+        { params: { limit } },
+      )
+    ).data,
 };

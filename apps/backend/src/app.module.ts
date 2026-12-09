@@ -29,6 +29,7 @@ import { MaintenanceModule } from './modules/maintenance/maintenance.module';
 import { ViewingsModule } from './modules/viewings/viewings.module';
 import { DepositLedgerModule } from './modules/deposit-ledger/deposit-ledger.module';
 import { RentEstimateModule } from './modules/rent-estimate/rent-estimate.module';
+import { SuperiorModule } from './modules/superior.module';
 
 @Module({
   imports: [
@@ -73,6 +74,7 @@ import { RentEstimateModule } from './modules/rent-estimate/rent-estimate.module
     ViewingsModule,
     DepositLedgerModule,
     RentEstimateModule,
+    SuperiorModule,
   ],
 })
 export class AppModule {}

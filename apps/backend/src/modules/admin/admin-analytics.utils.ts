@@ -18,15 +18,21 @@ export function resolveAnalyticsRange(
   requestedGroup?: AnalyticsGroup,
   now = new Date(),
 ): AnalyticsRange {
-  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-  const from = fromValue ? parseUtcDate(fromValue) : new Date(today.getTime() - 29 * DAY_MS);
+  const today = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+  );
+  const from = fromValue
+    ? parseUtcDate(fromValue)
+    : new Date(today.getTime() - 29 * DAY_MS);
   const to = toValue ? parseUtcDate(toValue) : today;
   if (from > to) throw new BadRequestException('from must be on or before to');
 
   const fiveYearsAfterFrom = new Date(from);
   fiveYearsAfterFrom.setUTCFullYear(fiveYearsAfterFrom.getUTCFullYear() + 5);
   if (to > fiveYearsAfterFrom) {
-    throw new BadRequestException('Analytics date range cannot exceed five years');
+    throw new BadRequestException(
+      'Analytics date range cannot exceed five years',
+    );
   }
   const toExclusive = new Date(to.getTime() + DAY_MS);
 
@@ -36,15 +42,27 @@ export function resolveAnalyticsRange(
   const overTwoYears = to > twoYearsAfterFrom;
   const groupBy = requestedGroup ?? (overTwoYears ? 'year' : 'day');
   if (overTwoYears && groupBy !== 'year') {
-    throw new BadRequestException('Use year grouping for ranges longer than two years');
+    throw new BadRequestException(
+      'Use year grouping for ranges longer than two years',
+    );
   }
   const previousFrom = new Date(from.getTime() - days * DAY_MS);
-  return { from, toExclusive, previousFrom, previousToExclusive: from, groupBy, days };
+  return {
+    from,
+    toExclusive,
+    previousFrom,
+    previousToExclusive: from,
+    groupBy,
+    days,
+  };
 }
 
 function parseUtcDate(value: string): Date {
   const date = new Date(`${value}T00:00:00.000Z`);
-  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+  if (
+    !Number.isFinite(date.getTime()) ||
+    date.toISOString().slice(0, 10) !== value
+  ) {
     throw new BadRequestException('Dates must be valid YYYY-MM-DD values');
   }
   return date;
@@ -79,7 +97,9 @@ export function bucketKey(date: Date, groupBy: AnalyticsGroup): string {
 }
 
 function floorBucket(date: Date, groupBy: AnalyticsGroup): Date {
-  const result = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const result = new Date(
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
+  );
   if (groupBy === 'year') result.setUTCMonth(0, 1);
   if (groupBy === 'month') result.setUTCDate(1);
   if (groupBy === 'week') {

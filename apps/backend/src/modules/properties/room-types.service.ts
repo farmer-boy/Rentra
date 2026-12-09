@@ -29,8 +29,14 @@ export class RoomTypesService {
             category: dto.category ?? 'STANDARD',
             attachedBathroom: dto.attachedBathroom ?? false,
             floors: dto.floorRoomCounts?.length
-              ? [...new Set(dto.floorRoomCounts.filter((item) => item.numberOfRooms > 0).map((item) => item.floor.trim()))]
-              : dto.floors ?? [],
+              ? [
+                  ...new Set(
+                    dto.floorRoomCounts
+                      .filter((item) => item.numberOfRooms > 0)
+                      .map((item) => item.floor.trim()),
+                  ),
+                ]
+              : (dto.floors ?? []),
             capacity: dto.capacity,
             price: dto.price,
             mealPlan: dto.mealPlan ?? 'ROOM_ONLY',
@@ -43,12 +49,16 @@ export class RoomTypesService {
           select: { roomNumber: true },
         });
         const roomNumbers = this.generateRoomNumbers(
-            dto.name.trim(),
-            dto.numberOfRooms,
-            existingRooms.map((room) => room.roomNumber),
-          );
+          dto.name.trim(),
+          dto.numberOfRooms,
+          existingRooms.map((room) => room.roomNumber),
+        );
         const assignedFloors = dto.floorRoomCounts?.length
-          ? dto.floorRoomCounts.flatMap((item) => Array.from({ length: item.numberOfRooms }, () => item.floor.trim()))
+          ? dto.floorRoomCounts.flatMap((item) =>
+              Array.from({ length: item.numberOfRooms }, () =>
+                item.floor.trim(),
+              ),
+            )
           : [];
         await transaction.hotelRoom.createMany({
           data: roomNumbers.map((roomNumber, index) => ({
@@ -59,7 +69,7 @@ export class RoomTypesService {
               ? assignedFloors[index]
               : dto.floors?.length
                 ? dto.floors[(existingRooms.length + index) % dto.floors.length]
-              : null,
+                : null,
             capacity: dto.capacity,
             basePrice: dto.price,
           })),
@@ -92,7 +102,10 @@ export class RoomTypesService {
             capacity: true,
             basePrice: true,
             isAvailable: true,
-            rentalRequests: { where: { status: 'PENDING' }, select: { id: true } },
+            rentalRequests: {
+              where: { status: 'PENDING' },
+              select: { id: true },
+            },
           },
           orderBy: { roomNumber: 'asc' },
         },
@@ -133,17 +146,23 @@ export class RoomTypesService {
           },
         });
         const targetCapacity = dto.capacity ?? roomType.capacity;
-        const floorsChanged = dto.floors !== undefined &&
+        const floorsChanged =
+          dto.floors !== undefined &&
           JSON.stringify(dto.floors) !== JSON.stringify(roomType.floors);
-        if (floorsChanged && rooms.some((room) => room.bookings.length > 0 || !room.isAvailable)) {
+        if (
+          floorsChanged &&
+          rooms.some((room) => room.bookings.length > 0 || !room.isAvailable)
+        ) {
           throw new BadRequestException(
             'Cannot change room floor assignments while rooms in this type have active bookings',
           );
         }
         if (
           dto.capacity !== undefined &&
-          rooms.some((room) =>
-            !room.isAvailable || room.bookings.some((booking) => booking.guests > targetCapacity),
+          rooms.some(
+            (room) =>
+              !room.isAvailable ||
+              room.bookings.some((booking) => booking.guests > targetCapacity),
           )
         ) {
           throw new BadRequestException(
@@ -197,10 +216,19 @@ export class RoomTypesService {
             ...(dto.name !== undefined && { name: dto.name.trim() }),
             ...(dto.bedType !== undefined && { bedType: dto.bedType }),
             ...(dto.category !== undefined && { category: dto.category }),
-            ...(dto.attachedBathroom !== undefined && { attachedBathroom: dto.attachedBathroom }),
-            ...((dto.floors !== undefined || dto.floorRoomCounts !== undefined) && {
+            ...(dto.attachedBathroom !== undefined && {
+              attachedBathroom: dto.attachedBathroom,
+            }),
+            ...((dto.floors !== undefined ||
+              dto.floorRoomCounts !== undefined) && {
               floors: dto.floorRoomCounts
-                ? [...new Set(dto.floorRoomCounts.filter((item) => item.numberOfRooms > 0).map((item) => item.floor.trim()))]
+                ? [
+                    ...new Set(
+                      dto.floorRoomCounts
+                        .filter((item) => item.numberOfRooms > 0)
+                        .map((item) => item.floor.trim()),
+                    ),
+                  ]
                 : dto.floors,
             }),
             ...(dto.capacity !== undefined && { capacity: dto.capacity }),
@@ -216,16 +244,18 @@ export class RoomTypesService {
             orderBy: { roomNumber: 'asc' },
             select: { id: true },
           });
-          await Promise.all(finalRooms.map((room, index) =>
-            transaction.hotelRoom.update({
-              where: { id: room.id },
-              data: {
-                floor: dto.floors!.length
-                  ? dto.floors![index % dto.floors!.length]
-                  : null,
-              },
-            }),
-          ));
+          await Promise.all(
+            finalRooms.map((room, index) =>
+              transaction.hotelRoom.update({
+                where: { id: room.id },
+                data: {
+                  floor: dto.floors!.length
+                    ? dto.floors![index % dto.floors!.length]
+                    : null,
+                },
+              }),
+            ),
+          );
         }
         if (dto.capacity !== undefined || dto.price !== undefined) {
           await transaction.hotelRoom.updateMany({
@@ -237,36 +267,67 @@ export class RoomTypesService {
           });
         }
         if (dto.floorRoomCounts?.length) {
-          const requested = new Map(dto.floorRoomCounts.map((item) => [item.floor.trim(), item.numberOfRooms]));
-          const lockedIds = new Set(rooms.filter((room) => room.bookings.length > 0 || !room.isAvailable).map((room) => room.id));
+          const requested = new Map(
+            dto.floorRoomCounts.map((item) => [
+              item.floor.trim(),
+              item.numberOfRooms,
+            ]),
+          );
+          const lockedIds = new Set(
+            rooms
+              .filter((room) => room.bookings.length > 0 || !room.isAvailable)
+              .map((room) => room.id),
+          );
           const finalRooms = await transaction.hotelRoom.findMany({
             where: { roomTypeId: id },
             orderBy: { roomNumber: 'asc' },
             select: { id: true, floor: true },
           });
           const lockedCounts = new Map<string, number>();
-          for (const room of finalRooms.filter((item) => lockedIds.has(item.id))) {
+          for (const room of finalRooms.filter((item) =>
+            lockedIds.has(item.id),
+          )) {
             const floor = room.floor ?? '';
             lockedCounts.set(floor, (lockedCounts.get(floor) ?? 0) + 1);
           }
           for (const [floor, count] of lockedCounts) {
             if (count > (requested.get(floor) ?? 0)) {
-              throw new BadRequestException(`Cannot move or remove ${count} reserved/booked room(s) from ${floor || 'an unassigned floor'}`);
+              throw new BadRequestException(
+                `Cannot move or remove ${count} reserved/booked room(s) from ${floor || 'an unassigned floor'}`,
+              );
             }
           }
           const remainingByFloor = new Map(requested);
-          for (const [floor, count] of lockedCounts) remainingByFloor.set(floor, (remainingByFloor.get(floor) ?? 0) - count);
-          const remainingFloors = [...remainingByFloor].flatMap(([floor, count]) => Array.from({ length: count }, () => floor));
-          const mutableRooms = finalRooms.filter((room) => !lockedIds.has(room.id));
+          for (const [floor, count] of lockedCounts)
+            remainingByFloor.set(
+              floor,
+              (remainingByFloor.get(floor) ?? 0) - count,
+            );
+          const remainingFloors = [...remainingByFloor].flatMap(
+            ([floor, count]) => Array.from({ length: count }, () => floor),
+          );
+          const mutableRooms = finalRooms.filter(
+            (room) => !lockedIds.has(room.id),
+          );
           if (remainingFloors.length !== mutableRooms.length) {
-            throw new BadRequestException('Floor room counts must match the room type inventory');
+            throw new BadRequestException(
+              'Floor room counts must match the room type inventory',
+            );
           }
-          await Promise.all(mutableRooms.map((room, index) => transaction.hotelRoom.update({
-            where: { id: room.id },
-            data: { floor: remainingFloors[index] },
-          })));
+          await Promise.all(
+            mutableRooms.map((room, index) =>
+              transaction.hotelRoom.update({
+                where: { id: room.id },
+                data: { floor: remainingFloors[index] },
+              }),
+            ),
+          );
         }
-        await this.syncStartingPrice(transaction, ownedRoomType.hotel.propertyId, roomType.hotelId);
+        await this.syncStartingPrice(
+          transaction,
+          ownedRoomType.hotel.propertyId,
+          roomType.hotelId,
+        );
       })
       .catch((error: unknown) => {
         this.throwRoomTypeConflict(error);
@@ -278,8 +339,13 @@ export class RoomTypesService {
     const roomType = await this.getOwnedRoomType(id, userId);
     await this.prisma.$transaction(async (transaction) => {
       await this.lockPropertyInventory(transaction, roomType.hotel.propertyId);
-      const roomTypeCount = await transaction.roomType.count({ where: { hotelId: roomType.hotelId } });
-      if (roomTypeCount <= 1) throw new BadRequestException('A hotel must keep at least one room type');
+      const roomTypeCount = await transaction.roomType.count({
+        where: { hotelId: roomType.hotelId },
+      });
+      if (roomTypeCount <= 1)
+        throw new BadRequestException(
+          'A hotel must keep at least one room type',
+        );
       const activeBooking = await transaction.booking.findFirst({
         where: {
           hotelRoom: { roomTypeId: id },
@@ -287,15 +353,25 @@ export class RoomTypesService {
         },
         select: { id: true },
       });
-      const reservedOrOccupiedRoom = await transaction.hotelRoom.findFirst({ where: { roomTypeId: id, isAvailable: false }, select: { id: true } });
-      if (reservedOrOccupiedRoom) throw new BadRequestException('Cannot delete a room type with reserved or booked rooms');
+      const reservedOrOccupiedRoom = await transaction.hotelRoom.findFirst({
+        where: { roomTypeId: id, isAvailable: false },
+        select: { id: true },
+      });
+      if (reservedOrOccupiedRoom)
+        throw new BadRequestException(
+          'Cannot delete a room type with reserved or booked rooms',
+        );
       if (activeBooking)
         throw new BadRequestException(
           'Cannot delete a room type with active bookings',
         );
       await transaction.hotelRoom.deleteMany({ where: { roomTypeId: id } });
       await transaction.roomType.delete({ where: { id } });
-      await this.syncStartingPrice(transaction, roomType.hotel.propertyId, roomType.hotelId);
+      await this.syncStartingPrice(
+        transaction,
+        roomType.hotel.propertyId,
+        roomType.hotelId,
+      );
     });
     return { id, deleted: true };
   }
@@ -361,12 +437,20 @@ export class RoomTypesService {
   ) {
     if (!floorRoomCounts) return;
     const floors = floorRoomCounts.map((item) => item.floor.trim());
-    if (floors.some((floor) => !floor) || new Set(floors).size !== floors.length) {
+    if (
+      floors.some((floor) => !floor) ||
+      new Set(floors).size !== floors.length
+    ) {
       throw new BadRequestException('Floor names must be present and unique');
     }
-    const total = floorRoomCounts.reduce((sum, item) => sum + item.numberOfRooms, 0);
+    const total = floorRoomCounts.reduce(
+      (sum, item) => sum + item.numberOfRooms,
+      0,
+    );
     if (total !== expectedTotal) {
-      throw new BadRequestException(`Floor room counts must add up to ${expectedTotal}`);
+      throw new BadRequestException(
+        `Floor room counts must add up to ${expectedTotal}`,
+      );
     }
   }
 
@@ -384,8 +468,17 @@ export class RoomTypesService {
       where: { hotelId },
       _sum: { numberOfRooms: true },
     });
-    await transaction.property.update({ where: { id: propertyId }, data: { price: lowest._min.price } });
-    await transaction.listing.updateMany({ where: { propertyId }, data: { rent: lowest._min.price, roomCount: inventory._sum.numberOfRooms ?? 0 } });
+    await transaction.property.update({
+      where: { id: propertyId },
+      data: { price: lowest._min.price },
+    });
+    await transaction.listing.updateMany({
+      where: { propertyId },
+      data: {
+        rent: lowest._min.price,
+        roomCount: inventory._sum.numberOfRooms ?? 0,
+      },
+    });
   }
 
   private throwRoomTypeConflict(error: unknown): never {
